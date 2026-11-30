@@ -1,9 +1,11 @@
+import api from "../apiClient";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { ROLE_TYPES, isAdminRole, isOfficeRole, isSuperAdminRole, normalizeRole } from "../constants/roles";
 import {
   STORAGE_KEYS,
   clearStoredSession,
   getStoredPermissions,
+  getStoredToken,
   persistAuthState,
   pickFirst,
 } from "../utils/authStorage";
@@ -29,6 +31,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const clearAuth = useCallback(() => {
+    const token = getStoredToken();
+    if (token) api.post("/api/activity-log/logout", {}, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
     setAuthState({ userName: "", userGroup: "", mobileNumber: "" });
     clearStoredSession();
   }, []);

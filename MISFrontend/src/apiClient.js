@@ -163,7 +163,7 @@ client.interceptors.response.use(
 
     if (method === "get" && shouldCacheGet(config) && !config.__misFromMemoryCache) {
       putCachedResponse(config.__misCacheKey || cacheKeyFor(config), response);
-    } else if (method !== "get") {
+    } else if (method !== "get" && config.url !== "/api/activity-log/page") {
       // A successful mutation can make any previously fetched list/summary
       // stale, so invalidate centrally instead of relying on every page author.
       clearApiCache();

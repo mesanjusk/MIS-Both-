@@ -213,6 +213,12 @@ const PAGES = [
     "locked": false
   },
   {
+    "path": "/admin/activity-log",
+    "label": "Activity Log",
+    "linked": true,
+    "locked": true
+  },
+  {
     "path": "/admin/business-profile",
     "label": "Business Profile",
     "linked": true,

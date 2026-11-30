@@ -20,6 +20,8 @@ const { uploadErrorHandler } = require("./middleware/uploadLimits");
 const { drainPendingMetabspEvents } = require("./controllers/whatsappController");
 const { requireAuth } = require("./middleware/auth");
 const { apiUsageMiddleware } = require("./middleware/apiUsage");
+const { dashboardActivityMiddleware } = require("./middleware/dashboardActivity");
+const DashboardActivity = require("./routes/DashboardActivity");
 const {
   featureToggleMiddleware,
   invalidate: invalidateFeatureToggles,
@@ -193,6 +195,7 @@ app.use("/api", generalLimiter);
 // routers; the toggle guard answers on the way in, before any handler runs.
 // Both sit after the rate limiter, so a throttled request is not counted as
 // real traffic and cannot be mistaken for use of an endpoint.
+app.use(dashboardActivityMiddleware);
 app.use(apiUsageMiddleware);
 app.use(featureToggleMiddleware);
 
@@ -260,6 +263,7 @@ app.use("/api/design-files", DesignFiles);
 app.use("/api/drive-folder-report", DriveFolderReport);
 app.use("/api/reports", BusinessReports);
 app.use("/api/api-usage", ApiUsageRouter);
+app.use("/api/activity-log", DashboardActivity);
 app.use("/api/social/accounts", SocialAccountsRouter);
 app.use("/api/social/posts", SocialPostsRouter);
 app.use("/api/social/calendar", SocialCalendarRouter);

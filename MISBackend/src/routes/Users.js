@@ -96,6 +96,8 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
         }
       }
 
+      req.user = { id: String(user._id), userName: user.User_name, userGroup: user.User_group };
+      req.auditLogin = "success";
       res.json({
         status: "exist",
         token: token,

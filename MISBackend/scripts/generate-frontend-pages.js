@@ -28,6 +28,7 @@ const LOCKED = new Set([
   '/register',
   '/home',
   '/reports/api-performance',
+  '/admin/activity-log',
   '/upi/collect/:transactionRef',
   '/invoice/:shareToken',
 ]);

@@ -181,6 +181,7 @@ export const SIDEBAR_GROUPS = [
       { label: 'Network Files', path: ROUTES.ADMIN_NETWORK_FILES, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'API Performance', path: ROUTES.REPORTS_API_PERFORMANCE, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      { label: 'Activity Log', path: ROUTES.DASHBOARD_ACTIVITY, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Workflow Audit', path: ROUTES.WORKFLOW_AUDIT, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Database Integrity', path: ROUTES.DATABASE_INTEGRITY, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Transaction Migration', path: ROUTES.LEGACY_TRANSACTION_MIGRATION, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },

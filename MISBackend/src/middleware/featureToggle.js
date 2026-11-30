@@ -32,6 +32,7 @@ const REFRESH_MS = Number(process.env.FEATURE_TOGGLE_REFRESH_MS || 30_000);
  */
 const PROTECTED_PREFIXES = [
   '/api/api-usage',
+  '/api/activity-log',
   '/api/users/login',
   '/api/usergroup',
   '/api/google-drive',

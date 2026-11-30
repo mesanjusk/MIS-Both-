@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-d
 import { lazy, Suspense, useEffect } from 'react';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import './apiClient.js';
+import DashboardPageTracker from './Components/DashboardPageTracker';
 import Layout from './Pages/Layout';
 import ErrorBoundary from './Components/ErrorBoundary';
 import { initVersionChecker } from './utils/versionChecker';
@@ -39,6 +40,7 @@ const OrderKanban = lazy(() => import('./Pages/OrderKanban'));
 const PostPrintingControl = lazy(() => import('./Pages/PostPrintingControl'));
 const WorkflowTemplates = lazy(() => import('./Pages/WorkflowTemplates'));
 const WorkflowAudit = lazy(() => import('./Pages/WorkflowAudit'));
+const DashboardActivity = lazy(() => import('./Pages/DashboardActivity'));
 const OrderUpdate = lazy(() => import('./Pages/OrderUpdate'));
 const UpdateDelivery = lazy(() => import('./Pages/updateDelivery'));
 const AddTransaction = lazy(() => import('./Pages/AddTransaction'));
@@ -156,6 +158,7 @@ export default function App() {
   return (
     <Router>
       <ToastContainer />
+      <DashboardPageTracker />
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
         <Routes>
           <Route path={ROUTES.ROOT} element={withSuspense(<Login />)} />
@@ -195,6 +198,7 @@ export default function App() {
             <Route path={ROUTES.POST_PRINTING_CONTROL} element={rolesOnly(OFFICE_ROLES, <PostPrintingControl />)} />
             <Route path={ROUTES.WORKFLOW_TEMPLATES} element={adminOnly(<WorkflowTemplates />)} />
             <Route path={ROUTES.WORKFLOW_AUDIT} element={adminOnly(<WorkflowAudit />)} />
+            <Route path={ROUTES.DASHBOARD_ACTIVITY} element={adminOnly(<DashboardActivity />)} />
             <Route path={ROUTES.PURCHASE_ORDERS} element={adminOnly(<PurchaseOrder />)} />
             <Route path={ROUTES.POST_PRINTING_JOBS} element={adminOnly(<PostPrintingJob />)} />
             <Route path="/orderUpdate/:id" element={withSuspense(<OrderUpdate />)} />

@@ -47,7 +47,7 @@ router.get("/reports/order-ledger", async (req, res) => {
 
     const orders = await Orders.find(filter, {
       Order_uuid: 1, Order_Number: 1, Customer_uuid: 1, stage: 1,
-      Items: 1, saleSubtotal: 1, Amount: 1, createdAt: 1, isTemporary: 1, orderNote: 1,
+      Items: 1, saleSubtotal: 1, Amount: 1, createdAt: 1, isTemporary: 1, orderNote: 1, autoDesignName: 1, autoDesignIntake: 1,
       driveFile: 1,
     })
       .sort({ createdAt: -1 })
@@ -86,7 +86,7 @@ router.get("/reports/order-ledger", async (req, res) => {
         orderUuid: order.Order_uuid,
         orderDate: order.createdAt,
         orderNumber: order.Order_Number,
-        customerName: nameByUuid.get(order.Customer_uuid) || (order.isTemporary ? "Temp – Design File" : ""),
+        customerName: (order.autoDesignIntake && order.isTemporary ? order.autoDesignName : null) || nameByUuid.get(order.Customer_uuid) || (order.isTemporary ? "Temp – Design File" : ""),
         stage: order.stage || "",
         note: order.orderNote || "",
         isTemporary: Boolean(order.isTemporary),

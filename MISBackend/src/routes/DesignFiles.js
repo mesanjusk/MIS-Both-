@@ -487,14 +487,15 @@ router.get('/scan', async (_req, res) => {
 
     // 3. Batch-fetch all matching orders from MIS (by filename-extracted number)
     const orderNumbers = [...new Set(allFiles.map((f) => f.extractedOrderNumber).filter(Boolean))];
-    const orders = orderNumbers.length
+    const orders = allFiles.length
       ? await Orders.find(
-          { Order_Number: { $in: orderNumbers } },
+          { $or: [{ Order_Number: { $in: orderNumbers } }, { autoDesignIntake: true, 'driveFile.fileId': { $in: allFiles.map(f => f.fileId) } }] },
           { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, orderNote: 1, isTemporary: 1, Customer_uuid: 1, autoDesignIntake: 1, autoDesignName: 1, driveFile: 1 }
         ).lean()
       : [];
     const orderByNumber = {};
     orders.forEach((o) => { orderByNumber[o.Order_Number] = o; });
+    const intakeByFileId = new Map(orders.filter(o => o.autoDesignIntake && o.driveFile?.fileId).map(o => [o.driveFile.fileId, o]));
 
     // Customer names for the assign menu / row badges — orders only carry
     // Customer_uuid, so resolve display names once per batch here.
@@ -510,7 +511,8 @@ router.get('/scan', async (_req, res) => {
 
     // 4. Enrich files with matched order data (filename-based matching)
     let enriched = allFiles.map((file) => {
-      const order = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
+      const numericMatch = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
+      const order = intakeByFileId.get(file.fileId) || (numericMatch?.autoDesignIntake ? null : numericMatch);
       return {
         ...file,
         matched: !!order,
@@ -1531,6 +1533,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     if (!customer) return res.status(404).json({ success: false, message: 'Customer not found' });
 
     const intakeOrder = await Orders.findOne({ autoDesignIntake: true, 'driveFile.fileId': fileId }).lean();
+    if (intakeOrder?.autoDesignPendingCustomer) return res.status(409).json({ success: false, message: 'Customer rename is still pending. Resolve it before confirming.' });
     if (intakeOrder && !intakeOrder.isTemporary) return res.status(409).json({ success: false, message: 'This design already has a confirmed order.' });
     const orderNum = intakeOrder ? intakeOrder.Order_Number : await nextOrderNumber();
     const orderUuid = intakeOrder ? intakeOrder.Order_uuid : uuidv4();
@@ -1546,8 +1549,8 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
       Remark: noteText,
       stage: initialStage,
       priority: 'medium',
-      stageHistory: [{ stage: initialStage, timestamp: new Date() }],
-      driveFile: driveFileRef(fileId, fileName),
+      stageHistory: [...(intakeOrder?.stageHistory || []), { stage: initialStage, timestamp: new Date() }],
+      driveFile: intakeOrder ? { ...intakeOrder.driveFile, name: fileName } : driveFileRef(fileId, fileName),
     };
     if (isDetailed) {
       // Order.Items — the same shape the delivery report's invoice writes, so
@@ -1578,7 +1581,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     }
     if (intakeOrder) {
       // Promote the same order atomically; a concurrent confirmation must not duplicate it.
-      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
+      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, autoDesignPendingCustomer: null }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
       if (!updated) return res.status(409).json({ success: false, message: 'Order already confirmed; refresh.' });
     } else {
       const order = new Orders(orderDoc);

@@ -73,7 +73,7 @@ async function reconcileNames(files) {
   const byId = new Map(files.map(f => [f.id, f]));
   for (const order of orders) {
     const file = byId.get(order.driveFile.fileId);
-    if (!file || file.name === order.driveFile.name) continue;
+    if (!file || order.autoDesignPendingCustomer || file.name === order.driveFile.name) continue;
     const hint = claimedName(file.name, order.Order_Number);
     if (!hint) continue; // never let a filename change the reserved order number
     const mapped = order.Customer_uuid !== TEMP;
@@ -105,6 +105,11 @@ async function tick() {
     if (folders.length !== 1) throw Error('Expected exactly one 1 New Design folder.');
     const folder = folders[0];
     const files = await list(drive, folder.id);
+    const pending = await Orders.find({ autoDesignIntake: true, isTemporary: true, autoDesignPendingCustomer: { $type: 'string', $ne: '' } }).select('_id').limit(20).lean();
+    for (const order of pending) {
+      try { await applyPendingRename(order._id, drive); }
+      catch (e) { logger.warn({ message: String(e.message).slice(0, 200) }, 'pending customer rename retry failed'); }
+    }
     await reconcileNames(files);
     if (slot.number) {
       // Recover the same copy after a lost API response, using persistent Drive metadata.
@@ -148,23 +153,39 @@ async function tick() {
     running = false;
   }
 }
+async function applyPendingRename(orderId, drive, actor) {
+  const token = randomUUID();
+  const order = await Orders.findOneAndUpdate({ _id: orderId, isTemporary: true, autoDesignPendingCustomer: { $type: 'string', $ne: '' }, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { autoDesignRenameToken: token, autoDesignRenameLease: new Date(Date.now() + 120000) } }, { new: true }).lean();
+  if (!order) return null;
+  try {
+    const fileId = order.driveFile.fileId;
+    const customerUuid = order.autoDesignPendingCustomer;
+    const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
+    if (!customer || customerUuid === TEMP) throw Object.assign(Error('Selected customer no longer exists.'), { statusCode: 400 });
+    const name = order.Order_Number + ' ' + safeName(customer.Customer_name) + '.cdr';
+    const { data: current } = await drive.files.get({ fileId, fields: 'id,name,trashed,parents', supportsAllDrives: true });
+    if (current.trashed || !current.parents?.[0] || !claimedName(current.name, order.Order_Number)) throw Object.assign(Error('File missing or number changed; restore the original number.'), { statusCode: 409 });
+    const siblings = await list(drive, current.parents[0]);
+    if (siblings.some(f => f.id !== fileId && f.name.toLowerCase() === name.toLowerCase())) throw Object.assign(Error('Another file already has this name.'), { statusCode: 409 });
+    if (current.name !== name) await drive.files.update({ fileId, supportsAllDrives: true, requestBody: { name }, fields: 'id,name' });
+    await Links.updateOne({ driveFileId: fileId, orderUuid: order.Order_uuid }, { $set: { customerUuid, customerName: customer.Customer_name, fileName: name } });
+    const updated = await Orders.updateOne({ _id: order._id, isTemporary: true, autoDesignRenameToken: token, autoDesignPendingCustomer: customerUuid }, { $set: { Customer_uuid: customerUuid, autoDesignName: customer.Customer_name, 'driveFile.name': name, orderNote: '[TEMP] ' + customer.Customer_name, autoDesignPendingCustomer: null } });
+    if (!updated.matchedCount) throw Error('Order changed during rename; refresh.');
+    await audit('/api/design-files/auto-intake/map-customer', actor);
+    return { orderNumber: order.Order_Number, customerName: customer.Customer_name, name };
+  } finally {
+    await Orders.updateOne({ _id: order._id, autoDesignRenameToken: token }, { $set: { autoDesignRenameLease: null, autoDesignRenameToken: null } });
+  }
+}
 async function mapCustomer(fileId, customerUuid, actor) {
-  const order = await Orders.findOne({ autoDesignIntake: true, isTemporary: true, 'driveFile.fileId': fileId, stage: { $in: ['new_design','old_design','approval','hold','customer','ready_to_print'] } }).lean();
-  if (!order) throw Object.assign(Error('Temporary design order not found or already in production.'), { statusCode: 409 });
   const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
   if (!customer || customerUuid === TEMP) throw Object.assign(Error('Select an existing actual customer.'), { statusCode: 400 });
-  const name = order.Order_Number + ' ' + safeName(customer.Customer_name) + '.cdr';
+  const order = await Orders.findOneAndUpdate({ autoDesignIntake: true, isTemporary: true, 'driveFile.fileId': fileId, stage: { $in: ['new_design','old_design','approval','hold','customer','ready_to_print'] }, $and: [{ $or: [{ autoDesignPendingCustomer: null }, { autoDesignPendingCustomer: customerUuid }] }, { $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }] }, { $set: { autoDesignPendingCustomer: customerUuid } }, { new: true }).lean();
+  if (!order) throw Object.assign(Error('Design order unavailable or another customer rename is pending.'), { statusCode: 409 });
   const drive = await getAuthorizedDriveClient();
-  const { data: current } = await drive.files.get({ fileId, fields: 'id,name,trashed,parents', supportsAllDrives: true });
-  if (current.trashed || !claimedName(current.name, order.Order_Number)) throw Object.assign(Error('File is missing or its number has changed.'), { statusCode: 409 });
-  const siblings = await list(drive, current.parents?.[0]);
-  if (siblings.some(f => f.id !== fileId && f.name.toLowerCase() === name.toLowerCase())) throw Object.assign(Error('Another file already has this name.'), { statusCode: 409 });
-  await drive.files.update({ fileId, supportsAllDrives: true, requestBody: { name }, fields: 'id,name' });
-  const updated = await Orders.updateOne({ _id: order._id, isTemporary: true, Customer_uuid: order.Customer_uuid }, { $set: { Customer_uuid: customerUuid, autoDesignName: customer.Customer_name, 'driveFile.name': name, orderNote: '[TEMP] ' + customer.Customer_name } });
-  if (!updated.matchedCount) throw Object.assign(Error('Order changed during rename; refresh and reconcile.'), { statusCode: 409 });
-  await Links.updateOne({ driveFileId: fileId, orderUuid: order.Order_uuid }, { $set: { customerUuid, customerName: customer.Customer_name, fileName: name } });
-  await audit('/api/design-files/auto-intake/map-customer', actor);
-  return { orderNumber: order.Order_Number, customerName: customer.Customer_name, name };
+  const result = await applyPendingRename(order._id, drive, actor);
+  if (!result) throw Object.assign(Error('Rename queued; refresh shortly.'), { statusCode: 409 });
+  return result;
 }
 function initDesignIntake() {
   if (!configured()) return;

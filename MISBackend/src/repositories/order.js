@@ -259,6 +259,9 @@ const OrdersSchema = new mongoose.Schema(
     isTemporary: { type: Boolean, default: false, index: true },
     autoDesignIntake: { type: Boolean, default: false },
     autoDesignName: { type: String, default: '' },
+    autoDesignPendingCustomer: { type: String, default: null },
+    autoDesignRenameLease: { type: Date, default: null },
+    autoDesignRenameToken: { type: String, default: null },
   },
   { timestamps: true }
 );

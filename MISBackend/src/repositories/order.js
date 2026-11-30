@@ -257,6 +257,8 @@ const OrdersSchema = new mongoose.Schema(
       createdAt: { type: Date, default: null },
     },
     isTemporary: { type: Boolean, default: false, index: true },
+    autoDesignIntake: { type: Boolean, default: false },
+    autoDesignName: { type: String, default: '' },
   },
   { timestamps: true }
 );

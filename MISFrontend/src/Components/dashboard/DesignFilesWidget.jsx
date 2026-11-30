@@ -308,7 +308,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   const needsRename = file.matched && file.orderNumber != null && !alreadyPrefixedWithOrder(file.fileName, file.orderNumber);
 
   const actions = [];
-  if (file.orderUuid && /\.cdr$/i.test(file.fileName || '')) {
+  if (/\.cdr$/i.test(file.fileName || '') && (file.orderUuid || [1,2,3,4,7].includes(file.stageNumber))) {
     actions.push({ key: 'mapCustomer', label: 'Select actual customer account', icon: PersonRoundedIcon, color: 'primary.main', run: async () => {
       setMapOpen(true); setMapError(''); setMappedCustomer(null);
       try { const { data } = await axios.get('/api/customers/GetCustomerList'); setCustomerOptions((data.result || []).filter(c => c.Customer_group !== 'Temp')); }
@@ -454,18 +454,18 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
         )}
       </Menu>
       <Dialog open={mapOpen} onClose={() => { if (!busy) setMapOpen(false); }} fullWidth maxWidth="xs" onClick={e => e.stopPropagation()}>
-        <DialogTitle>Select customer · #{file.orderNumber}</DialogTitle>
+        <DialogTitle>Select customer{file.orderUuid ? ` · #${file.orderNumber}` : ' · Create linked design order'}</DialogTitle>
         <DialogContent>
           {mapError && <Alert severity="error" sx={{ mb: 1 }}>{mapError}</Alert>}
           <Autocomplete options={customerOptions} value={mappedCustomer} onChange={(_, v) => setMappedCustomer(v)} getOptionLabel={c => c.Customer_name || ''} isOptionEqualToValue={(a,b) => a.Customer_uuid === b.Customer_uuid} renderInput={params => <TextField {...params} label="Actual customer account" margin="normal" />} />
-          {mappedCustomer && <Typography variant="body2">New filename: {file.orderNumber} {mappedCustomer.Customer_name}.cdr</Typography>}
+          {mappedCustomer && <Typography variant="body2">{file.orderUuid ? `New filename: ${file.orderNumber} ${mappedCustomer.Customer_name}.cdr` : `An order will be linked or created in this stage and the file renamed for ${mappedCustomer.Customer_name}.`}</Typography>}
         </DialogContent>
         <DialogActions>
           <Button disabled={busy} onClick={() => setMapOpen(false)}>Cancel</Button>
           <Button variant="contained" disabled={busy || !mappedCustomer} onClick={async () => {
             setBusy(true); setMapError('');
             try {
-              const { data } = await axios.post('/api/design-files/customer-account', { orderId: file.orderUuid, fileId: file.fileId, customerUuid: mappedCustomer.Customer_uuid });
+              const { data } = await axios.post(file.orderUuid ? '/api/design-files/customer-account' : '/api/design-files/draft-customer-account', { ...(file.orderUuid ? { orderId: file.orderUuid } : {}), fileId: file.fileId, customerUuid: mappedCustomer.Customer_uuid });
               setMapOpen(false);
               if (data.warning) toast.error(data.warning); else toast.success(data.name ? 'Customer and Drive filename updated' : 'Customer account updated');
               window.dispatchEvent(new Event('mis-design-intake-refresh'));

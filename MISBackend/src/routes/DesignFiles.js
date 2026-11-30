@@ -85,6 +85,12 @@ router.post('/customer-account', canManageDesignFiles, requirePermission('canEdi
     res.json({ success: true, ...await WorkflowCustomer.changeCustomer({ orderId, fileId, customerUuid, actor: req.user }) });
   } catch (error) { next(error); }
 });
+router.post('/draft-customer-account', canManageDesignFiles, requirePermission('canCreateOrders'), requirePermission('canEditOrders'), async (req, res, next) => {
+  try {
+    const { fileId, customerUuid } = req.body || {};
+    res.json({ success: true, ...await WorkflowCustomer.assignDraftCustomer({ fileId, customerUuid, actor: req.user }) });
+  } catch (error) { next(error); }
+});
 router.get('/auto-intake', async (_req, res, next) => {
   try { res.json({ success: true, ...await DesignIntake.status() }); } catch (e) { next(e); }
 });

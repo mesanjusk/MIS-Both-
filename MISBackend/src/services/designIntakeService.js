@@ -60,17 +60,28 @@ async function placeholderCustomer() {
   if (existing) return existing;
   return Customers.findOneAndUpdate({ Customer_uuid: TEMP }, { $setOnInsert: { Customer_uuid: TEMP, Customer_name: 'Temp – Design File', Customer_group: 'Temp', Mobile_number: '0000000000', Status: 'Active' } }, { upsert: true, new: true }).lean();
 }
-async function createClaimedOrder(slot, file, hint) {
+const DESIGN_STAGES = { 1: ['new_design', 'New Design'], 2: ['old_design', 'Old Design'], 3: ['hold', 'Hold'], 4: ['ready_to_print', 'Ready2Print'], 7: ['approval', 'Approval'] };
+const RECOVERY_GRACE_MS = 90000;
+function stageNumber(folder) {
+  const match = String(folder?.name || '').match(/^(\d+)(?:\D|$)/);
+  return Number(match?.[1] || 0);
+}
+function replacementCandidates(files, slot, original) {
+  return files.filter(f => f.id !== original?.id && f.id !== slot.fileId && !f.trashed && (!f.appProperties?.misIntakeSlot || f.appProperties.misIntakeSlot === slot.slotKey) && claimedName(f.name, slot.number));
+}
+async function createClaimedOrder(slot, file, hint, stage = 1) {
+  const [orderStage, stageLabel] = DESIGN_STAGES[stage] || DESIGN_STAGES[1];
   const existing = await Orders.findOne({ Order_Number: slot.number }).lean();
   if (existing && (!existing.autoDesignIntake || existing.driveFile?.fileId !== file.id)) throw Error('Reserved number belongs to a different order; resolve manually.');
   if (existing && !existing.isTemporary) return;
   let order = existing;
   if (!order) {
     const customer = await placeholderCustomer();
-    order = await Orders.create({ Order_uuid: randomUUID(), Order_Number: slot.number, Customer_uuid: customer.Customer_uuid, orderNote: '[TEMP] ' + hint, orderMode: 'note', stage: 'new_design', isTemporary: true, autoDesignIntake: true, autoDesignName: hint, driveFile: { status: 'created', fileId: file.id, name: file.name, folderId: file.parents?.[0], webViewLink: 'https://drive.google.com/file/d/' + file.id + '/view' } });
+    order = await Orders.create({ Order_uuid: randomUUID(), Order_Number: slot.number, Customer_uuid: customer.Customer_uuid, orderNote: '[TEMP] ' + hint, orderMode: 'note', stage: orderStage, isTemporary: true, autoDesignIntake: true, autoDesignName: hint, driveFile: { status: 'created', fileId: file.id, name: file.name, folderId: file.parents?.[0], webViewLink: 'https://drive.google.com/file/d/' + file.id + '/view' } });
+    logger.info({ orderNumber: slot.number }, 'automatic design intake order created');
     await audit('/api/design-files/auto-intake/create-order');
   }
-  await Links.updateOne({ driveFileId: file.id }, { $set: { orderUuid: order.Order_uuid, orderNumber: slot.number, fileName: file.name, stageNumber: 1, stageLabel: 'New Design', customerName: order.autoDesignName || hint, customerUuid: order.Customer_uuid }, $setOnInsert: { linkStatus: 'draft' } }, { upsert: true });
+  await Links.updateOne({ driveFileId: file.id }, { $set: { orderUuid: order.Order_uuid, orderNumber: slot.number, fileName: file.name, stageNumber: stage, stageLabel, customerName: order.autoDesignName || hint, customerUuid: order.Customer_uuid }, $setOnInsert: { linkStatus: 'draft' } }, { upsert: true });
 }
 async function reconcileNames(files) {
   const ids = files.map(f => f.id);
@@ -107,7 +118,8 @@ async function tick() {
       Object.assign(slot, values);
     };
     const drive = await getAuthorizedDriveClient();
-    const folders = (await list(drive, process.env.DRIVE_DAILY_FOLDER_ID)).filter(f => f.mimeType === 'application/vnd.google-apps.folder' && /^1(?:\D|$)/.test(f.name));
+    const dailyFolders = (await list(drive, process.env.DRIVE_DAILY_FOLDER_ID)).filter(f => f.mimeType === 'application/vnd.google-apps.folder');
+    const folders = dailyFolders.filter(f => stageNumber(f) === 1);
     if (folders.length !== 1) throw Error('Expected exactly one 1 New Design folder.');
     const folder = folders[0];
     const files = await list(drive, folder.id);
@@ -125,26 +137,50 @@ async function tick() {
       if (!file && slot.fileId) {
         try { file = (await drive.files.get({ fileId: slot.fileId, fields: 'id,name,trashed,parents,appProperties', supportsAllDrives: true })).data; }
         catch (e) { if (Number(e.code || e.response?.status) !== 404) throw e; }
-        if (!file || file.trashed) throw Error('Reserved file missing or trashed; restore it before continuing.');
-        if (!file.parents?.includes(folder.id)) throw Error('Reserved file moved out of New Design; move it back before continuing.');
       }
-      if (file) {
+      let stage = file && !file.trashed ? stageNumber(dailyFolders.find(f => file.parents?.includes(f.id))) : 0;
+      const inNewDesign = stage === 1;
+      // A numbered file renamed and moved into a supported design stage is still
+      // the same job. Desktop save-as can also replace a Drive ID: recover only
+      // a unique exact-number claim, never an arbitrary unnumbered design.
+      if (slot.fileId && !inNewDesign && !(DESIGN_STAGES[stage] && claimedName(file?.name, slot.number))) {
+        const candidates = replacementCandidates(files, slot, file);
+        if (candidates.length > 1) throw Error('Multiple replacement files have the reserved number; resolve manually.');
+        if (candidates.length === 1 && !(file && !file.trashed && claimedName(file.name, slot.number))) {
+          file = candidates[0];
+          stage = 1;
+          const existing = await Orders.findOne({ Order_Number: slot.number }).lean();
+          if (existing && (!existing.autoDesignIntake || existing.driveFile?.fileId !== file.id)) throw Error('Replacement number already belongs to another order; resolve manually.');
+          await save({ fileId: file.id, missingSince: null });
+          logger.info({ orderNumber: slot.number }, 'automatic design intake replacement file recovered');
+        } else {
+          // Allow Desktop sync to settle. Then release the abandoned reservation
+          // without moving, deleting, or reusing the original file or its number.
+          const missingSince = slot.missingSince ? new Date(slot.missingSince) : new Date();
+          if (!slot.missingSince) await save({ missingSince });
+          if (Date.now() - missingSince.getTime() < RECOVERY_GRACE_MS) throw Error('Reserved file outside New Design; checking for replacement during sync grace period.');
+          logger.warn({ orderNumber: slot.number, fileName: file?.name || '', reason: file?.trashed ? 'trashed' : file ? 'moved' : 'missing' }, 'automatic design intake released abandoned reservation');
+          await save({ number: null, fileId: null, slotKey: null, missingSince: null });
+          file = null;
+        }
+      }
+      if (file && slot.number) {
         if (!slot.fileId) await save({ fileId: file.id });
-        if (file.name.toLowerCase() === blankName(slot.number)) {
-          await save({ lastCheckedAt: new Date(), error: '' });
+        if (stage === 1 && file.name.toLowerCase() === blankName(slot.number)) {
+          await save({ lastCheckedAt: new Date(), error: '', missingSince: null });
           return;
         }
         const hint = claimedName(file.name, slot.number);
-        if (!hint) throw Error('Keep the reserved number and add a customer name before .cdr.');
-        await createClaimedOrder(slot, file, hint);
-        await save({ number: null, fileId: null, slotKey: null });
+        if (!hint || !DESIGN_STAGES[stage]) throw Error('Keep the reserved number and add a customer name before .cdr.');
+        await createClaimedOrder(slot, file, hint, stage);
+        await save({ number: null, fileId: null, slotKey: null, missingSince: null });
       }
     }
     if (!slot.number) {
       // Never overwrite or silently adopt an old/manual numeric file.
       const unknownBlank = files.find(f => /^\d+\.cdr$/i.test(f.name) && f.id !== slot.fileId && !f.appProperties?.misIntakeSlot);
       if (unknownBlank) throw Error('Existing unregistered numbered blank in New Design: ' + unknownBlank.name + '. Move it aside before automatic intake.');
-      await save({ number: await reserveNumber(), slotKey: randomUUID(), fileId: null });
+      await save({ number: await reserveNumber(), slotKey: randomUUID(), fileId: null, missingSince: null });
     }
     const name = blankName(slot.number);
     if (files.some(f => f.name.toLowerCase() === name)) throw Error('Reserved filename already exists; resolve manually.');
@@ -205,4 +241,4 @@ function initDesignIntake() {
   timer.unref?.();
   tick().catch(() => {});
 }
-module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields };
+module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields, stageNumber, replacementCandidates };

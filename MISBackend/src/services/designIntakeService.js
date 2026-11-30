@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const State = require('../repositories/designIntakeState');
+const { AppSetting } = require('../repositories/appSetting');
 const Counter = require('../repositories/counter');
 const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
@@ -8,7 +8,7 @@ const Activity = require('../repositories/dashboardActivityLog');
 const { getAuthorizedDriveClient } = require('./googleDriveOAuthService');
 const logger = require('../utils/logger');
 
-const ID = 'new-design';
+const KEY = 'automatic_design_intake_v1';
 const TEMP = process.env.TEMP_CUSTOMER_UUID || 'ffffffff-0000-temp-0000-d51gn00000001';
 const configured = () => Boolean(process.env.DRIVE_DAILY_FOLDER_ID && process.env.DRIVE_TEMPLATE_FILE_ID);
 const blankName = (n) => n + '.cdr';
@@ -18,9 +18,14 @@ function claimedName(name, number) {
   const m = String(name).match(/^(\d+)[\s_-]+(.+)\.cdr$/i);
   return m && Number(m[1]) === number ? m[2].trim().replace(/^[-_\s]+|[-_\s]+$/g, '') : '';
 }
+// Store one namespaced document in the already-existing app_settings collection.
+// Do not register a new Mongoose collection on Atlas free-tier deployments.
+function stateFields(values) {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => ['value.' + key, value]));
+}
 async function state() {
-  await State.updateOne({ _id: ID }, { $setOnInsert: { enabled: true } }, { upsert: true });
-  return State.findById(ID).lean();
+  await AppSetting.updateOne({ key: KEY }, { $setOnInsert: { value: { enabled: true }, description: 'Automatic CorelDRAW intake queue and lease' } }, { upsert: true });
+  return (await AppSetting.findOne({ key: KEY }).lean()).value;
 }
 async function status() {
   const s = await state();
@@ -28,7 +33,7 @@ async function status() {
 }
 async function setEnabled(enabled) {
   await state();
-  await State.updateOne({ _id: ID }, { $set: { enabled: Boolean(enabled) } });
+  await AppSetting.updateOne({ key: KEY }, { $set: { 'value.enabled': Boolean(enabled) } });
   return status();
 }
 async function list(drive, folder) {
@@ -92,11 +97,12 @@ async function tick() {
   let locked = false;
   try {
     await state();
-    const slot = await State.findOneAndUpdate({ _id: ID, enabled: true, $or: [{ leaseUntil: null }, { leaseUntil: { $lt: new Date() } }] }, { $set: { lease, leaseUntil: new Date(Date.now() + 10 * 60000) } }, { new: true }).lean();
+    const claimed = await AppSetting.findOneAndUpdate({ key: KEY, 'value.enabled': true, $or: [{ 'value.leaseUntil': null }, { 'value.leaseUntil': { $lt: new Date() } }] }, { $set: { 'value.lease': lease, 'value.leaseUntil': new Date(Date.now() + 10 * 60000) } }, { new: true }).lean();
+    const slot = claimed?.value;
     if (!slot) return;
     locked = true;
     const save = async (values) => {
-      const changed = await State.updateOne({ _id: ID, lease }, { $set: values });
+      const changed = await AppSetting.updateOne({ key: KEY, 'value.lease': lease }, { $set: stateFields(values) });
       if (!changed.matchedCount) throw Error('Design intake lease lost');
       Object.assign(slot, values);
     };
@@ -144,17 +150,18 @@ async function tick() {
     if (files.some(f => f.name.toLowerCase() === name)) throw Error('Reserved filename already exists; resolve manually.');
     const { data: copy } = await drive.files.copy({ fileId: process.env.DRIVE_TEMPLATE_FILE_ID, supportsAllDrives: true, requestBody: { name, parents: [folder.id], appProperties: { misIntakeSlot: slot.slotKey } }, fields: 'id,name' });
     await save({ fileId: copy.id, lastCheckedAt: new Date(), error: '' });
+    logger.info({ fileName: name, orderNumber: slot.number }, 'automatic design intake template created');
     await audit('/api/design-files/auto-intake/create-template');
   } catch (e) {
     logger.warn({ message: String(e.message).slice(0, 300) }, 'automatic design intake paused/retry');
     if (locked) {
-      const previous = await State.findById(ID).select('error').lean().catch(() => null);
+      const previous = await AppSetting.findOne({ key: KEY }).select('value.error').lean().catch(() => null);
       const message = String(e.message).slice(0, 300);
-      await State.updateOne({ _id: ID, lease }, { $set: { error: message, lastCheckedAt: new Date() } }).catch(() => {});
-      if (previous?.error !== message) await audit('/api/design-files/auto-intake/sync-error', null, 'failed');
+      await AppSetting.updateOne({ key: KEY, 'value.lease': lease }, { $set: { 'value.error': message, 'value.lastCheckedAt': new Date() } }).catch(() => {});
+      if (previous?.value?.error !== message) await audit('/api/design-files/auto-intake/sync-error', null, 'failed');
     }
   } finally {
-    if (locked) await State.updateOne({ _id: ID, lease }, { $unset: { lease: 1, leaseUntil: 1 } }).catch(() => {});
+    if (locked) await AppSetting.updateOne({ key: KEY, 'value.lease': lease }, { $unset: { 'value.lease': 1, 'value.leaseUntil': 1 } }).catch(() => {});
     running = false;
   }
 }
@@ -198,4 +205,4 @@ function initDesignIntake() {
   timer.unref?.();
   tick().catch(() => {});
 }
-module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName };
+module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields };

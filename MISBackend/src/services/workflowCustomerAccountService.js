@@ -6,6 +6,62 @@ const { getAuthorizedDriveClient } = require('./googleDriveOAuthService');
 const { tierFor } = require('../utils/roleHierarchy');
 const logger = require('../utils/logger');
 const mongoose = require('mongoose');
+const Counter = require('../repositories/counter');
+const { v5: uuidv5 } = require('uuid');
+const DesignIntake = require('./designIntakeService');
+const DESIGN_STAGE = { 1: 'new_design', 2: 'old_design', 3: 'hold', 4: 'ready_to_print', 7: 'approval' };
+const draftUuid = fileId => uuidv5('mis-design-customer:' + fileId, uuidv5.URL);
+function folderStage(folder, dailyId) {
+  if (folder?.trashed || !folder?.parents?.includes(dailyId)) return null;
+  const number = Number(String(folder.name || '').match(/^(\d+)(?:\D|$)/)?.[1]);
+  return DESIGN_STAGE[number] || null;
+}
+async function nextDraftNumber() {
+  const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+  await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: Number(last?.Order_Number || 0) } }, { upsert: true });
+  const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { new: true }).lean();
+  return Number(counter.seq);
+}
+async function assignDraftCustomer({ fileId, customerUuid, actor }) {
+  if (typeof fileId !== 'string' || !fileId || typeof customerUuid !== 'string' || !customerUuid) throw fail('Choose a design file and customer.', 400);
+  const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
+  if (!customer || String(customer.Customer_group || '').toLowerCase() === 'temp' || String(customer.Status || '').toLowerCase() === 'inactive') throw fail('Select an active actual customer account.', 400);
+  const drive = await getAuthorizedDriveClient();
+  const current = (await drive.files.get({ fileId, fields: 'id,name,parents,trashed,mimeType', supportsAllDrives: true })).data;
+  if (current.trashed || !current.parents?.[0] || !/\.cdr$/i.test(current.name) || /^\d+\.cdr$/i.test(current.name) || fileId === process.env.DRIVE_TEMPLATE_FILE_ID || /backup|\(copy\)| - copy|^~\$/i.test(current.name)) throw fail('Select an actual customer artwork CDR, not a template or backup.', 400);
+  const folder = (await drive.files.get({ fileId: current.parents[0], fields: 'id,name,parents,trashed', supportsAllDrives: true })).data;
+  const stage = folderStage(folder, process.env.DRIVE_DAILY_FOLDER_ID);
+  if (!stage) throw fail('This file is not in an active Design Board folder. Refresh and retry.');
+  const link = await Links.findOne({ driveFileId: fileId }).lean();
+  if (link?.orderUuid) return changeCustomer({ orderId: link.orderUuid, fileId, customerUuid, actor });
+  const existing = await Orders.findOne({ 'driveFile.fileId': fileId }).lean();
+  if (existing) return changeCustomer({ orderId: existing.Order_uuid, fileId, customerUuid, actor });
+  const intake = await DesignIntake.status();
+  const prefix = Number(String(current.name).match(/^(\d+)[\s_-]+/)?.[1] || 0);
+  if (fileId === intake.fileId || (prefix && prefix === intake.number)) throw fail('This number is currently reserved by automatic intake. Refresh after the file has been synchronized.');
+  if (prefix) {
+    const numbered = await Orders.findOne({ Order_Number: prefix }).lean();
+    if (numbered) {
+      if (numbered.driveFile?.fileId && numbered.driveFile.fileId !== fileId) throw fail('This filename number belongs to another design. Link the correct order first.');
+      return changeCustomer({ orderId: numbered.Order_uuid, fileId, customerUuid, actor });
+    }
+  }
+  // Deterministic UUID + unique Order_uuid index makes retries/concurrent clicks
+  // idempotent even when a Drive rename or link write fails after order creation.
+  const orderUuid = draftUuid(fileId);
+  let order = await Orders.findOne({ Order_uuid: orderUuid }).lean();
+  if (!order) {
+    const number = await nextDraftNumber();
+    try {
+      order = await Orders.create({ Order_uuid: orderUuid, Order_Number: number, Customer_uuid: customerUuid, orderNote: '[TEMP] ' + current.name, orderMode: 'note', stage, isTemporary: true, autoDesignIntake: true, autoDesignName: customer.Customer_name, driveFile: { status: 'created', fileId, name: current.name, folderId: folder.id, webViewLink: 'https://drive.google.com/file/d/' + fileId + '/view' } });
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      order = await Orders.findOne({ Order_uuid: orderUuid }).lean();
+      if (!order) throw err;
+    }
+  }
+  return changeCustomer({ orderId: order.Order_uuid, fileId, customerUuid, actor });
+}
 
 const fail = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
 const safeName = value => String(value || '').replace(/[\\/:*?"<>|#%{}~&]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -50,7 +106,13 @@ async function changeCustomer({ orderId, fileId, customerUuid, actor }) {
     if (/\.cdr$/i.test(current.name)) {
       if (selected === process.env.DRIVE_TEMPLATE_FILE_ID || /^\d+\.cdr$/i.test(current.name)) throw fail('The blank template cannot be assigned to a customer.');
       const prefix = String(current.name).match(/^(\d+)[\s_-]+/);
-      if (prefix && Number(prefix[1]) !== Number(order.Order_Number)) throw fail('The file number belongs to another order. Correct the link first.');
+      if (prefix && Number(prefix[1]) !== Number(order.Order_Number)) {
+        // A previously unlinked artwork can carry an unused legacy number.
+        // Only the deterministically created draft for this exact Drive ID may
+        // replace that old prefix, and only if no other order owns it.
+        const ownDraft = order.Order_uuid === draftUuid(selected) && primary === selected && order.isTemporary;
+        if (!ownDraft || await Orders.exists({ Order_Number: Number(prefix[1]) })) throw fail('The file number belongs to another order. Correct the link first.');
+      }
       name = order.Order_Number + ' ' + safeName(customer.Customer_name) + '.cdr';
       if (current.name !== name) {
         const escaped = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -87,4 +149,4 @@ async function changeCustomer({ orderId, fileId, customerUuid, actor }) {
   logger.info({ orderNumber: order.Order_Number, actorId: actor?.id || '' }, 'workflow customer account updated');
   return { orderNumber: order.Order_Number, customerName: customer.Customer_name, patch, name: warning ? null : name || null, warning };
 }
-module.exports = { changeCustomer, hasPostedBill, hasBillableItems, assertCanChange, fileHasNumber, ledgerFilter };
+module.exports = { changeCustomer, assignDraftCustomer, folderStage, draftUuid, hasPostedBill, hasBillableItems, assertCanChange, fileHasNumber, ledgerFilter };

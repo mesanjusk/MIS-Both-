@@ -23,3 +23,8 @@ test('replacement recovery accepts only a unique exact reserved-number claim, no
  expect(stageNumber({ name: '7.Approval' })).toBe(7);
  expect(stageNumber({ name: '11. Archive' })).toBe(11);
 });
+
+test('allocator excludes numbers already present in the design folder', () => {
+ const { occupiedNumbers } = require('../../src/services/designIntakeService');
+ expect([...occupiedNumbers([{name:'1490.cdr'},{name:'1490 Meshram Wedding Invitation.cdr'},{name:'1491 - Sharma.CDR'},{name:'Master.cdr'},{name:'1492.xlsx'}])]).toEqual([1490,1491]);
+});

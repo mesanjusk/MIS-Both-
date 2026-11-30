@@ -77,6 +77,25 @@ router.use(requireAuth);
 // were login-only; the permission is permissive by default so existing design
 // staff are unaffected, but it can now be withdrawn from an account.
 const canManageDesignFiles = requirePermission('canManageDesignFiles');
+const DesignIntake = require('../services/designIntakeService');
+router.get('/auto-intake', async (_req, res, next) => {
+  try { res.json({ success: true, ...await DesignIntake.status() }); } catch (e) { next(e); }
+});
+router.patch('/auto-intake', requireAdmin, async (req, res, next) => {
+  try {
+    if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ success: false, message: 'enabled must be boolean' });
+    const result = await DesignIntake.setEnabled(req.body.enabled);
+    if (result.enabled) DesignIntake.tick().catch(() => {});
+    res.json({ success: true, ...result });
+  } catch (e) { next(e); }
+});
+router.post('/auto-intake/customer', canManageDesignFiles, requirePermission('canCreateOrders'), async (req, res, next) => {
+  try {
+    const { fileId, customerUuid } = req.body || {};
+    if (typeof fileId !== 'string' || typeof customerUuid !== 'string') return res.status(400).json({ success: false, message: 'Select a file and customer' });
+    res.json({ success: true, ...await DesignIntake.mapCustomer(fileId, customerUuid, req.user) });
+  } catch (e) { next(e); }
+});
 
 // Optional labels in the Confirm Final popup. Each one maps to a canonical
 // stage so production routing, stage history and reporting remain unchanged.
@@ -464,18 +483,19 @@ router.get('/scan', async (_req, res) => {
       })
     );
 
-    const allFiles = folderScans.flat();
+    const allFiles = folderScans.flat().filter(f => !(f.stageNumber === 1 && /^\d+\.cdr$/i.test(f.fileName)));
 
     // 3. Batch-fetch all matching orders from MIS (by filename-extracted number)
     const orderNumbers = [...new Set(allFiles.map((f) => f.extractedOrderNumber).filter(Boolean))];
-    const orders = orderNumbers.length
+    const orders = allFiles.length
       ? await Orders.find(
-          { Order_Number: { $in: orderNumbers } },
-          { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, orderNote: 1, isTemporary: 1, Customer_uuid: 1 }
+          { $or: [{ Order_Number: { $in: orderNumbers } }, { autoDesignIntake: true, 'driveFile.fileId': { $in: allFiles.map(f => f.fileId) } }] },
+          { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, orderNote: 1, isTemporary: 1, Customer_uuid: 1, autoDesignIntake: 1, autoDesignName: 1, driveFile: 1 }
         ).lean()
       : [];
     const orderByNumber = {};
     orders.forEach((o) => { orderByNumber[o.Order_Number] = o; });
+    const intakeByFileId = new Map(orders.filter(o => o.autoDesignIntake && o.driveFile?.fileId).map(o => [o.driveFile.fileId, o]));
 
     // Customer names for the assign menu / row badges — orders only carry
     // Customer_uuid, so resolve display names once per batch here.
@@ -491,7 +511,8 @@ router.get('/scan', async (_req, res) => {
 
     // 4. Enrich files with matched order data (filename-based matching)
     let enriched = allFiles.map((file) => {
-      const order = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
+      const numericMatch = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
+      const order = intakeByFileId.get(file.fileId) || (numericMatch?.autoDesignIntake ? null : numericMatch);
       return {
         ...file,
         matched: !!order,
@@ -500,7 +521,8 @@ router.get('/scan', async (_req, res) => {
         orderStage: order?.stage || null,
         orderAmount: order?.Amount || null,
         isTemporaryOrder: order?.isTemporary || false,
-        customerName: order ? customerNameByUuid[order.Customer_uuid] || null : null,
+        autoDesignIntake: !!order?.autoDesignIntake && order?.driveFile?.fileId === file.fileId,
+        customerName: order ? (order.autoDesignIntake && order.Customer_uuid === TEMP_CUSTOMER_UUID ? order.autoDesignName : customerNameByUuid[order.Customer_uuid]) || null : null,
         linkedViaManual: false,
       };
     });
@@ -1057,7 +1079,8 @@ router.post('/auto-temp-orders', canManageDesignFiles, async (req, res) => {
       { driveFileId: 1 }
     ).lean();
     const alreadyLinked = new Set(existingLinks.map((l) => l.driveFileId));
-    const toProcess = files.filter((f) => f.fileId && !alreadyLinked.has(f.fileId));
+    const intake = await DesignIntake.status();
+    const toProcess = files.filter((f) => f.fileId && f.fileId !== intake.fileId && !/^\d+\.cdr$/i.test(f.fileName || '') && !alreadyLinked.has(f.fileId));
 
     if (!toProcess.length) {
       return res.json({ success: true, created: 0, message: 'All files already linked' });
@@ -1509,8 +1532,11 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
     if (!customer) return res.status(404).json({ success: false, message: 'Customer not found' });
 
-    const orderNum = await nextOrderNumber();
-    const orderUuid = uuidv4();
+    const intakeOrder = await Orders.findOne({ autoDesignIntake: true, 'driveFile.fileId': fileId }).lean();
+    if (intakeOrder?.autoDesignPendingCustomer) return res.status(409).json({ success: false, message: 'Customer rename is still pending. Resolve it before confirming.' });
+    if (intakeOrder && !intakeOrder.isTemporary) return res.status(409).json({ success: false, message: 'This design already has a confirmed order.' });
+    const orderNum = intakeOrder ? intakeOrder.Order_Number : await nextOrderNumber();
+    const orderUuid = intakeOrder ? intakeOrder.Order_uuid : uuidv4();
     const noteText = isDetailed ? '' : (itemDetails || '');
     const firstItemName = isDetailed ? (items[0]?.itemName || items[0]?.Item_name || 'Design') : '';
 
@@ -1523,8 +1549,8 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
       Remark: noteText,
       stage: initialStage,
       priority: 'medium',
-      stageHistory: [{ stage: initialStage, timestamp: new Date() }],
-      driveFile: driveFileRef(fileId, fileName),
+      stageHistory: [...(intakeOrder?.stageHistory || []), { stage: initialStage, timestamp: new Date() }],
+      driveFile: intakeOrder ? { ...intakeOrder.driveFile, name: fileName } : driveFileRef(fileId, fileName),
     };
     if (isDetailed) {
       // Order.Items — the same shape the delivery report's invoice writes, so
@@ -1553,8 +1579,14 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
           Remark: 'Additional charge',
         }));
     }
-    const order = new Orders(orderDoc);
-    await order.save();
+    if (intakeOrder) {
+      // Promote the same order atomically; a concurrent confirmation must not duplicate it.
+      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, autoDesignPendingCustomer: null }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
+      if (!updated) return res.status(409).json({ success: false, message: 'Order already confirmed; refresh.' });
+    } else {
+      const order = new Orders(orderDoc);
+      await order.save();
+    }
 
     // Detailed billing posts the customer sale exactly once, keyed by the
     // order uuid, so the delivery report shows the invoice as already made.
@@ -1624,6 +1656,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
             fields: 'id,name',
           });
           await DesignFileLink.updateOne({ driveFileId: fileId }, { $set: { fileName: newName } });
+          await Orders.updateOne({ Order_uuid: orderUuid }, { $set: { 'driveFile.name': newName } });
           renamed = true;
           renameResults[fileId] = { status: 'renamed', newName };
         } catch (renameErr) {

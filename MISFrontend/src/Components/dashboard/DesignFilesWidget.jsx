@@ -299,11 +299,22 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   const [busy, setBusy] = useState(false);
   const [assignParties, setAssignParties] = useState(null);
   const [printParties, setPrintParties] = useState(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mappedCustomer, setMappedCustomer] = useState(null);
+  const [customerOptions, setCustomerOptions] = useState([]);
+  const [mapError, setMapError] = useState('');
   if (viewOnly) return null;
 
   const needsRename = file.matched && file.orderNumber != null && !alreadyPrefixedWithOrder(file.fileName, file.orderNumber);
 
   const actions = [];
+  if (file.autoDesignIntake && file.isTemporaryOrder && [1,2,3,4,7].includes(file.stageNumber)) {
+    actions.push({ key: 'mapCustomer', label: 'Select actual customer account', icon: PersonRoundedIcon, color: 'primary.main', run: async () => {
+      setMapOpen(true); setMapError(''); setMappedCustomer(null);
+      try { const { data } = await axios.get('/api/customers/GetCustomerList'); setCustomerOptions((data.result || []).filter(c => c.Customer_group !== 'Temp')); }
+      catch { setMapError('Could not load customers. Close and retry.'); }
+    } });
+  }
   if (file.stageNumber === 5 && onConfirm) {
     actions.push({ key: 'confirm', label: 'Confirm as real MIS order', icon: AssignmentTurnedInRoundedIcon, color: 'success.main', run: () => onConfirm(file) });
   }
@@ -313,7 +324,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   if (file.stageNumber === 6 && file.printJobNumber == null && onCreatePrintJob) {
     actions.push({ key: 'createPJ', label: 'Create print job', icon: ReceiptLongRoundedIcon, color: 'warning.main', run: () => onCreatePrintJob(file) });
   }
-  if (file.orderUuid && onRelink) {
+  if (file.orderUuid && onRelink && !file.autoDesignIntake) {
     actions.push({ key: 'relink', label: `Change order (currently #${file.orderNumber})`, icon: SwapHorizRoundedIcon, color: 'info.main', run: () => onRelink(file) });
   }
   if (needsRename && onRename) {
@@ -322,7 +333,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   // Design Board → Print: one step that moves the order on, assigns it, and
   // names its Printing folder after the person picked.
   const canMoveToPrint = Boolean(
-    onMoveToPrint && file.orderUuid && file.orderStage && file.orderStage !== 'print'
+    onMoveToPrint && file.orderUuid && !file.isTemporaryOrder && file.orderStage && file.orderStage !== 'print'
     && !['fitting', 'bind_packing', 'ready', 'delivered', 'paid', 'lost', 'cancelled'].includes(file.orderStage)
   );
   if (canMoveToPrint) {
@@ -334,7 +345,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
       submenu: 'print',
     });
   }
-  if (file.orderUuid && file.orderStage !== 'delivered' && onDeliver) {
+  if (file.orderUuid && !file.isTemporaryOrder && file.orderStage !== 'delivered' && onDeliver) {
     actions.push({ key: 'deliver', label: `Mark Order #${file.orderNumber} as delivered`, icon: LocalShippingRoundedIcon, color: 'success.main', run: () => onDeliver(file) });
   }
   const confirmed = isConfirmedOrder(file);
@@ -442,6 +453,27 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
           ]
         )}
       </Menu>
+      <Dialog open={mapOpen} onClose={() => { if (!busy) setMapOpen(false); }} fullWidth maxWidth="xs" onClick={e => e.stopPropagation()}>
+        <DialogTitle>Select customer · #{file.orderNumber}</DialogTitle>
+        <DialogContent>
+          {mapError && <Alert severity="error" sx={{ mb: 1 }}>{mapError}</Alert>}
+          <Autocomplete options={customerOptions} value={mappedCustomer} onChange={(_, v) => setMappedCustomer(v)} getOptionLabel={c => c.Customer_name || ''} isOptionEqualToValue={(a,b) => a.Customer_uuid === b.Customer_uuid} renderInput={params => <TextField {...params} label="Actual customer account" margin="normal" />} />
+          {mappedCustomer && <Typography variant="body2">New filename: {file.orderNumber} {mappedCustomer.Customer_name}.cdr</Typography>}
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={() => setMapOpen(false)}>Cancel</Button>
+          <Button variant="contained" disabled={busy || !mappedCustomer} onClick={async () => {
+            setBusy(true); setMapError('');
+            try {
+              await axios.post('/api/design-files/auto-intake/customer', { fileId: file.fileId, customerUuid: mappedCustomer.Customer_uuid });
+              setMapOpen(false);
+              toast.success('Customer and Drive filename updated');
+              window.dispatchEvent(new Event('mis-design-intake-refresh'));
+            } catch (err) { setMapError(err?.response?.data?.message || 'Could not update customer'); }
+            finally { setBusy(false); }
+          }}>Save & rename</Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }
@@ -3017,6 +3049,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const { userName, isAdmin } = useAuth();
   const { isApiDisabled, togglesLoaded } = usePageToggles();
   const [data, setData] = useState(null);
+  const [intake, setIntake] = useState(null);
   const [loading, setLoading] = useState(archiveOnly);
   const [error, setError] = useState('');
   const [configMissing, setConfigMissing] = useState(false);
@@ -3057,7 +3090,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
       if (archiveOnly) return;
       if (!cfgRes.data?.configured) { setConfigMissing(true); return; }
       setMaintenanceTools(cfgRes.data?.maintenanceTools !== false);
-      const res = await scanDesignFiles();
+      const res = await scanDesignFiles(true);
       setData(res.data);
       setSelectedIds(new Set());
 
@@ -3080,6 +3113,24 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   }, [archiveOnly]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (archiveOnly) return undefined;
+    let active = true;
+    const refreshStatus = async () => {
+      try {
+        const { data: status } = await axios.get('/api/design-files/auto-intake', { cache: false });
+        if (active) setIntake(status);
+      } catch { /* old backend or unavailable */ }
+    };
+    const refresh = () => { load(); refreshStatus(); };
+    refreshStatus();
+    const timer = setInterval(refreshStatus, 30000);
+    window.addEventListener('mis-design-intake-refresh', refresh);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('mis-design-intake-refresh', refresh); };
+  }, [archiveOnly, load]);
+  useEffect(() => {
+    if (!archiveOnly && intake?.number) load();
+  }, [archiveOnly, intake?.number, load]);
 
   // No print job is ever created automatically — the row action opens the
   // print bill dialog so a real vendor and amount are always chosen.
@@ -3381,6 +3432,12 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         ) : (
           /* File list / grid */
           <Box sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 1 }}>
+            {intake?.configured && <Alert severity={intake.error ? 'warning' : 'info'} sx={{ mb: 1 }} action={isAdmin && <Button size="small" onClick={async () => {
+              try { const { data: updated } = await axios.patch('/api/design-files/auto-intake', { enabled: !intake.enabled }); setIntake(updated); }
+              catch { toast.error('Could not change automatic design setting'); }
+            }}>{intake.enabled ? 'Pause' : 'Enable'}</Button>}>
+              Auto Design: {intake.enabled ? (intake.number ? 'Next blank ' + intake.number + '.cdr' : 'Preparing template') : 'Paused'}{intake.error ? ' · ' + intake.error : ''}
+            </Alert>}
             {!loading && !error && filteredFiles.length === 0 && (
               <Box sx={{ py: 5, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">No files found.</Typography>

@@ -441,6 +441,7 @@ async function runLedgerIntegrityStartupTask() {
   }
   initScheduler();
   initPrintSentSync();
+  require('./services/designIntakeService').initDesignIntake();
   initTaskDigestScheduler();
   initProofFollowupScheduler();
   initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });

@@ -1,4 +1,6 @@
 import toast from 'react-hot-toast';
+import CustomerAccountDialog from '../Components/dashboard/CustomerAccountDialog';
+import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { fetchDeliveredOrders } from "../services/orderService";
 import { fetchCustomers } from "../services/customerService";
@@ -96,6 +98,7 @@ export default function AllDelivery() {
   const [editOpen, setEditOpen] = useState(false);
   const [orderUpdateOpen, setOrderUpdateOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [customerOrder, setCustomerOrder] = useState(null);
 
   // Delivery bulk selection state
   const [selectedOrders, setSelectedOrders] = useState(new Set());
@@ -1170,6 +1173,7 @@ export default function AllDelivery() {
                                     {o.Customer_name}
                                   </Button>
                                 </Tooltip>
+                                <Tooltip title="Select actual customer account"><IconButton size="small" aria-label="Select actual customer account" onClick={() => setCustomerOrder({orderId: o.Order_uuid || o._id, orderNumber: o.Order_Number, customerName: o.Customer_name})}><PersonAddAlt1RoundedIcon fontSize="small" /></IconButton></Tooltip>
                                 {!knownCustomer && (
                                   <Tooltip title="This order is not mapped to a customer account — open it to set the customer">
                                     <Chip
@@ -1666,6 +1670,7 @@ export default function AllDelivery() {
         />
       )}
 
+      <CustomerAccountDialog order={customerOrder} onClose={() => setCustomerOrder(null)} onSaved={(data, order) => { setCustomers(prev => ({ ...prev, [data.patch.Customer_uuid]: data.customerName })); upsertOrderPatch(order.orderId, data.patch); }} />
       {/* OrderUpdate modal */}
       <Dialog
         open={orderUpdateOpen}

@@ -78,6 +78,13 @@ router.use(requireAuth);
 // staff are unaffected, but it can now be withdrawn from an account.
 const canManageDesignFiles = requirePermission('canManageDesignFiles');
 const DesignIntake = require('../services/designIntakeService');
+const WorkflowCustomer = require('../services/workflowCustomerAccountService');
+router.post('/customer-account', canManageDesignFiles, requirePermission('canEditOrders'), async (req, res, next) => {
+  try {
+    const { orderId, fileId, customerUuid } = req.body || {};
+    res.json({ success: true, ...await WorkflowCustomer.changeCustomer({ orderId, fileId, customerUuid, actor: req.user }) });
+  } catch (error) { next(error); }
+});
 router.get('/auto-intake', async (_req, res, next) => {
   try { res.json({ success: true, ...await DesignIntake.status() }); } catch (e) { next(e); }
 });
@@ -369,7 +376,7 @@ async function applyLinks(enriched) {
 
   const linkedUuids = links.map((l) => l.orderUuid).filter(Boolean);
   const linkedOrders = linkedUuids.length
-    ? await Orders.find({ Order_uuid: { $in: linkedUuids } }, { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1 }).lean()
+    ? await Orders.find({ Order_uuid: { $in: linkedUuids } }, { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, isTemporary: 1, autoDesignIntake: 1, driveFile: 1 }).lean()
     : [];
   const orderByUuid = {};
   linkedOrders.forEach((o) => { orderByUuid[o.Order_uuid] = o; });
@@ -380,7 +387,7 @@ async function applyLinks(enriched) {
     if (!link) return file;
 
     // Draft — tracked but no order yet
-    if (!link.orderUuid || link.linkStatus === 'draft') {
+    if (!link.orderUuid) {
       return { ...file, isDraft: true, linkStatus: 'draft', linkedViaLink: true };
     }
 
@@ -393,6 +400,9 @@ async function applyLinks(enriched) {
       orderNumber: order.Order_Number,
       orderStage: order.stage,
       orderAmount: order.Amount,
+      isTemporaryOrder: Boolean(order.isTemporary),
+      autoDesignIntake: Boolean(order.autoDesignIntake && order.driveFile?.fileId === file.fileId),
+      isDraft: link.linkStatus === 'draft',
       customerName: link.customerName || null,
       linkStatus: link.linkStatus || 'confirmed',
       linkedViaManual: true,

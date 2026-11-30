@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import CustomerAccountDialog from './CustomerAccountDialog';
 import {
   Avatar,
   Box,
@@ -97,6 +98,7 @@ export default function OrderTaskList({
   onAssign,
   movingId = '',
   onMoveStage,
+  onCustomerChanged,
   selectionMode = false,
   selectedOrderIds,
   onToggleSelect,
@@ -109,6 +111,8 @@ export default function OrderTaskList({
   const [moveTask, setMoveTask] = useState(null);
   const [chooserPos, setChooserPos] = useState(null);
   const [chooserTask, setChooserTask] = useState(null);
+  const [customerOrder, setCustomerOrder] = useState(null);
+  const canChangeCustomer = typeof onCustomerChanged === 'function';
 
   const canAssign = typeof onAssign === 'function';
   const canMove = typeof onMoveStage === 'function';
@@ -208,7 +212,7 @@ export default function OrderTaskList({
   // one small chooser menu so the card header's width goes to the customer
   // name instead of being split with two buttons.
   const openChooser = (event, task) => {
-    if (!canAssign && !canMove) return;
+    if (!canAssign && !canMove && !canChangeCustomer) return;
     setChooserPos(anchorRectOf(event));
     setChooserTask(task);
   };
@@ -227,7 +231,7 @@ export default function OrderTaskList({
   };
 
   const renderCardActionsButton = (task, compact) => {
-    if (!canAssign && !canMove) return null;
+    if (!canAssign && !canMove && !canChangeCustomer) return null;
     const isBusy = selectionBusy || assigningId === task.orderId || movingId === task.orderId;
     return (
       <Tooltip title="Actions">
@@ -312,8 +316,10 @@ export default function OrderTaskList({
     </Menu>
   );
 
-  const chooserMenu = (canAssign || canMove) && (
+  const customerDialog = canChangeCustomer && <CustomerAccountDialog order={customerOrder} onClose={() => setCustomerOrder(null)} onSaved={onCustomerChanged} />;
+  const chooserMenu = (canAssign || canMove || canChangeCustomer) && (
     <Menu open={Boolean(chooserPos)} onClose={closeChooser} {...positionedMenuProps(chooserPos)}>
+      {canChangeCustomer && <MenuItem onClick={() => { const task = chooserTask; closeChooser(); setCustomerOrder(task); }}><ListItemIcon><PersonAddAlt1RoundedIcon fontSize="small" /></ListItemIcon><ListItemText>Select actual customer account</ListItemText></MenuItem>}
       {canAssign && (
         <MenuItem onClick={chooseAssign}>
           <ListItemIcon><SwapHorizRoundedIcon fontSize="small" /></ListItemIcon>
@@ -553,6 +559,7 @@ export default function OrderTaskList({
         {assignMenu}
         {moveMenu}
         {chooserMenu}
+        {customerDialog}
       </Box>
     );
   }
@@ -580,6 +587,7 @@ export default function OrderTaskList({
                 <Stack direction="row" spacing={0.25} alignItems="center">
                   {renderAssignIcon(task)}
                   {renderMoveIcon(task)}
+                  {canChangeCustomer && <Tooltip title="Select actual customer account"><IconButton size="small" aria-label="Select actual customer account" onClick={() => setCustomerOrder(task)}><PersonAddAlt1RoundedIcon fontSize="small" /></IconButton></Tooltip>}
                   <Typography variant="body2" fontWeight={600}>#{task.orderNumber}</Typography>
                   {!task.customerName && task.sourceFile && (
                     <Typography variant="caption" color="text.secondary" noWrap>
@@ -607,6 +615,7 @@ export default function OrderTaskList({
       </Table>
       {assignMenu}
       {moveMenu}
+      {customerDialog}
     </Box>
   );
 }

@@ -308,7 +308,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   const needsRename = file.matched && file.orderNumber != null && !alreadyPrefixedWithOrder(file.fileName, file.orderNumber);
 
   const actions = [];
-  if (file.autoDesignIntake && file.isTemporaryOrder && [1,2,3,4,7].includes(file.stageNumber)) {
+  if (file.orderUuid && /\.cdr$/i.test(file.fileName || '')) {
     actions.push({ key: 'mapCustomer', label: 'Select actual customer account', icon: PersonRoundedIcon, color: 'primary.main', run: async () => {
       setMapOpen(true); setMapError(''); setMappedCustomer(null);
       try { const { data } = await axios.get('/api/customers/GetCustomerList'); setCustomerOptions((data.result || []).filter(c => c.Customer_group !== 'Temp')); }
@@ -465,9 +465,9 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
           <Button variant="contained" disabled={busy || !mappedCustomer} onClick={async () => {
             setBusy(true); setMapError('');
             try {
-              await axios.post('/api/design-files/auto-intake/customer', { fileId: file.fileId, customerUuid: mappedCustomer.Customer_uuid });
+              const { data } = await axios.post('/api/design-files/customer-account', { orderId: file.orderUuid, fileId: file.fileId, customerUuid: mappedCustomer.Customer_uuid });
               setMapOpen(false);
-              toast.success('Customer and Drive filename updated');
+              if (data.warning) toast.error(data.warning); else toast.success(data.name ? 'Customer and Drive filename updated' : 'Customer account updated');
               window.dispatchEvent(new Event('mis-design-intake-refresh'));
             } catch (err) { setMapError(err?.response?.data?.message || 'Could not update customer'); }
             finally { setBusy(false); }

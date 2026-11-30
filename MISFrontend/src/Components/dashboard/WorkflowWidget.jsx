@@ -584,6 +584,7 @@ export default function WorkflowWidget({ standalone = false }) {
                               assignees={assignees}
                               assigningId={assigningId}
                               onAssign={handleAssign}
+                              onCustomerChanged={() => load(true)}
                               movingId={movingId}
                               onMoveStage={handleMoveStage}
                              selectionMode={selectionMode}
@@ -731,6 +732,7 @@ export default function WorkflowWidget({ standalone = false }) {
                             assignees={assignees}
                             assigningId={assigningId}
                             onAssign={handleAssign}
+                            onCustomerChanged={() => load(true)}
                             movingId={movingId}
                             onMoveStage={handleMoveStage}
                              selectionMode={selectionMode}

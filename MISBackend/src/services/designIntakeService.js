@@ -36,11 +36,11 @@ async function setEnabled(enabled) {
   await AppSetting.updateOne({ key: KEY }, { $set: { 'value.enabled': Boolean(enabled) } });
   return status();
 }
-async function list(drive, folder) {
+async function list(drive, folder, prefix = null) {
   const result = [];
   let pageToken;
   do {
-    const { data } = await drive.files.list({ q: "'" + folder + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,mimeType,appProperties,trashed,parents)', pageSize: 1000, pageToken, supportsAllDrives: true, includeItemsFromAllDrives: true });
+    const { data } = await drive.files.list({ q: "'" + folder + "' in parents and trashed = false" + (prefix === null ? '' : " and name contains '" + Number(prefix) + "'"), fields: 'nextPageToken,files(id,name,mimeType,appProperties,trashed,parents)', pageSize: 1000, pageToken, supportsAllDrives: true, includeItemsFromAllDrives: true });
     result.push(...(data.files || [])); pageToken = data.nextPageToken;
   } while (pageToken);
   return result;
@@ -116,6 +116,58 @@ async function getIntakeFile(drive, id) {
   try {
     return (await drive.files.get({ fileId: id, fields: 'id,name,mimeType,trashed,parents,appProperties,md5Checksum,size', supportsAllDrives: true })).data;
   } catch (e) { if (Number(e.code || e.response?.status) === 404) return null; throw e; }
+}
+function recoveredBlankNumber(original, template, slot, folderId) {
+  // Recover only the known reserved file, never an unrelated numbered CDR.
+  // Verify bytes rather than relying on the file's name or size alone.
+  if (!original || original.trashed || original.id !== slot.fileId || original.id === template?.id ||
+      !original.parents?.includes(folderId) || !original.md5Checksum || original.md5Checksum !== template?.md5Checksum ||
+      String(original.size) !== String(template?.size)) return null;
+  const match = String(original.name || '').match(/^(\d+)\.cdr$/i);
+  const number = Number(match?.[1]);
+  return Number.isSafeInteger(number) && number > Number(slot.number) ? number : null;
+}
+async function findStageCandidates(drive, dailyFolders, files, slot, original) {
+  // The designer may move the saved artwork to Old Design, Hold,
+  // Approval or Ready2Print before Desktop sync delivers the change.
+  const otherFolders = dailyFolders.filter(f => DESIGN_STAGES[stageNumber(f)] && stageNumber(f) !== 1);
+  const otherFiles = (await Promise.all(otherFolders.map(f => list(drive, f.id, slot.number)))).flat();
+  const unique = [...new Map([...files, ...otherFiles].map(f => [f.id, f])).values()];
+  return replacementCandidates(unique, slot, original);
+}
+async function hasBlankReferences(id) {
+  return Boolean(await Orders.exists({ 'driveFile.fileId': id }) ||
+    await Links.exists({ driveFileId: id, $or: [{ orderUuid: { $ne: null } }, { printJobId: { $ne: null } }, { proofStatus: { $nin: [null, 'none'] } }] }));
+}
+async function recoverRenamedBlank({ drive, slot, save, folder, dailyFolders, files, file }) {
+  const current = await getIntakeFile(drive, file.id);
+  const template = await getIntakeFile(drive, process.env.DRIVE_TEMPLATE_FILE_ID);
+  const next = recoveredBlankNumber(current, template, slot, folder.id);
+  if (!next || await hasBlankReferences(file.id)) return false;
+  const previous = slot.number;
+  const candidates = await findStageCandidates(drive, dailyFolders, files, slot, file);
+  if (candidates.length > 1) throw Error('Multiple saved artworks for previous reserved number; resolve before recovery.');
+  if (candidates.length === 1) {
+    const candidate = candidates[0];
+    const stage = stageNumber(dailyFolders.find(f => candidate.parents?.includes(f.id)));
+    await createClaimedOrder(slot, candidate, claimedName(candidate.name, previous), stage);
+  }
+  const previousOrder = await Orders.findOne({ Order_Number: previous }).lean();
+  if (previousOrder?.driveFile?.fileId === file.id) throw Error('Previous order references the blank; cannot recover automatically.');
+  const siblings = await list(drive, folder.id);
+  if (siblings.some(f => f.id !== file.id && f.name.toLowerCase() === blankName(next))) throw Error('Multiple numeric blanks have the recovered number.');
+  const key = current.appProperties?.misIntakeSlot || slot.slotKey || randomUUID();
+  if (current.appProperties?.misIntakeSlot !== key) {
+    await drive.files.update({ fileId: current.id, supportsAllDrives: true, requestBody: { appProperties: { ...current.appProperties, misIntakeSlot: key } }, fields: 'id,appProperties' });
+  }
+  // Never reuse the abandoned number. Keep the counter at least as high as
+  // the actual blank, and record the unresolved prior reservation in state.
+  await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: next } }, { upsert: true });
+  await save({ number: next, slotKey: key, fileId: current.id, missingSince: null, saveAsFileId: null, reuseNextNumber: null, reuseNextKey: null,
+    ...(previousOrder ? {} : { lastUnclaimedReservation: { number: previous, at: new Date(), reason: 'known blank renamed before artwork was linked' } }),
+    lastCheckedAt: new Date(), error: '' });
+  logger.info({ previousNumber: previous, orderNumber: next, previousOrderFound: Boolean(previousOrder) }, 'automatic design intake recovered renamed blank reservation');
+  return true;
 }
 async function finishBlankReuse({ drive, slot, save, folder }) {
   const next = slot.reuseNextNumber;
@@ -278,13 +330,29 @@ async function tick() {
       }
       if (file && slot.number) {
         if (!slot.fileId) await save({ fileId: file.id });
+        if (stage === 1 && /^\d+\.cdr$/i.test(file.name) && file.name.toLowerCase() !== blankName(slot.number)) {
+          if (await recoverRenamedBlank({ drive, slot, save, folder, dailyFolders, files, file })) return;
+          throw Error('Reserved #' + slot.number + ' file is named ' + file.name + '; cannot verify it as an unchanged unused blank.');
+        }
         if (stage === 1 && file.name.toLowerCase() === blankName(slot.number)) {
-          const candidates = replacementCandidates(files, slot, file);
+          const candidates = await findStageCandidates(drive, dailyFolders, files, slot, file);
           if (candidates.length > 1) throw Error('Multiple Save As artworks have the reserved number; resolve manually.');
           if (candidates.length === 1) {
             await save({ saveAsFileId: candidates[0].id });
             if (await completeSaveAs({ drive, slot, save, folder, dailyFolders })) return;
           } else {
+            // A completed order can already own this number even if its
+            // artwork has left the scanned design folders. Recycle only
+            // a verified, unreferenced blank; never create another order.
+            const owner = await Orders.findOne({ Order_Number: slot.number }).lean();
+            if (owner) {
+              const original = await getIntakeFile(drive, file.id);
+              const template = await getIntakeFile(drive, process.env.DRIVE_TEMPLATE_FILE_ID);
+              if (saveAsRetirement(original, template, slot, folder.id, await hasBlankReferences(file.id)) !== 'reuse') throw Error('Number already belongs to an order; the original blank cannot be safely recycled.');
+              await save({ reuseNextNumber: await reserveNumber(await list(drive, folder.id)), reuseNextKey: randomUUID() });
+              await finishBlankReuse({ drive, slot, save, folder });
+              return;
+            }
             await save({ lastCheckedAt: new Date(), error: '', missingSince: null });
             return;
           }
@@ -361,4 +429,4 @@ function initDesignIntake() {
   timer.unref?.();
   tick().catch(() => {});
 }
-module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields, stageNumber, replacementCandidates, saveAsRetirement, occupiedNumbers };
+module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields, stageNumber, replacementCandidates, saveAsRetirement, occupiedNumbers, recoveredBlankNumber };

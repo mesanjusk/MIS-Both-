@@ -49,3 +49,15 @@ test('only a verified unchanged worker blank may be recycled; modified or unveri
   expect(saveAsRetirement({...original,parents:['old']},template,slot,'new',false)).toBe('leave');
   expect(saveAsRetirement({...original,id:'other'},template,slot,'new',false)).toBe('leave');
 });
+
+
+test('recover a higher number on the same unchanged blank after a manual or desktop rename', () => {
+ const { recoveredBlankNumber } = require('../../src/services/designIntakeService');
+ const slot = {number:1511,fileId:'blank',slotKey:'old'};
+ const original = {id:'blank',name:'1512.cdr',parents:['new'],md5Checksum:'same',size:'8877'};
+ const template = {id:'template',md5Checksum:'same',size:'8877'};
+ expect(recoveredBlankNumber(original,template,slot,'new')).toBe(1512);
+ for (const change of [{id:'other'},{name:'1511.cdr'},{name:'1510.cdr'},{name:'1512 Baba.cdr'},{md5Checksum:'modified'},{md5Checksum:undefined},{parents:['old']},{trashed:true}]) {
+   expect(recoveredBlankNumber({...original,...change},template,slot,'new')).toBeNull();
+ }
+});

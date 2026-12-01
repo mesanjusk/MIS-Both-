@@ -23,3 +23,29 @@ test('replacement recovery accepts only a unique exact reserved-number claim, no
  expect(stageNumber({ name: '7.Approval' })).toBe(7);
  expect(stageNumber({ name: '11. Archive' })).toBe(11);
 });
+
+
+test('Save As leaves a valid separate exact-number artwork as the only claim', () => {
+  const { replacementCandidates, occupiedNumbers } = require('../../src/services/designIntakeService');
+  const slot = { number:1511, fileId:'blank', slotKey:'token' };
+  const blank = {id:'blank',name:'1511.cdr',appProperties:{misIntakeSlot:'token'}};
+  const files = [blank, {id:'art',name:'1511 XYZ.cdr'}, {id:'backup',name:'1511 XYZ - Copy.cdr'}, {id:'folder',name:'1511 Folder.cdr',mimeType:'application/vnd.google-apps.folder'}, {id:'other',name:'1512 Design.cdr'}];
+  expect(replacementCandidates(files,slot,blank).map(f => f.id)).toEqual(['art']);
+  expect([...occupiedNumbers(files)]).toEqual([1511,1512]);
+  expect(replacementCandidates([...files,{id:'art2',name:'1511 Other.cdr'}],slot,blank)).toHaveLength(2);
+});
+test('only a verified unchanged worker blank may be reversibly trashed; modified or unverified data is preserved', () => {
+  const { saveAsRetirement } = require('../../src/services/designIntakeService');
+  const slot = {number:1511,fileId:'blank',slotKey:'token'};
+  const original = {id:'blank',name:'1511.cdr',parents:['new'],appProperties:{misIntakeSlot:'token'},md5Checksum:'same',size:'8877'};
+  const template = {id:'template',md5Checksum:'same',size:'8877'};
+  expect(saveAsRetirement(original,template,slot,'new',false)).toBe('trash');
+  expect(saveAsRetirement({...original,md5Checksum:'edited'},template,slot,'new',false)).toBe('backup');
+  expect(saveAsRetirement({...original,md5Checksum:undefined},template,slot,'new',false)).toBe('backup');
+  expect(saveAsRetirement({...original,appProperties:{}},template,slot,'new',false)).toBe('backup');
+  expect(saveAsRetirement(original,template,slot,'new',true)).toBe('conflict');
+  expect(saveAsRetirement({...original,name:'1511 Artwork.cdr'},template,slot,'new',false)).toBe('leave');
+  expect(saveAsRetirement({...original,trashed:true},template,slot,'new',false)).toBe('leave');
+  expect(saveAsRetirement({...original,parents:['old']},template,slot,'new',false)).toBe('leave');
+  expect(saveAsRetirement({...original,id:'other'},template,slot,'new',false)).toBe('leave');
+});

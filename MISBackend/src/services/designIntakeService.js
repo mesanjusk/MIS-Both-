@@ -109,13 +109,50 @@ function saveAsRetirement(original, template, slot, folderId, hasReference) {
   // A size match alone is not proof of unchanged artwork. Missing checksums,
   // a changed template or a modified original must preserve the original.
   if (original.appProperties?.misIntakeSlot === slot.slotKey && original.md5Checksum &&
-      original.md5Checksum === template?.md5Checksum && String(original.size) === String(template?.size)) return 'trash';
+      original.md5Checksum === template?.md5Checksum && String(original.size) === String(template?.size)) return 'reuse';
   return 'backup';
 }
 async function getIntakeFile(drive, id) {
   try {
     return (await drive.files.get({ fileId: id, fields: 'id,name,mimeType,trashed,parents,appProperties,md5Checksum,size', supportsAllDrives: true })).data;
   } catch (e) { if (Number(e.code || e.response?.status) === 404) return null; throw e; }
+}
+async function finishBlankReuse({ drive, slot, save, folder }) {
+  const next = slot.reuseNextNumber;
+  const nextKey = slot.reuseNextKey;
+  const original = await getIntakeFile(drive, slot.fileId);
+  const template = await getIntakeFile(drive, process.env.DRIVE_TEMPLATE_FILE_ID);
+  const hasReference = Boolean(await Orders.exists({ 'driveFile.fileId': slot.fileId }) ||
+    await Links.exists({ driveFileId: slot.fileId, $or: [{ orderUuid: { $ne: null } }, { printJobId: { $ne: null } }, { proofStatus: { $nin: [null, 'none'] } }] }));
+  if (hasReference) throw Error('Original blank has business references; cannot recycle.');
+  // A lost Drive response or a restart after rename must not allocate again.
+  // A designer may already have named the next blank before state is committed.
+  const alreadyRenamed = original && !original.trashed && original.parents?.includes(folder.id) &&
+    original.appProperties?.misIntakeSlot === nextKey &&
+    (original.name.toLowerCase() === blankName(next) || claimedName(original.name, next));
+  let reused = Boolean(alreadyRenamed);
+  if (!reused) {
+    const action = saveAsRetirement(original, template, slot, folder.id, hasReference);
+    if (action === 'reuse') {
+      const siblings = await list(drive, folder.id);
+      if (siblings.some(f => f.id !== slot.fileId && occupiedNumbers([f]).has(next)) ||
+          await Orders.exists({ Order_Number: next })) throw Error('Next reserved number already in use; review before recycling blank.');
+      await drive.files.update({ fileId: original.id, supportsAllDrives: true, requestBody: {
+        name: blankName(next), appProperties: { ...original.appProperties, misIntakeSlot: nextKey }
+      }, fields: 'id,name,appProperties' });
+      reused = true;
+    } else if (action === 'backup') {
+      // The old blank was edited during the transition. Preserve it and use
+      // the already reserved next number for a fresh master-template copy.
+      await drive.files.update({ fileId: original.id, supportsAllDrives: true, requestBody: { name: 'Backup_of_' + slot.number + '_' + original.id + '.cdr' }, fields: 'id,name' });
+    } else if (action === 'conflict') {
+      throw Error('Original blank is linked; review before recycling.');
+    }
+  }
+  await save({ number: next, fileId: reused ? slot.fileId : null, slotKey: nextKey, missingSince: null, saveAsFileId: null,
+    reuseNextNumber: null, reuseNextKey: null, lastCheckedAt: new Date(), error: '' });
+  logger.info({ orderNumber: next, reused }, 'automatic design intake Save As blank recycled');
+  return true; // use a fresh Drive listing on the next tick
 }
 async function completeSaveAs({ drive, slot, save, folder, dailyFolders }) {
   // Persist the Save As identity before creating an order or retiring a
@@ -132,9 +169,12 @@ async function completeSaveAs({ drive, slot, save, folder, dailyFolders }) {
     await Links.exists({ driveFileId: slot.fileId, $or: [{ orderUuid: { $ne: null } }, { printJobId: { $ne: null } }, { proofStatus: { $nin: [null, 'none'] } }] }));
   const retirement = saveAsRetirement(original, template, slot, folder.id, hasReference);
   if (retirement === 'conflict') throw Error('Original numbered blank is linked to an order or proof; review before retiring it.');
-  if (retirement === 'trash') {
-    // Trash is reversible. Never permanently delete customer artwork.
-    await drive.files.update({ fileId: original.id, supportsAllDrives: true, requestBody: { trashed: true }, fields: 'id,trashed' });
+  if (retirement === 'reuse') {
+    const siblings = await list(drive, folder.id);
+    // Reserve with the shared counter before renaming; retain the intent
+    // across restarts, with a new slot marker so recovery cannot reuse the art.
+    await save({ reuseNextNumber: await reserveNumber(siblings), reuseNextKey: randomUUID() });
+    return finishBlankReuse({ drive, slot, save, folder });
   } else if (retirement === 'backup') {
     const name = 'Backup_of_' + slot.number + '_' + original.id + '.cdr';
     await drive.files.update({ fileId: original.id, supportsAllDrives: true, requestBody: { name }, fields: 'id,name' });
@@ -189,8 +229,12 @@ async function tick() {
       try { await applyPendingRename(order._id, drive); }
       catch (e) { logger.warn({ message: String(e.message).slice(0, 200) }, 'pending customer rename retry failed'); }
     }
+    if (slot.number && slot.reuseNextNumber) {
+      await finishBlankReuse({ drive, slot, save, folder });
+      return;
+    }
     if (slot.number && slot.saveAsFileId) {
-      await completeSaveAs({ drive, slot, save, folder, dailyFolders });
+      if (await completeSaveAs({ drive, slot, save, folder, dailyFolders })) return;
     }
     if (slot.number) {
       // Recover the same copy after a lost API response, using persistent Drive metadata.
@@ -239,7 +283,7 @@ async function tick() {
           if (candidates.length > 1) throw Error('Multiple Save As artworks have the reserved number; resolve manually.');
           if (candidates.length === 1) {
             await save({ saveAsFileId: candidates[0].id });
-            await completeSaveAs({ drive, slot, save, folder, dailyFolders });
+            if (await completeSaveAs({ drive, slot, save, folder, dailyFolders })) return;
           } else {
             await save({ lastCheckedAt: new Date(), error: '', missingSince: null });
             return;

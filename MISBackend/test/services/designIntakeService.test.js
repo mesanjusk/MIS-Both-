@@ -34,12 +34,12 @@ test('Save As leaves a valid separate exact-number artwork as the only claim', (
   expect([...occupiedNumbers(files)]).toEqual([1511,1512]);
   expect(replacementCandidates([...files,{id:'art2',name:'1511 Other.cdr'}],slot,blank)).toHaveLength(2);
 });
-test('only a verified unchanged worker blank may be reversibly trashed; modified or unverified data is preserved', () => {
+test('only a verified unchanged worker blank may be recycled; modified or unverified data is preserved', () => {
   const { saveAsRetirement } = require('../../src/services/designIntakeService');
   const slot = {number:1511,fileId:'blank',slotKey:'token'};
   const original = {id:'blank',name:'1511.cdr',parents:['new'],appProperties:{misIntakeSlot:'token'},md5Checksum:'same',size:'8877'};
   const template = {id:'template',md5Checksum:'same',size:'8877'};
-  expect(saveAsRetirement(original,template,slot,'new',false)).toBe('trash');
+  expect(saveAsRetirement(original,template,slot,'new',false)).toBe('reuse');
   expect(saveAsRetirement({...original,md5Checksum:'edited'},template,slot,'new',false)).toBe('backup');
   expect(saveAsRetirement({...original,md5Checksum:undefined},template,slot,'new',false)).toBe('backup');
   expect(saveAsRetirement({...original,appProperties:{}},template,slot,'new',false)).toBe('backup');

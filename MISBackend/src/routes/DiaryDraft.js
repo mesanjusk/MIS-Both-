@@ -191,7 +191,7 @@ router.post('/upload-image', upload.single('file'), async (req, res) => {
 // POST /api/diary/chatgpt-draft — draft only, never posts ledger transactions.
 // No overwrite of existing drafts or confirmed diaries. The dashboard remains
 // responsible for all accounting review and confirmation.
-router.post('/chatgpt-draft', requireAdminOrOwner, async (req, res) => {
+async function saveChatgptDraft(req, res) {
   const parsed = chatgptDiarySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -221,6 +221,9 @@ router.post('/chatgpt-draft', requireAdminOrOwner, async (req, res) => {
       diary_uuid: diaryUuid,
       diary_date: date,
       status: 'draft',
+      source: 'chatgpt',
+      opening_balance_known: input.opening_balance !== undefined,
+      closing_balance_known: input.closing_balance !== undefined,
       uploaded_by: req.user.userName || req.user.id,
       ...(input.opening_balance !== undefined ? { opening_balance: input.opening_balance } : {}),
       ...(input.closing_balance !== undefined ? { closing_balance: input.closing_balance } : {}),
@@ -230,6 +233,9 @@ router.post('/chatgpt-draft', requireAdminOrOwner, async (req, res) => {
     return res.status(201).json({
       success: true, message: 'Diary draft saved. Confirm in MIS.',
       diary_uuid: draft.diary_uuid, date: input.date, status: 'draft',
+      review_url: 'https://dash.sanjusk.in/accounts/day-book/' + draft.diary_uuid,
+      opening_balance_known: draft.opening_balance_known,
+      closing_balance_known: draft.closing_balance_known,
       entry_count: entries.length,
       cash_count: entries.filter((row) => row.book === 'cash').length,
       bank_count: entries.filter((row) => row.book === 'bank').length,
@@ -244,7 +250,9 @@ router.post('/chatgpt-draft', requireAdminOrOwner, async (req, res) => {
     logger.error({ err }, 'POST /diary/chatgpt-draft');
     return res.status(500).json({ success: false, message: 'Internal server error' });
   }
-});
+}
+
+router.post('/chatgpt-draft', requireAdminOrOwner, saveChatgptDraft);
 
 // POST /api/diary/upload-csv
 router.post('/upload-csv', async (req, res) => {
@@ -310,6 +318,9 @@ router.post('/upload-csv', async (req, res) => {
       return res.status(409).json({ success: false, message: 'Diary for this date is already confirmed and cannot be re-uploaded.' });
     }
 
+    if (existing?.source === 'chatgpt') {
+      return res.status(409).json({ success: false, message: 'ChatGPT draft already exists. Review or edit it in Day Book.' });
+    }
     if (existing) {
       existing.entries          = enrichedEntries;
       existing.opening_balance  = openingBalance;
@@ -550,8 +561,14 @@ router.put('/:uuid', async (req, res) => {
     if (diary_date !== undefined) {
       draft.diary_date = (diary_date && diary_date !== '') ? new Date(diary_date) : null;
     }
-    if (opening_balance !== undefined) draft.opening_balance = toAmt(opening_balance);
-    if (closing_balance !== undefined) draft.closing_balance = toAmt(closing_balance);
+    if (opening_balance !== undefined && opening_balance !== '') {
+      draft.opening_balance = toAmt(opening_balance);
+      draft.opening_balance_known = true;
+    }
+    if (closing_balance !== undefined && closing_balance !== '') {
+      draft.closing_balance = toAmt(closing_balance);
+      draft.closing_balance_known = true;
+    }
     await draft.save();
     return res.json({ success: true, result: draft });
   } catch (err) {
@@ -710,5 +727,6 @@ router.delete('/:uuid', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.saveChatgptDraft = saveChatgptDraft;
 
 module.exports.matchesDiaryJournal = matchesDiaryJournal;

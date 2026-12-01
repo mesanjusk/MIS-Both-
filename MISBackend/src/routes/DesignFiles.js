@@ -78,6 +78,7 @@ router.use(requireAuth);
 // staff are unaffected, but it can now be withdrawn from an account.
 const canManageDesignFiles = requirePermission('canManageDesignFiles');
 const DesignIntake = require('../services/designIntakeService');
+const { confirmationUuid, selectExistingOrder } = require('../services/designConfirmationIdentity');
 const WorkflowCustomer = require('../services/workflowCustomerAccountService');
 router.post('/customer-account', canManageDesignFiles, requirePermission('canEditOrders'), async (req, res, next) => {
   try {
@@ -1526,7 +1527,7 @@ router.post('/proof-response', async (req, res) => {
 router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
   try {
     const {
-      fileId, fileName, customerUuid, itemDetails, mobileNumber, orderMode, items,
+      fileId, fileName, customerUuid, itemDetails, mobileNumber, orderMode, items, orderUuid: expectedOrderUuid,
       fromArchive, stage, assigneeId, extraCharges,
     } = req.body || {};
     // Stage is picked in the confirm dialog; the old fromArchive default is
@@ -1548,11 +1549,30 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
     if (!customer) return res.status(404).json({ success: false, message: 'Customer not found' });
 
-    const intakeOrder = await Orders.findOne({ autoDesignIntake: true, 'driveFile.fileId': fileId }).lean();
-    if (intakeOrder?.autoDesignPendingCustomer) return res.status(409).json({ success: false, message: 'Customer rename is still pending. Resolve it before confirming.' });
-    if (intakeOrder && !intakeOrder.isTemporary) return res.status(409).json({ success: false, message: 'This design already has a confirmed order.' });
+    // Resolve every existing order, not only the automatic intake subtype.
+    // The archive may contain a copied CDR with a new Drive ID: use its actual
+    // filename (never the client-supplied filename) to find the numbered order.
+    const drive = await getAuthorizedDriveClient();
+    const { data: actual } = await drive.files.get({ fileId, fields: 'id,name,parents,trashed,mimeType', supportsAllDrives: true });
+    if (actual.trashed || !actual.parents?.length || actual.mimeType === 'application/vnd.google-apps.folder' || fileId === process.env.DRIVE_TEMPLATE_FILE_ID || /^\d+\.cdr$/i.test(actual.name) || isBackupFile(actual.name)) return res.status(400).json({ success: false, message: 'Select an actual design file, not a folder, blank or backup.' });
+    const actualNumber = extractOrderNumber(actual.name);
+    const link = await DesignFileLink.findOne({ driveFileId: fileId }).lean();
+    const [directOrders, linkedOrder, numberedOrder] = await Promise.all([
+      Orders.find({ $or: [{ 'driveFile.fileId': fileId }, { Order_uuid: confirmationUuid(fileId) }] }).limit(3).lean(),
+      link?.orderUuid ? Orders.findOne({ Order_uuid: link.orderUuid }).lean() : null,
+      actualNumber ? Orders.findOne({ Order_Number: actualNumber }).lean() : null,
+    ]);
+    const intakeOrder = selectExistingOrder({ directOrders, linkedOrder, link, numberedOrder, expectedOrderUuid });
+    if (!intakeOrder) {
+      const reserved = await DesignIntake.status();
+      if (fileId === reserved.fileId || (actualNumber && actualNumber === reserved.number)) return res.status(409).json({ success: false, message: 'This number is reserved for automatic intake. Refresh after the order has synchronized.' });
+      // A genuinely unlinked legacy file may still be confirmed for the first time.
+      // Do not allocate a different number if the UI already reported a linked order.
+    } else if (WorkflowCustomer.hasPostedBill(intakeOrder) || await Transaction.exists(WorkflowCustomer.ledgerFilter(intakeOrder))) {
+      return res.status(409).json({ success: false, message: 'This draft already has customer accounting entries. Ask Accounts to verify them before confirmation.' });
+    }
     const orderNum = intakeOrder ? intakeOrder.Order_Number : await nextOrderNumber();
-    const orderUuid = intakeOrder ? intakeOrder.Order_uuid : uuidv4();
+    const orderUuid = intakeOrder ? intakeOrder.Order_uuid : confirmationUuid(fileId);
     const noteText = isDetailed ? '' : (itemDetails || '');
     const firstItemName = isDetailed ? (items[0]?.itemName || items[0]?.Item_name || 'Design') : '';
 
@@ -1564,9 +1584,9 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
       orderMode: isDetailed ? 'items' : 'note',
       Remark: noteText,
       stage: initialStage,
-      priority: 'medium',
+      priority: intakeOrder?.priority || 'medium',
       stageHistory: [...(intakeOrder?.stageHistory || []), { stage: initialStage, timestamp: new Date() }],
-      driveFile: intakeOrder ? { ...intakeOrder.driveFile, name: fileName } : driveFileRef(fileId, fileName),
+      driveFile: { ...driveFileRef(fileId, actual.name), status: 'created', folderId: actual.parents[0] },
     };
     if (isDetailed) {
       // Order.Items — the same shape the delivery report's invoice writes, so
@@ -1597,11 +1617,14 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     }
     if (intakeOrder) {
       // Promote the same order atomically; a concurrent confirmation must not duplicate it.
-      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, autoDesignPendingCustomer: null }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
+      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, Customer_uuid: intakeOrder.Customer_uuid, autoDesignPendingCustomer: null, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
       if (!updated) return res.status(409).json({ success: false, message: 'Order already confirmed; refresh.' });
     } else {
       const order = new Orders(orderDoc);
-      await order.save();
+      try { await order.save(); } catch (err) {
+        if (err.code === 11000 && await Orders.exists({ Order_uuid: orderUuid })) return res.status(409).json({ success: false, message: 'This design is already being confirmed. Refresh to open its existing order.' });
+        throw err;
+      }
     }
 
     // Detailed billing posts the customer sale exactly once, keyed by the
@@ -1627,8 +1650,8 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
 
     // Build new filename
     const descPart = isDetailed ? sanitize(firstItemName) : sanitize(itemDetails);
-    const dotIdx = fileName.lastIndexOf('.');
-    const ext = dotIdx !== -1 ? fileName.slice(dotIdx + 1) : '';
+    const dotIdx = actual.name.lastIndexOf('.');
+    const ext = dotIdx !== -1 ? actual.name.slice(dotIdx + 1) : '';
     const mobile = mobileNumber || customer.Mobile_number || '';
     const newName = [
       orderNum,
@@ -1735,6 +1758,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
       success: true,
       orderNumber: orderNum,
       orderUuid,
+      reusedExistingOrder: Boolean(intakeOrder),
       newName,
       renamed,
       stage: initialStage,
@@ -1746,7 +1770,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, 'design-files/confirm-final error');
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 });
 

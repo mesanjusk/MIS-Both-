@@ -963,8 +963,8 @@ export default function DayBook() {
   const handleOpenEditDiary = () => {
     setEditDiaryData({
       diary_date:       diary?.diary_date ? new Date(diary.diary_date).toISOString().slice(0, 10) : '',
-      opening_balance:  diary?.opening_balance ?? 0,
-      closing_balance:  diary?.closing_balance ?? 0,
+      opening_balance:  diary?.opening_balance_known === false ? '' : (diary?.opening_balance ?? 0),
+      closing_balance:  diary?.closing_balance_known === false ? '' : (diary?.closing_balance ?? 0),
     });
     setEditDiaryDialog(true);
   };
@@ -1085,10 +1085,10 @@ export default function DayBook() {
   });
 
   const summaryCards = [
-    { label: 'Opening Balance',  value: diary?.opening_balance, color: 'text.primary' },
+    { label: 'Opening Balance',  value: diary?.opening_balance_known === false ? null : diary?.opening_balance, color: 'text.primary' },
     { label: 'Cash Receipts (+)', value: totalIn,   color: 'success.dark' },
     { label: 'Cash Payments (−)', value: totalOut,  color: 'error.dark' },
-    { label: 'Closing Balance',   value: diary?.closing_balance, color: 'primary.main' },
+    { label: 'Closing Balance',   value: diary?.closing_balance_known === false ? null : diary?.closing_balance, color: 'primary.main' },
   ];
 
   return (
@@ -1254,6 +1254,12 @@ export default function DayBook() {
         {diary && !loading && (
           <>
             {/* Status banner */}
+            {diary.source === 'chatgpt' && isDraft && (
+              <Alert severity="info" sx={{ mb: 1, borderRadius: 2.5 }}>
+                Uploaded by ChatGPT. Review the original diary and account assignments before confirming.
+                {(diary.opening_balance_known === false || diary.closing_balance_known === false) && ' One or more balances were not recorded; use Edit to enter them if available.'}
+              </Alert>
+            )}
             {diary.status === 'confirmed' && (
               <Alert severity="success" sx={{ mb: 1, borderRadius: 2.5 }}>
                 This day book is confirmed. All transactions have been posted to the ledger.
@@ -1278,7 +1284,7 @@ export default function DayBook() {
                 <Card key={label} variant="outlined" sx={{ flex: 1, borderRadius: 3 }}>
                   <CardContent sx={{ p: 1.25, '&:last-child': { pb: 1.25 } }}>
                     <Typography variant="caption" color="text.secondary">{label}</Typography>
-                    <Typography variant="h6" fontWeight={900} color={color}>{money(value)}</Typography>
+                    <Typography variant="h6" fontWeight={900} color={color}>{value == null ? 'Not recorded' : money(value)}</Typography>
                   </CardContent>
                 </Card>
               ))}

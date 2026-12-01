@@ -315,7 +315,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
       catch { setMapError('Could not load customers. Close and retry.'); }
     } });
   }
-  if (file.stageNumber === 5 && onConfirm) {
+  if (file.stageNumber === 5 && onConfirm && (!file.orderUuid || file.isTemporaryOrder)) {
     actions.push({ key: 'confirm', label: 'Confirm as real MIS order', icon: AssignmentTurnedInRoundedIcon, color: 'success.main', run: () => onConfirm(file) });
   }
   if (file.stageNumber === 6 && file.printJobNumber != null && onEditPrintJob) {
@@ -944,6 +944,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
     try {
       const res = await axios.post('/api/design-files/confirm-final', {
         fileId: file.fileId, fileName: file.fileName,
+        orderUuid: file.orderUuid || undefined,
         customerUuid: customer.Customer_uuid,
         itemDetails: isDetailed ? '' : noteText.trim(),
         mobileNumber: mobileNumber.trim(),
@@ -973,7 +974,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
         ? ` · invoice ₹${Number(res.data.itemsTotal || 0).toLocaleString('en-IN')} posted`
         : '';
       onSuccess(
-        `Order #${res.data.orderNumber} created — "${file.fileName}" confirmed${billNote}${folderNote}`,
+        `Order #${res.data.orderNumber} ${res.data.reusedExistingOrder ? 'confirmed (existing number retained)' : 'created'} — "${file.fileName}" confirmed${billNote}${folderNote}`,
         'success',
         {
           fileId: file.fileId,
@@ -1004,7 +1005,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
     <Dialog open={open} onClose={addKind ? undefined : onClose} maxWidth="md" fullWidth>
       <DialogTitle>
         <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <Typography fontWeight={700}>Confirm Final File → Create Order</Typography>
+          <Typography fontWeight={700}>{file?.orderUuid ? `Confirm existing MIS order #${file.orderNumber}` : 'Confirm Final File → Create Order'}</Typography>
           <IconButton size="small" onClick={onClose}><CloseRoundedIcon fontSize="small" /></IconButton>
         </Stack>
       </DialogTitle>
@@ -1245,7 +1246,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
           disabled={!canSubmit}
           startIcon={submitting ? <CircularProgress size={14} /> : <AssignmentTurnedInRoundedIcon />}
         >
-          Confirm & Create Order
+          {file?.orderUuid ? `Confirm Order #${file.orderNumber}` : 'Confirm & Create Order'}
         </Button>
       </DialogActions>
       <ConfirmFinalMasterAddDialog

@@ -8,6 +8,7 @@ import api from '../apiClient';
 import { ADMIN_ROLES, isRoleAllowed } from '../constants/roles';
 import { useRoleKey } from '../hooks/useRouteAccess';
 import PrintRecipientSettings from './PrintRecipientSettings';
+import PrintWhatsAppSettings from './PrintWhatsAppSettings';
 
 const base = '/api/gmail/print-sent';
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
@@ -19,7 +20,7 @@ const timeFormat = new Intl.DateTimeFormat('en-IN', {
 const formatDate = (date) => dateFormat.format(new Date(date));
 const monthFormat = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const folderPageSize = 30;
-const mailCount = (count) => `${count} ${count === 1 ? 'email' : 'emails'}`;
+const countLabel = (count, unit) => `${count} ${unit}${count === 1 ? '' : 's'}`;
 const loading = { data: null, failed: false };
 const statuses = [['all', 'All'], ['received', 'Received'], ['pending', 'Pending']];
 const groupOptions = [['date', 'Date'], ['week', 'Week'], ['month', 'Month']];
@@ -30,8 +31,10 @@ function periodLabel(period, unit) {
   return formatDate(period.start);
 }
 
-function FolderRow({ name, count, email, onClick }) {
-  const details = email && email !== name ? `${email} · ${mailCount(count)}` : mailCount(count);
+function FolderRow({ name, count, whatsappCount = 0, address, onClick }) {
+  const counts = [(!whatsappCount || count > whatsappCount) && countLabel(count - whatsappCount, 'email'),
+    whatsappCount > 0 && countLabel(whatsappCount, 'WhatsApp document')].filter(Boolean).join(' · ');
+  const details = [address !== name && address, counts].filter(Boolean).join(' · ');
   return <ListItem disablePadding>
     <ListItemButton onClick={onClick} sx={{ gap: 1, borderRadius: 1, minHeight: 58 }}>
       <ListItemIcon sx={{ minWidth: 32 }}><FolderOutlined color="primary" /></ListItemIcon>
@@ -81,18 +84,18 @@ function SentMessages({ date, recipient, status, refresh, onReceiptChange }) {
     }
   };
 
-  if (failed) return <Alert severity="error">Could not load sent emails. Refresh to retry.</Alert>;
-  if (!data) return <LinearProgress aria-label="Loading sent emails" />;
+  if (failed) return <Alert severity="error">Could not load sent items. Refresh to retry.</Alert>;
+  if (!data) return <LinearProgress aria-label="Loading sent items" />;
   const matches = (file) => status === 'all' || (status === 'received') === (file.received === true);
   const messages = status === 'all' ? data.result : data.result.filter((message) => message.attachments.some(matches));
   const changePage = (amount) => { setResult(loading); setPage((value) => value + amount); };
   return <Stack spacing={1}>
     {saveError && <Alert severity="error">{saveError}</Alert>}
     {!messages.length && <Typography color="text.secondary">
-      {status === 'all' ? 'No emails in this folder.' : `No ${status} attachments in this folder.`}
+      {status === 'all' ? 'No sent items in this folder.' : `No ${status} attachments in this folder.`}
     </Typography>}
     {messages.map((message) => <Paper key={message._id} variant="outlined" sx={{ p: 1.25 }}>
-      <Typography variant="subtitle2" fontWeight={800}>{timeFormat.format(new Date(message.sentAt))}</Typography>
+      <Typography variant="subtitle2" fontWeight={800}>{timeFormat.format(new Date(message.sentAt))}{message.channel === 'whatsapp' && ' · WhatsApp'}</Typography>
       {!message.attachments.length && <Typography variant="body2" color="text.secondary">No attachments</Typography>}
       <Stack divider={<Divider />} sx={{ mt: 0.5 }}>
         {message.attachments.map((file, index) => {
@@ -154,7 +157,11 @@ export default function PrintSent({ showTitle = true } = {}) {
   const activeRecipient = folders.find((folder) => folder.email === recipient?.email) || recipient;
   const reload = () => setRefresh((value) => value + 1);
   const dateCounts = new Map();
-  for (const folder of data?.folders ?? []) dateCounts.set(folder.date, (dateCounts.get(folder.date) || 0) + folder.count);
+  const whatsappCounts = new Map();
+  for (const folder of data?.folders ?? []) {
+    dateCounts.set(folder.date, (dateCounts.get(folder.date) || 0) + folder.count);
+    whatsappCounts.set(folder.date, (whatsappCounts.get(folder.date) || 0) + (folder.whatsappCount || 0));
+  }
   const showPeriods = status === 'pending' && groupBy !== 'date';
   const periodDates = showPeriods && period ? data?.periods?.find(({ start }) => start === period.start)?.dates ?? [] : [];
   const dates = showPeriods ? periodDates : data?.dates ?? [];
@@ -183,7 +190,7 @@ export default function PrintSent({ showTitle = true } = {}) {
     try {
       const { data: result } = await api.patch(`${base}/bulk-receive`, { date: bulkChoice.start, period: bulkChoice.unit });
       setBulkMessage({ severity: 'success', text: result.updatedEmails
-        ? `Marked pending attachments received across ${mailCount(result.updatedEmails)}.`
+        ? `Marked pending attachments received across ${countLabel(result.updatedEmails, 'sent item')}.`
         : 'No pending attachments remained in this period.' });
       setBulkChoice(null);
       reload();
@@ -211,7 +218,10 @@ export default function PrintSent({ showTitle = true } = {}) {
       {statuses.map(([value, label]) => <Tab key={value} value={value} label={label} />)}
       {canManageRecipients && <Tab value="settings" label="Settings" />}
     </Tabs>
-    {status === 'settings' ? <PrintRecipientSettings refresh={refresh} /> : <>
+    {status === 'settings' ? <Stack spacing={2} divider={<Divider />}>
+      <PrintWhatsAppSettings refresh={refresh} />
+      <PrintRecipientSettings refresh={refresh} />
+    </Stack> : <>
     {status === 'pending' && <ToggleButtonGroup exclusive size="small" value={groupBy} onChange={changeGroup}
       aria-label="Group pending attachments" fullWidth>
       {groupOptions.map(([value, label]) => <ToggleButton key={value} value={value}>{label}</ToggleButton>)}
@@ -231,9 +241,10 @@ export default function PrintSent({ showTitle = true } = {}) {
         <List aria-label={showPeriods && !period ? `Print ${groupBy === 'week' ? 'weeks' : 'months'}` : 'Print dates'} disablePadding>
           {showPeriods && !period
             ? rootFolders.slice(0, visibleFolders).map((item) => <FolderRow key={item.start} name={periodLabel(item, groupBy)}
-              count={item.dates.reduce((sum, day) => sum + dateCount(day), 0)} onClick={() => setPeriod(item)} />)
+              count={item.dates.reduce((sum, day) => sum + dateCount(day), 0)}
+              whatsappCount={item.dates.reduce((sum, day) => sum + (whatsappCounts.get(day) || 0), 0)} onClick={() => setPeriod(item)} />)
             : rootFolders.slice(0, visibleFolders).map((day) => <FolderRow key={day} name={formatDate(day)}
-              count={dateCount(day)} onClick={() => openDate(day)} />)}
+              count={dateCount(day)} whatsappCount={whatsappCounts.get(day)} onClick={() => openDate(day)} />)}
         </List>
         {rootFolders.length > visibleFolders && <Button fullWidth onClick={() => setVisibleFolders((value) => value + folderPageSize)}>Show older</Button>}
       </Paper>}
@@ -256,10 +267,12 @@ export default function PrintSent({ showTitle = true } = {}) {
           <List aria-label="Recipient folders" disablePadding>
             {folders.sort((left, right) => (left.alias || left.name || left.email).localeCompare(right.alias || right.name || right.email))
               .map((folder) => <FolderRow key={folder.email} name={folder.alias || folder.name || folder.email} count={folder.count}
-                email={folder.alias ? undefined : folder.email} onClick={() => setRecipient(folder)} />)}
+                whatsappCount={folder.whatsappCount}
+                address={folder.whatsappCount ? folder.email.replace(/^whatsapp:/, '+') : folder.alias ? undefined : folder.email}
+                onClick={() => setRecipient(folder)} />)}
           </List>
         </Paper> : <Typography color="text.secondary">
-          {status === 'all' ? 'No print emails sent on this date.' : `No ${status} attachments on this date.`}
+          {status === 'all' ? 'No print items sent on this date.' : `No ${status} attachments on this date.`}
         </Typography>}
     </Stack>}
     </>}

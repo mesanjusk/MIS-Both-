@@ -6,7 +6,7 @@ const attachmentSchema = new mongoose.Schema(
     originalName:      { type: String, default: '' },
     fileSize:          { type: Number, default: 0 },
     mimeType:          { type: String, default: '' },
-    storageMethod:     { type: String, enum: ['gmail_attachment', 'google_drive'], default: 'gmail_attachment' },
+    storageMethod:     { type: String, enum: ['gmail_attachment', 'google_drive', 'whatsapp_document'], default: 'gmail_attachment' },
     driveFileId:       { type: String, default: '' },
     driveShareableLink:{ type: String, default: '' },
     // Parsed from filename format: "CustomerName - SizexSize=Qty - ItemName"
@@ -39,6 +39,7 @@ const emailHistorySchema = new mongoose.Schema(
     status:             { type: String, enum: ['sent', 'failed'], default: 'sent', index: true },
     gmailMessageId:     { type: String, default: '' },
     source:             { type: String, enum: ['print_sent'] },
+    channel:            { type: String, enum: ['whatsapp'] },
     retryCount:         { type: Number, default: 0 },
     lastError:          { type: String, default: '' },
     sentAt:             { type: Date, default: Date.now, index: true },

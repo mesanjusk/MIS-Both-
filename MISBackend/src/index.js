@@ -96,6 +96,7 @@ const ChatgptDiary = require("./routes/ChatgptDiary");
 const BankStatement = require("./routes/BankStatement");
 const Gmail = require("./routes/Gmail");
 const { initPrintSentSync } = require('./services/printSentService');
+const { initPrintSentWhatsAppSync } = require('./services/printSentWhatsAppService');
 const AccountsRouter = require("./routes/Accounts");
 const SopRouter = require("./routes/sop");
 const OperationsRouter = require("./routes/Operations");
@@ -446,6 +447,7 @@ async function runLedgerIntegrityStartupTask() {
   }
   initScheduler();
   initPrintSentSync();
+  initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
   initTaskDigestScheduler();
   initProofFollowupScheduler();

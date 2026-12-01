@@ -4,7 +4,7 @@ import api from '../apiClient';
 import { useRoleKey } from '../hooks/useRouteAccess';
 import PrintSent from './PrintSent';
 
-vi.mock('../apiClient', () => ({ default: { get: vi.fn(), patch: vi.fn() } }));
+vi.mock('../apiClient', () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('../hooks/useRouteAccess', () => ({ useRoleKey: vi.fn() }));
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ test('shows seven dates, opens recipient folders, and keeps each email’s attac
   fireEvent.click(screen.getByRole('button', { name: 'Recipients' }));
   fireEvent.click(screen.getByRole('button', { name: 'Dates' }));
   fireEvent.click(within(screen.getByRole('list', { name: 'Print dates' })).getByRole('button', { name: /23 Nov.*2026/ }));
-  expect(screen.getByText('No print emails sent on this date.')).toBeInTheDocument();
+  expect(screen.getByText('No print items sent on this date.')).toBeInTheDocument();
 });
 
 test.each([
@@ -65,7 +65,7 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: `Mark ${unit} received` }));
   expect(api.patch).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark received' }));
-  expect(await screen.findByText('Marked pending attachments received across 2 emails.')).toBeInTheDocument();
+  expect(await screen.findByText('Marked pending attachments received across 2 sent items.')).toBeInTheDocument();
   expect(api.patch).toHaveBeenCalledWith('/api/gmail/print-sent/bulk-receive', { date: start, period: unit });
 });
 
@@ -127,4 +127,34 @@ test('admins can save a recipient alias and see it as the folder title', async (
   expect(screen.getByRole('button', { name: 'Gondia Press 1 email' })).toBeInTheDocument();
   expect(screen.queryByText('Original Mail Name')).not.toBeInTheDocument();
   expect(screen.queryByText(email)).not.toBeInTheDocument();
+});
+
+test('adds a WhatsApp vendor and tracks their document in the existing receipt flow', async () => {
+  useRoleKey.mockReturnValue('Owner');
+  const date = '2026-11-25';
+  const phone = '919876543210';
+  api.get.mockImplementation(async (path) => {
+    if (path.endsWith('/folders')) return { data: { dates: [date], folders: [
+      { date, email: `whatsapp:${phone}`, name: 'Gondia Press', count: 1, whatsappCount: 1 },
+    ] } };
+    if (path.endsWith('/messages')) return { data: { result: [
+      { _id: 'doc', channel: 'whatsapp', sentAt: `${date}T03:00:00Z`, attachments: [{ originalName: 'Print.cdr' }] },
+    ] } };
+    return { data: { result: [] } };
+  });
+  api.patch.mockResolvedValueOnce({ data: { phone, name: 'Gondia Press' } }).mockResolvedValueOnce({ data: { received: true } });
+  render(<PrintSent />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /Vendor name/ }), { target: { value: 'Gondia Press' } });
+  fireEvent.change(screen.getByRole('textbox', { name: /WhatsApp mobile number/ }), { target: { value: '9876543210' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add vendor' }));
+  expect(await screen.findByText(`Gondia Press · +${phone}`)).toBeInTheDocument();
+  expect(api.patch).toHaveBeenCalledWith('/api/gmail/print-sent/whatsapp-vendors', { phone: '9876543210', name: 'Gondia Press' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Pending' }));
+  fireEvent.click(await screen.findByRole('button', { name: /25 Nov.*1 WhatsApp document/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Gondia Press.*1 WhatsApp document/ }));
+  expect(await screen.findByText(/· WhatsApp/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: /Print.cdr/ }));
+  expect(await screen.findByText('No pending attachments in this folder.')).toBeInTheDocument();
+  expect(api.patch).toHaveBeenLastCalledWith('/api/gmail/print-sent/messages/doc/attachments/0', { received: true });
 });

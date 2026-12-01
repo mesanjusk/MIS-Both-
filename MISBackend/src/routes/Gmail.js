@@ -16,6 +16,7 @@ const PurchaseOrder = require('../repositories/purchaseOrder');
 const logger        = require('../utils/logger');
 const { isValidObjectId } = require('mongoose');
 const { PRINT_SOURCE, SYNCABLE_ACCOUNTS, normalizeRecipients, syncPrintSentAccount } = require('../services/printSentService');
+const { listVendors, saveVendor, removeVendor, vendorPhone, whatsappRecipient } = require('../services/printSentWhatsAppService');
 const { PRINT_TIME_ZONE, recentPrintDates, printDateRange, printPeriod, groupPrintDates } = require('../utils/printSentDates');
 const corsOptions = require('../config/corsOptions');
 
@@ -153,13 +154,18 @@ router.get('/print-sent/folders', printStaff, async (req, res, next) => {
         },
         name: { $first: '$toName' },
         count: { $sum: 1 },
+        whatsappCount: { $sum: { $cond: [{ $eq: ['$channel', 'whatsapp'] }, 1, 0] } },
       } },
-      { $project: { _id: 0, date: '$_id.date', email: '$_id.email', name: 1, count: 1 } },
+      { $project: { _id: 0, date: '$_id.date', email: '$_id.email', name: 1, count: 1,
+        whatsappCount: { $cond: ['$whatsappCount', '$whatsappCount', '$$REMOVE'] } } },
     ]);
     res.set('Cache-Control', 'private, no-store');
     const visibleDates = status === 'all' ? dates : [...new Set(folders.map(({ date }) => date))].sort().reverse();
     const periods = status === 'pending' && groupBy !== 'date' ? groupPrintDates(visibleDates, groupBy) : undefined;
     const aliases = folders.length ? await printAliases() : new Map();
+    if (folders.some((folder) => folder.whatsappCount)) {
+      for (const { phone, name } of await listVendors()) aliases.set(whatsappRecipient(phone), name);
+    }
     res.json({
       dates: visibleDates,
       folders: folders.map((folder) => aliases.has(folder.email) ? { ...folder, alias: aliases.get(folder.email) } : folder),
@@ -181,7 +187,7 @@ router.get('/print-sent/messages', printStaff, async (req, res, next) => {
     const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
     const pageSize = 12;
     const messages = await EmailHistory.find({ source: PRINT_SOURCE, sentAt: printDateRange(date), toEmail: recipient, ...receiptFilter })
-      .select('sentAt attachments.originalName attachments.thumbnail attachments.received attachments.storageMethod')
+      .select('sentAt channel attachments.originalName attachments.thumbnail attachments.received attachments.storageMethod')
       .sort({ sentAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).lean();
     res.set('Cache-Control', 'private, no-store');
     res.json({ result: messages.slice(0, pageSize), hasMore: messages.length > pageSize });
@@ -225,11 +231,39 @@ router.patch('/print-sent/messages/:id/attachments/:index', printStaff, async (r
 });
 
 router.use('/print-sent/recipients', requireAdminOrOwner);
+router.use('/print-sent/whatsapp-vendors', requireAdminOrOwner);
+
+router.get('/print-sent/whatsapp-vendors', async (_req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ result: await listVendors() });
+  } catch (error) { next(error); }
+});
+
+router.patch('/print-sent/whatsapp-vendors', async (req, res, next) => {
+  const phone = vendorPhone(req.body?.phone);
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!phone || !name || name.length > 120) {
+    return res.status(400).json({ message: 'Enter a vendor name and a valid WhatsApp number.' });
+  }
+  try {
+    return res.json(await saveVendor(phone, name));
+  } catch (error) { return next(error); }
+});
+
+router.delete('/print-sent/whatsapp-vendors/:phone', async (req, res, next) => {
+  const phone = vendorPhone(`+${req.params.phone}`);
+  if (!phone) return res.status(400).json({ message: 'Enter a valid WhatsApp number.' });
+  try {
+    await removeVendor(phone);
+    return res.sendStatus(204);
+  } catch (error) { return next(error); }
+});
 
 router.get('/print-sent/recipients', async (_req, res, next) => {
   try {
     const [emails, aliases] = await Promise.all([
-      EmailHistory.distinct('toEmail', { source: PRINT_SOURCE }),
+      EmailHistory.distinct('toEmail', { source: PRINT_SOURCE, channel: { $ne: 'whatsapp' } }),
       printAliases(),
     ]);
     res.set('Cache-Control', 'private, no-store');
@@ -244,7 +278,7 @@ router.patch('/print-sent/recipients', async (req, res, next) => {
   }
   const name = alias.trim();
   try {
-    if (!await EmailHistory.exists({ source: PRINT_SOURCE, toEmail: email })) {
+    if (!await EmailHistory.exists({ source: PRINT_SOURCE, toEmail: email, channel: { $ne: 'whatsapp' } })) {
       return res.status(404).json({ message: 'Recipient not found.' });
     }
     const key = printAliasKey(email);

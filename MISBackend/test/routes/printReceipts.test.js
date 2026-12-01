@@ -72,6 +72,22 @@ test('checks and unchecks one attachment on a Print Sent email', async () => {
   expect(update).toHaveBeenCalledTimes(2);
 });
 
+test('only administrators can configure a WhatsApp vendor and numbers are saved canonically', async () => {
+  const url = '/print-sent/whatsapp-vendors';
+  const phone = '919876543210';
+  const key = `print_sent_whatsapp_vendor:${phone}`;
+  const save = jest.spyOn(AppSetting, 'findOneAndUpdate').mockReturnValue({ lean: async () => ({ key, value: { name: 'Press' } }) });
+  const remove = jest.spyOn(AppSetting, 'deleteOne').mockResolvedValue({ deletedCount: 1 });
+  const input = { phone: '98765 43210', name: ' Press ' };
+  expect((await request(app).patch(url).set('x-test-role', 'worker').send(input)).status).toBe(403);
+  expect((await request(app).patch(url).send({ ...input, phone: 'call the shop' })).status).toBe(400);
+  expect((await request(app).patch(url).send(input)).body).toEqual({ phone, name: 'Press', lastSyncAt: null, syncError: '' });
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save.mock.calls[0][0]).toEqual({ key });
+  expect((await request(app).delete(`${url}/${phone}`)).status).toBe(204);
+  expect(remove).toHaveBeenCalledWith({ key });
+});
+
 test('bulk receipt marks only pending attachments within the selected IST period', async () => {
   const update = jest.spyOn(EmailHistory, 'updateMany').mockResolvedValue({ modifiedCount: 4 });
   const url = '/print-sent/bulk-receive';

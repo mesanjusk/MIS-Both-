@@ -281,9 +281,10 @@ const sendInteractive = ({
   });
 
 /** Recent messages, oldest first. */
-const listMessages = ({ since, direction, phone, limit = 25, requireEnabled = true } = {}) => {
+const listMessages = ({ since, afterId, direction, phone, limit = 25, requireEnabled = true } = {}) => {
   const params = new URLSearchParams();
   if (since) params.set('since', since);
+  if (afterId) params.set('afterId', afterId);
   if (direction) params.set('direction', direction);
   if (phone) params.set('phone', phone);
   if (limit) params.set('limit', String(limit));

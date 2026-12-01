@@ -2,7 +2,9 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const { requireAuth } = require('../middleware/auth');
-const { v4: uuid } = require('uuid');
+const { v4: uuid, v5: uuidV5 } = require('uuid');
+const { requireAdminOrOwner } = require('../middleware/authorize');
+const { chatgptDiarySchema, toDraftEntries } = require('../utils/chatgptDiaryInput');
 const DiaryDraft = require('../repositories/diaryDraft');
 const Transaction = require('../repositories/transaction');
 const Customer = require('../repositories/customer');
@@ -183,6 +185,64 @@ router.post('/upload-image', upload.single('file'), async (req, res) => {
       ? 'Gemini API key not configured on server'
       : err.message || 'OCR failed — please try again or upload CSV manually';
     return res.status(500).json({ success: false, message });
+  }
+});
+
+// POST /api/diary/chatgpt-draft — draft only, never posts ledger transactions.
+// No overwrite of existing drafts or confirmed diaries. The dashboard remains
+// responsible for all accounting review and confirmation.
+router.post('/chatgpt-draft', requireAdminOrOwner, async (req, res) => {
+  const parsed = chatgptDiarySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false, message: 'Invalid diary data',
+      issues: parsed.error.issues.map(({ path, message }) => ({ path, message })),
+    });
+  }
+  const input = parsed.data;
+  const date = new Date(input.date + 'T00:00:00.000Z');
+  const end = new Date(date);
+  end.setUTCDate(end.getUTCDate() + 1);
+  // Stable identifier makes concurrent/retried ChatGPT submissions for the same
+  // date conflict under the existing unique diary_uuid index.
+  const diaryUuid = uuidV5('skmis:chatgpt-diary:' + input.date, uuidV5.URL);
+  try {
+    const existing = await DiaryDraft.findOne({
+      diary_date: { $gte: date, $lt: end },
+    }, { diary_uuid: 1, status: 1 }).lean();
+    if (existing) {
+      return res.status(409).json({
+        success: false, message: 'A diary already exists for this date. Review it in MIS.',
+        diary_uuid: existing.diary_uuid, status: existing.status,
+      });
+    }
+    const entries = await suggestAccountsForEntries(toDraftEntries(input, uuid));
+    const draft = new DiaryDraft({
+      diary_uuid: diaryUuid,
+      diary_date: date,
+      status: 'draft',
+      uploaded_by: req.user.userName || req.user.id,
+      ...(input.opening_balance !== undefined ? { opening_balance: input.opening_balance } : {}),
+      ...(input.closing_balance !== undefined ? { closing_balance: input.closing_balance } : {}),
+      entries,
+    });
+    await draft.save();
+    return res.status(201).json({
+      success: true, message: 'Diary draft saved. Confirm in MIS.',
+      diary_uuid: draft.diary_uuid, date: input.date, status: 'draft',
+      entry_count: entries.length,
+      cash_count: entries.filter((row) => row.book === 'cash').length,
+      bank_count: entries.filter((row) => row.book === 'bank').length,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false, message: 'A diary already exists for this date. Review it in MIS.',
+        diary_uuid: diaryUuid,
+      });
+    }
+    logger.error({ err }, 'POST /diary/chatgpt-draft');
+    return res.status(500).json({ success: false, message: 'Internal server error' });
   }
 });
 

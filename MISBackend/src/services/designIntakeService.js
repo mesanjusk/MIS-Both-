@@ -45,11 +45,22 @@ async function list(drive, folder) {
   } while (pageToken);
   return result;
 }
-async function reserveNumber() {
+function occupiedNumbers(files) {
+  return new Set(files.map(f => {
+    const m = String(f.name || '').match(/^(\d+)(?:[\s_-].*)?\.cdr$/i);
+    return m ? Number(m[1]) : 0;
+  }).filter(n => Number.isSafeInteger(n) && n > 0));
+}
+async function reserveNumber(files = []) {
   const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
   await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: Number(last?.Order_Number || 0) } }, { upsert: true });
-  const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { new: true }).lean();
-  return Number(counter.seq);
+  const occupied = occupiedNumbers(files);
+  for (let i = 0; i <= occupied.size; i++) {
+    const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { new: true }).lean();
+    const number = Number(counter.seq);
+    if (!occupied.has(number)) return number;
+  }
+  throw Error('Could not allocate an unused design number');
 }
 async function audit(route, actor = null, outcome = 'success') {
   try { await Activity.create({ actorId: actor?.id || '', actorName: actor?.userName || 'System (Drive sync)', actorRole: actor?.userGroup || 'system', method: 'POST', route, module: 'design-files', status: outcome === 'success' ? 200 : 500, outcome, durationMs: 0 }); }
@@ -139,11 +150,30 @@ async function tick() {
         catch (e) { if (Number(e.code || e.response?.status) !== 404) throw e; }
       }
       let stage = file && !file.trashed ? stageNumber(dailyFolders.find(f => file.parents?.includes(f.id))) : 0;
+      // A previously planned blank renumber is durable across restarts. Never
+      // change artwork that a designer renamed or moved while sync was settling.
+      if (slot.renumberFrom && file && stage === 1) {
+        if (file.name.toLowerCase() === blankName(slot.renumberFrom)) {
+          const { data: fresh } = await drive.files.get({ fileId: file.id, fields: 'id,name,parents,trashed', supportsAllDrives: true });
+          if (fresh.trashed || !fresh.parents?.includes(folder.id) || fresh.name.toLowerCase() !== blankName(slot.renumberFrom)) throw Error('Blank changed during renumber; retrying safely.');
+          await drive.files.update({ fileId: file.id, supportsAllDrives: true, requestBody: { name: blankName(slot.number) }, fields: 'id,name' });
+          file.name = blankName(slot.number);
+        } else if (file.name.toLowerCase() !== blankName(slot.number)) {
+          logger.warn({ orderNumber: slot.renumberFrom }, 'design intake blank changed during renumber; preserving file');
+          await save({ number: null, fileId: null, slotKey: null, renumberFrom: null, missingSince: null });
+          file = null;
+        }
+        if (file) {
+          await save({ renumberFrom: null, lastCheckedAt: new Date(), error: '', missingSince: null });
+          logger.info({ orderNumber: slot.number, fileName: file.name }, 'automatic design intake blank renumbered');
+          return;
+        }
+      }
       const inNewDesign = stage === 1;
       // A numbered file renamed and moved into a supported design stage is still
       // the same job. Desktop save-as can also replace a Drive ID: recover only
       // a unique exact-number claim, never an arbitrary unnumbered design.
-      if (slot.fileId && !inNewDesign && !(DESIGN_STAGES[stage] && claimedName(file?.name, slot.number))) {
+      if (slot.number && slot.fileId && !inNewDesign && !(DESIGN_STAGES[stage] && claimedName(file?.name, slot.number))) {
         const candidates = replacementCandidates(files, slot, file);
         if (candidates.length > 1) throw Error('Multiple replacement files have the reserved number; resolve manually.');
         if (candidates.length === 1 && !(file && !file.trashed && claimedName(file.name, slot.number))) {
@@ -160,13 +190,34 @@ async function tick() {
           if (!slot.missingSince) await save({ missingSince });
           if (Date.now() - missingSince.getTime() < RECOVERY_GRACE_MS) throw Error('Reserved file outside New Design; checking for replacement during sync grace period.');
           logger.warn({ orderNumber: slot.number, fileName: file?.name || '', reason: file?.trashed ? 'trashed' : file ? 'moved' : 'missing' }, 'automatic design intake released abandoned reservation');
-          await save({ number: null, fileId: null, slotKey: null, missingSince: null });
+          await save({ number: null, fileId: null, slotKey: null, missingSince: null, renumberFrom: null });
           file = null;
         }
       }
       if (file && slot.number) {
         if (!slot.fileId) await save({ fileId: file.id });
         if (stage === 1 && file.name.toLowerCase() === blankName(slot.number)) {
+          // Designers may assign the reserved number to an existing CDR rather
+          // than rename the generated blank itself. Honor a unique exact-number
+          // file only if it has no conflicting order/link. Keep the art intact.
+          const candidates = replacementCandidates(files, slot, file);
+          if (candidates.length) {
+            const candidate = candidates.length === 1 ? candidates[0] : null;
+            const existing = await Orders.findOne({ Order_Number: slot.number }).lean();
+            const link = candidate ? await Links.findOne({ driveFileId: candidate.id }).lean() : null;
+            if (candidate && !existing && !link) {
+              await createClaimedOrder(slot, candidate, claimedName(candidate.name, slot.number));
+            } else if (candidate && existing?.autoDesignIntake && existing.driveFile?.fileId === candidate.id && (!link || link.orderUuid === existing.Order_uuid)) {
+              await createClaimedOrder(slot, candidate, claimedName(candidate.name, slot.number));
+            } else {
+              logger.warn({ orderNumber: slot.number, candidates: candidates.length }, 'numbered design already linked or ambiguous; preserving existing orders and artwork');
+            }
+            const oldNumber = slot.number;
+            await save({ number: await reserveNumber(files), renumberFrom: oldNumber, missingSince: null });
+            // The next tick completes the durable renumber; no duplicate blank
+            // or destructive Drive operation is needed.
+            return;
+          }
           await save({ lastCheckedAt: new Date(), error: '', missingSince: null });
           return;
         }
@@ -180,7 +231,7 @@ async function tick() {
       // Never overwrite or silently adopt an old/manual numeric file.
       const unknownBlank = files.find(f => /^\d+\.cdr$/i.test(f.name) && f.id !== slot.fileId && !f.appProperties?.misIntakeSlot);
       if (unknownBlank) throw Error('Existing unregistered numbered blank in New Design: ' + unknownBlank.name + '. Move it aside before automatic intake.');
-      await save({ number: await reserveNumber(), slotKey: randomUUID(), fileId: null, missingSince: null });
+      await save({ number: await reserveNumber(files), slotKey: randomUUID(), fileId: null, missingSince: null, renumberFrom: null });
     }
     const name = blankName(slot.number);
     if (files.some(f => f.name.toLowerCase() === name)) throw Error('Reserved filename already exists; resolve manually.');
@@ -241,4 +292,4 @@ function initDesignIntake() {
   timer.unref?.();
   tick().catch(() => {});
 }
-module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields, stageNumber, replacementCandidates };
+module.exports = { initDesignIntake, tick, status, setEnabled, mapCustomer, claimedName, blankName, stateFields, stageNumber, replacementCandidates, occupiedNumbers };

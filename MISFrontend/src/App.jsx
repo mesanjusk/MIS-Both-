@@ -86,6 +86,7 @@ const AddPriority = lazy(() => import('./Pages/addPriority'));
 const AllBills = lazy(() => import('./Reports/allBills'));
 const PriorityReport = lazy(() => import('./Reports/priorityReport'));
 const DiaryUpload = lazy(() => import('./Pages/DiaryUpload'));
+const ChatgptConnect = lazy(() => import('./Pages/ChatgptConnect'));
 const Ledger = lazy(() => import('./Pages/Ledger'));
 const DayBook = lazy(() => import('./Pages/DayBook'));
 const BankReconciliation = lazy(() => import('./Pages/BankReconciliation'));
@@ -167,6 +168,8 @@ export default function App() {
           <Route path={ROUTES.UPI_COLLECT_PUBLIC} element={withSuspense(<UpiCollectPublic />)} />
           <Route path={ROUTES.PUBLIC_INVOICE} element={withSuspense(<PublicInvoice />)} />
           <Route path={ROUTES.WORKFLOW_APP} element={<RequireAuth>{withSuspense(<MobileWorkflow standalone />)}</RequireAuth>} />
+
+          <Route path="/accounts/chatgpt-connect" element={adminOnly(<ChatgptConnect />)} />
 
           <Route element={<RequireAuth><ErrorBoundary><Layout /></ErrorBoundary></RequireAuth>}>
             <Route path={ROUTES.HOME} element={withSuspense(<Dashboard />)} />

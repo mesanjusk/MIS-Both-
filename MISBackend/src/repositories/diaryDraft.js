@@ -31,8 +31,12 @@ const diaryEntrySchema = new mongoose.Schema({
 const DiaryDraftSchema = new mongoose.Schema({
   diary_uuid:       { type: String, required: true, unique: true },
   diary_date:       { type: Date, required: false, default: null },
+  diary_date_key:   { type: String, default: undefined },
   status:           { type: String, enum: ['draft', 'confirmed'], default: 'draft' },
   uploaded_by:      { type: String, required: true },
+  source:           { type: String, enum: ['manual', 'chatgpt'], default: 'manual' },
+  opening_balance_known: { type: Boolean, default: true },
+  closing_balance_known: { type: Boolean, default: true },
   opening_balance:  { type: Number, default: 0 },
   closing_balance:  { type: Number, default: 0 },
   entries:          [diaryEntrySchema],
@@ -45,6 +49,7 @@ DiaryDraftSchema.pre('save', async function () {
 
 // diary_uuid already gets an index from `unique: true` on its field definition above.
 DiaryDraftSchema.index({ diary_date: -1 });
+DiaryDraftSchema.index({ diary_date_key: 1 }, { unique: true, partialFilterExpression: { diary_date_key: { $type: 'string' } }, name: 'diary_date_key_unique' });
 DiaryDraftSchema.index({ status: 1 });
 DiaryDraftSchema.index({ 'entries.account_assigned_uuid': 1 });
 DiaryDraftSchema.index({ 'entries.transaction_uuid': 1 });

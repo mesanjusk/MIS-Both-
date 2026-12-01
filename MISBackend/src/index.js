@@ -92,6 +92,7 @@ const { initAttendanceReminderScheduler } = require("./services/attendanceRemind
 const { getAnalytics, dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
 const { initSocket } = require("./socket");
 const DiaryDraft = require("./routes/DiaryDraft");
+const ChatgptDiary = require("./routes/ChatgptDiary");
 const BankStatement = require("./routes/BankStatement");
 const Gmail = require("./routes/Gmail");
 const { initPrintSentSync } = require('./services/printSentService');
@@ -251,6 +252,10 @@ app.use("/api/purchaseorder", PurchaseOrder);
 app.use("/api/scheduler", Scheduler);
 app.use("/api/stock", Stock);
 app.use("/api/diary", DiaryDraft);
+app.get("/.well-known/oauth-authorization-server", (_req, res) => res.json(ChatgptDiary.authorizationMetadata()));
+app.get("/.well-known/oauth-protected-resource/api/chatgpt/mcp", (_req, res) => res.json(ChatgptDiary.protectedMetadata()));
+app.get("/.well-known/oauth-protected-resource", (_req, res) => res.json(ChatgptDiary.protectedMetadata()));
+app.use("/api/chatgpt", ChatgptDiary.router);
 app.use("/api/bank-statement", BankStatement);
 app.use("/api/accounts", AccountsRouter);
 app.use("/api/sop", SopRouter);

@@ -47,6 +47,7 @@ async function ensureSchemaIntegrityIndexes() {
   if (db.readyState !== 1) return { created: [], failed: [] };
 
   const specs = [
+    { collection: 'diarydrafts', keys: { diary_date_key: 1 }, options: { unique: true, partialFilterExpression: { diary_date_key: { $type: 'string' } }, name: 'diary_date_key_unique' } },
     {
       collection: 'transactions',
       keys: { Event_key: 1 },

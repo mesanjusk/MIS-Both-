@@ -3,6 +3,8 @@ const router = express.Router();
 const multer = require('multer');
 const { requireAuth } = require('../middleware/auth');
 const { v4: uuid } = require('uuid');
+const { requireAdminOrOwner } = require('../middleware/authorize');
+const { chatgptDiarySchema, toDraftEntries } = require('../utils/chatgptDiaryInput');
 const DiaryDraft = require('../repositories/diaryDraft');
 const Transaction = require('../repositories/transaction');
 const Customer = require('../repositories/customer');
@@ -186,6 +188,76 @@ router.post('/upload-image', upload.single('file'), async (req, res) => {
   }
 });
 
+// POST /api/diary/chatgpt-draft — draft only, never posts ledger transactions.
+// No overwrite of existing drafts or confirmed diaries. The dashboard remains
+// responsible for all accounting review and confirmation.
+async function saveChatgptDraft(req, res) {
+  const parsed = chatgptDiarySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false, message: 'Invalid diary data',
+      issues: parsed.error.issues.map(({ path, message }) => ({ path, message })),
+    });
+  }
+  const input = parsed.data;
+  const date = new Date(input.date + 'T00:00:00.000Z');
+  const end = new Date(date);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const diaryUuid = uuid();
+  try {
+    // Fail closed if production could not install the cross-writer uniqueness index.
+    const indexes = await DiaryDraft.collection.indexes();
+    if (!indexes.some((i) => i.name === 'diary_date_key_unique' && i.unique === true)) {
+      return res.status(503).json({ success: false, message: 'Diary date protection is not ready; try again later.' });
+    }
+    const existing = await DiaryDraft.findOne({
+      diary_date: { $gte: date, $lt: end },
+    }, { diary_uuid: 1, status: 1 }).lean();
+    if (existing) {
+      return res.status(409).json({
+        success: false, message: 'A diary already exists for this date. Review it in MIS.',
+        diary_uuid: existing.diary_uuid, status: existing.status,
+        review_url: 'https://dash.sanjusk.in/accounts/day-book/' + existing.diary_uuid,
+      });
+    }
+    const entries = await suggestAccountsForEntries(toDraftEntries(input, uuid));
+    const draft = new DiaryDraft({
+      diary_uuid: diaryUuid,
+      diary_date: date,
+      diary_date_key: input.date,
+      status: 'draft',
+      source: 'chatgpt',
+      opening_balance_known: input.opening_balance !== undefined,
+      closing_balance_known: input.closing_balance !== undefined,
+      uploaded_by: req.user.userName || req.user.id,
+      ...(input.opening_balance !== undefined ? { opening_balance: input.opening_balance } : {}),
+      ...(input.closing_balance !== undefined ? { closing_balance: input.closing_balance } : {}),
+      entries,
+    });
+    await draft.save();
+    return res.status(201).json({
+      success: true, message: 'Diary draft saved. Confirm in MIS.',
+      diary_uuid: draft.diary_uuid, date: input.date, status: 'draft',
+      review_url: 'https://dash.sanjusk.in/accounts/day-book/' + draft.diary_uuid,
+      opening_balance_known: draft.opening_balance_known,
+      closing_balance_known: draft.closing_balance_known,
+      entry_count: entries.length,
+      cash_count: entries.filter((row) => row.book === 'cash').length,
+      bank_count: entries.filter((row) => row.book === 'bank').length,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false, message: 'A diary already exists for this date. Review it in MIS.',
+      });
+    }
+    logger.error({ err }, 'POST /diary/chatgpt-draft');
+    return res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+}
+
+router.post('/chatgpt-draft', requireAdminOrOwner, saveChatgptDraft);
+
 // POST /api/diary/upload-csv
 router.post('/upload-csv', async (req, res) => {
   try {
@@ -250,7 +322,11 @@ router.post('/upload-csv', async (req, res) => {
       return res.status(409).json({ success: false, message: 'Diary for this date is already confirmed and cannot be re-uploaded.' });
     }
 
+    if (existing?.source === 'chatgpt') {
+      return res.status(409).json({ success: false, message: 'ChatGPT draft already exists. Review or edit it in Day Book.' });
+    }
     if (existing) {
+      existing.diary_date_key   = diaryDate.toISOString().slice(0, 10);
       existing.entries          = enrichedEntries;
       existing.opening_balance  = openingBalance;
       existing.closing_balance  = closingBalance;
@@ -263,6 +339,7 @@ router.post('/upload-csv', async (req, res) => {
     const draft = new DiaryDraft({
       diary_uuid:      uuid(),
       diary_date:      diaryDate,
+      diary_date_key:  diaryDate.toISOString().slice(0, 10),
       status:          'draft',
       uploaded_by,
       opening_balance: openingBalance,
@@ -272,6 +349,7 @@ router.post('/upload-csv', async (req, res) => {
     await draft.save();
     return res.status(201).json({ success: true, message: 'Diary draft created', result: draft });
   } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
     logger.error({ err }, 'POST /diary/upload-csv');
     return res.status(500).json({ success: false, message: 'Internal server error' });
   }
@@ -373,9 +451,18 @@ router.post('/create', async (req, res) => {
     const { uploaded_by, diary_date, opening_balance, closing_balance } = req.body;
     if (!uploaded_by) return res.status(400).json({ success: false, message: 'uploaded_by required' });
 
+    const date = diary_date ? new Date(diary_date) : null;
+    if (date && !Number.isFinite(date.getTime())) return res.status(400).json({ success: false, message: 'Invalid diary date' });
+    if (date) {
+      const day = date.toISOString().slice(0, 10);
+      const start = new Date(day + 'T00:00:00.000Z');
+      const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
+      if (await DiaryDraft.exists({ diary_date: { $gte: start, $lt: end } })) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
+    }
     const draft = new DiaryDraft({
       diary_uuid:      uuid(),
-      diary_date:      diary_date ? new Date(diary_date) : null,
+      diary_date:      date,
+      ...(date ? { diary_date_key: date.toISOString().slice(0, 10) } : {}),
       status:          'draft',
       uploaded_by,
       opening_balance: toAmt(opening_balance),
@@ -385,6 +472,7 @@ router.post('/create', async (req, res) => {
     await draft.save();
     return res.status(201).json({ success: true, message: 'Diary draft created', result: draft });
   } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
     logger.error({ err }, 'POST /diary/create');
     return res.status(500).json({ success: false, message: 'Internal server error' });
   }
@@ -488,13 +576,30 @@ router.put('/:uuid', async (req, res) => {
     if (!draft) return res.status(404).json({ success: false, message: 'Diary not found' });
 
     if (diary_date !== undefined) {
-      draft.diary_date = (diary_date && diary_date !== '') ? new Date(diary_date) : null;
+      const date = diary_date ? new Date(diary_date) : null;
+      if (date && !Number.isFinite(date.getTime())) return res.status(400).json({ success: false, message: 'Invalid diary date' });
+      const newKey = date ? date.toISOString().slice(0, 10) : undefined;
+      const oldKey = draft.diary_date ? new Date(draft.diary_date).toISOString().slice(0, 10) : undefined;
+      if (newKey !== oldKey && newKey) {
+        const start = new Date(newKey + 'T00:00:00.000Z');
+        const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
+        if (await DiaryDraft.exists({ _id: { $ne: draft._id }, diary_date: { $gte: start, $lt: end } })) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
+      }
+      draft.diary_date = date;
+      if (newKey !== oldKey) draft.diary_date_key = newKey;
     }
-    if (opening_balance !== undefined) draft.opening_balance = toAmt(opening_balance);
-    if (closing_balance !== undefined) draft.closing_balance = toAmt(closing_balance);
+    if (opening_balance !== undefined && opening_balance !== '') {
+      draft.opening_balance = toAmt(opening_balance);
+      draft.opening_balance_known = true;
+    }
+    if (closing_balance !== undefined && closing_balance !== '') {
+      draft.closing_balance = toAmt(closing_balance);
+      draft.closing_balance_known = true;
+    }
     await draft.save();
     return res.json({ success: true, result: draft });
   } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
     logger.error({ err }, 'PUT /diary/:uuid');
     return res.status(500).json({ success: false, message: 'Internal server error' });
   }
@@ -650,5 +755,6 @@ router.delete('/:uuid', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.saveChatgptDraft = saveChatgptDraft;
 
 module.exports.matchesDiaryJournal = matchesDiaryJournal;

@@ -110,7 +110,12 @@ async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
   if (!from) {
     // The starting point protects older files from accidental historical import.
     const recoveryFrom = Number(process.env.DRIVE_INTAKE_RECOVERY_FROM);
-    from = Number.isSafeInteger(recoveryFrom) && recoveryFrom > 0 ? recoveryFrom : slot.number || seq + 1;
+    if (Number.isSafeInteger(recoveryFrom) && recoveryFrom > 0) from = recoveryFrom;
+    else if (slot.number) from = slot.number;
+    else {
+      const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+      from = Math.max(seq, Number(last?.Order_Number || 0)) + 1;
+    }
     await save({ catchUpFrom: from });
   }
 

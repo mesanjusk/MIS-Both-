@@ -95,6 +95,9 @@ router.post('/draft-customer-account', canManageDesignFiles, requirePermission('
 router.get('/auto-intake', async (_req, res, next) => {
   try { res.json({ success: true, ...await DesignIntake.status() }); } catch (e) { next(e); }
 });
+router.get('/auto-intake/coverage', requireAdmin, async (_req, res, next) => {
+  try { res.json({ success: true, report: await AppSetting.getSetting('design_order_coverage') }); } catch (e) { next(e); }
+});
 router.patch('/auto-intake', requireAdmin, async (req, res, next) => {
   try {
     if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ success: false, message: 'enabled must be boolean' });

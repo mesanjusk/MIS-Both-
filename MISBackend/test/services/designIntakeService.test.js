@@ -11,6 +11,7 @@ test('only a renamed CDR with the exact reserved number claims a slot', () => {
   expect(blankName(1501)).toBe('1501.cdr');
   expect(claimedName('1501 XYZ.cdr', 1501)).toBe('XYZ');
   expect(claimedName('1501 - XYZ.CDR', 1501)).toBe('XYZ');
+  expect(claimedName('ORD-1501 XYZ.cdr', 1501)).toBe('XYZ');
   for (const name of ['1501.cdr','15010 XYZ.cdr','1501 XYZ.pdf','1501 XYZ backup.cdr','1501 XYZ - Copy.cdr','1501 -.cdr']) expect(claimedName(name, 1501)).toBe('');
 });
 
@@ -192,7 +193,7 @@ test('catches up skipped Drive orders, preserves conflicts and creates the next 
     expect(files.find(file => file.id === 'manual-blank').name).toBe('1565.cdr');
 
     files.find(file => file.id === 'ambiguous-b').name = '1563 Customer B - Copy.cdr';
-    files.push({ id: 'new-job', name: '1567 New job.cdr', parents: ['old'] });
+    files.push({ id: 'new-job', name: 'ORD-1567 New job.cdr', parents: ['old'] });
     await tick();
     expect(orders.map(order => order.Order_Number)).toEqual([1561, 1562, 1564, 1563, 1567]);
     expect(slot.catchUpError).toBe('');

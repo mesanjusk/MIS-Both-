@@ -29,7 +29,7 @@ async function state() {
 }
 async function status() {
   const s = await state();
-  return { enabled: s.enabled, configured: configured(), number: s.number || null, fileId: s.fileId || null, lastCheckedAt: s.lastCheckedAt || null, error: s.error || '' };
+  return { enabled: s.enabled, configured: configured(), number: s.number || null, fileId: s.fileId || null, lastCheckedAt: s.lastCheckedAt || null, error: s.error || s.catchUpError || '' };
 }
 async function setEnabled(enabled) {
   await state();
@@ -91,7 +91,7 @@ async function createClaimedOrder(slot, file, hint, stage = 1) {
   ]);
   if (otherOrder || (linked?.orderUuid && linked.orderUuid !== existing?.Order_uuid)) throw Error('Design file is already linked to another order; resolve manually.');
   if (existing && existing.driveFile?.fileId !== file.id) throw Error('Reserved number belongs to a different order; resolve manually.');
-  if (existing && !existing.isTemporary) return;
+  if (existing && !existing.isTemporary) return false;
   let order = existing;
   if (!order) {
     const customer = await placeholderCustomer();
@@ -100,6 +100,74 @@ async function createClaimedOrder(slot, file, hint, stage = 1) {
     await audit('/api/design-files/auto-intake/create-order');
   }
   await Links.updateOne({ driveFileId: file.id, $or: [{ orderUuid: null }, { orderUuid: order.Order_uuid }] }, { $set: { orderUuid: order.Order_uuid, orderNumber: slot.number, fileName: file.name, stageNumber: stage, stageLabel, customerName: order.autoDesignName || hint, customerUuid: order.Customer_uuid }, $setOnInsert: { linkStatus: 'draft' } }, { upsert: true });
+  return !existing;
+}
+
+async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
+  const counter = await Counter.findById('order_number').lean();
+  const seq = Math.max(Number(counter?.seq || 0), slot.number || 0, slot.reuseNextNumber || 0);
+  let from = slot.catchUpFrom;
+  if (!from) {
+    // The starting point protects older files from accidental historical import.
+    const recoveryFrom = Number(process.env.DRIVE_INTAKE_RECOVERY_FROM);
+    if (Number.isSafeInteger(recoveryFrom) && recoveryFrom > 0) from = recoveryFrom;
+    else if (slot.number) from = slot.number;
+    else {
+      const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+      from = Math.max(seq, Number(last?.Order_Number || 0)) + 1;
+    }
+    await save({ catchUpFrom: from });
+  }
+
+  const byNumber = new Map();
+  for (const file of stageFiles) {
+    if (file.trashed || file.mimeType === 'application/vnd.google-apps.folder' || file.id === process.env.DRIVE_TEMPLATE_FILE_ID || file.id === slot.fileId || file.id === slot.saveAsFileId) continue;
+    const number = Number(String(file.name || '').match(/^([0-9]+)[\s_-]/)?.[1]);
+    if (!Number.isSafeInteger(number) || number < from || !claimedName(file.name, number)) continue;
+    const group = byNumber.get(number) || [];
+    group.push(file);
+    byNumber.set(number, group);
+  }
+  // Beyond numbers MIS already allocated, accept only a consecutive sequence
+  // of numbered artworks so an unrelated high filename cannot jump the counter.
+  let through = seq;
+  while (byNumber.has(through + 1)) through++;
+  const numbers = [...byNumber.keys()].filter(number => number <= through && number !== slot.number && number !== slot.reuseNextNumber).sort((a, b) => a - b);
+  const issues = [];
+  const recovered = [];
+  if (numbers.length) {
+    const existing = await Orders.find({ Order_Number: { $in: numbers } }, { Order_Number: 1, Order_uuid: 1, driveFile: 1, isTemporary: 1, autoDesignIntake: 1 }).lean();
+    const orders = new Map(existing.map(order => [order.Order_Number, order]));
+    const linkedFileIds = existing.filter(order => order.autoDesignIntake && order.isTemporary && order.driveFile?.fileId).map(order => order.driveFile.fileId);
+    const links = linkedFileIds.length ? await Links.find({ driveFileId: { $in: linkedFileIds } }, { driveFileId: 1, orderUuid: 1 }).lean() : [];
+    const linked = new Map(links.map(link => [link.driveFileId, link.orderUuid]));
+    if (through > seq) await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: through } }, { upsert: true });
+    for (const number of numbers) {
+      const candidates = byNumber.get(number);
+      const order = orders.get(number);
+      const file = order ? candidates.find(candidate => candidate.id === order.driveFile?.fileId) : candidates.length === 1 ? candidates[0] : null;
+      if (!file) {
+        issues.push(order ? `#${number} already belongs to another order` : `#${number} has multiple artworks`);
+        continue;
+      }
+      if (order && (!order.autoDesignIntake || !order.isTemporary || linked.get(file.id) === order.Order_uuid)) continue;
+      try {
+        const current = await getIntakeFile(drive, file.id);
+        const stage = stageNumber(designFolders.find(folder => current?.parents?.includes(folder.id)));
+        const hint = claimedName(current?.name, number);
+        if (!current || current.trashed || !DESIGN_STAGES[stage] || !hint) continue;
+        if (await createClaimedOrder({ number }, current, hint, stage)) recovered.push(number);
+      } catch (e) {
+        issues.push(`#${number}: ${String(e.message).slice(0, 150)}`);
+      }
+    }
+  }
+  const warning = issues.join('; ').slice(0, 300);
+  if (warning !== (slot.catchUpError || '')) {
+    await save({ catchUpError: warning });
+    if (warning) logger.warn({ issues: warning }, 'automatic design intake catch-up needs review');
+  }
+  if (recovered.length) logger.info({ orderNumbers: recovered }, 'automatic design intake recovered missed orders');
 }
 function saveAsRetirement(original, template, slot, folderId, hasReference) {
   // Only the worker's exact reserved blank can be retired. A moved, renamed,
@@ -272,6 +340,8 @@ async function tick() {
     const designFolders = dailyFolders.filter(f => DESIGN_STAGES[stageNumber(f)]);
     const stageFiles = await list(drive, designFolders.map(f => f.id));
     const files = stageFiles.filter(f => f.parents?.includes(folder.id));
+    try { await catchUpOrders({ drive, stageFiles, designFolders, slot, save }); }
+    catch (e) { logger.warn({ message: String(e.message).slice(0, 200) }, 'design intake catch-up retry failed'); }
     try { await reconcileNames(stageFiles); }
     catch (e) { logger.warn({ message: String(e.message).slice(0, 200) }, 'design intake name reconciliation failed'); }
     const pending = await Orders.find({ autoDesignIntake: true, isTemporary: true, autoDesignPendingCustomer: { $type: 'string', $ne: '' } }).select('_id').limit(20).lean();
@@ -358,9 +428,8 @@ async function tick() {
       }
     }
     if (!slot.number) {
-      // Never overwrite or silently adopt an old/manual numeric file.
-      const unknownBlank = files.find(f => /^\d+\.cdr$/i.test(f.name) && f.id !== slot.fileId && !f.appProperties?.misIntakeSlot);
-      if (unknownBlank) throw Error('Existing unregistered numbered blank in New Design: ' + unknownBlank.name + '. Move it aside before automatic intake.');
+      // Keep any unregistered blanks intact. Reserve a number unused by the
+      // orders and stage files so they cannot block template replenishment.
       await save({ number: await reserveNumber(stageFiles), slotKey: randomUUID(), fileId: null, missingSince: null, saveAsFileId: null });
     }
     const name = blankName(slot.number);

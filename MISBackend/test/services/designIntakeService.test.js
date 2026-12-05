@@ -2,6 +2,7 @@ jest.mock('../../src/services/googleDriveOAuthService', () => ({ getAuthorizedDr
 const { claimedName, blankName, tick } = require('../../src/services/designIntakeService');
 const { getAuthorizedDriveClient } = require('../../src/services/googleDriveOAuthService');
 const { AppSetting } = require('../../src/repositories/appSetting');
+const Counter = require('../../src/repositories/counter');
 const Orders = require('../../src/repositories/order');
 const Customers = require('../../src/repositories/customer');
 const Links = require('../../src/repositories/DesignFileLink');
@@ -91,6 +92,7 @@ test('creates the reserved order when Desktop replaces a missing blank with artw
   getAuthorizedDriveClient.mockResolvedValue(drive);
   jest.spyOn(AppSetting, 'findOne').mockReturnValue(query({ value: slot }));
   jest.spyOn(AppSetting, 'findOneAndUpdate').mockReturnValue(query({ value: slot }));
+  jest.spyOn(Counter, 'findById').mockReturnValue(query({ seq: 1560 }));
   const save = jest.spyOn(AppSetting, 'updateOne').mockResolvedValue({ matchedCount: 1 });
   jest.spyOn(Orders, 'find').mockReturnValue({ ...query([]), select: () => ({ limit: () => query([]) }) });
   jest.spyOn(Orders, 'findOne').mockReturnValue(query(null));
@@ -124,5 +126,83 @@ test('creates the reserved order when Desktop replaces a missing blank with artw
     else process.env.DRIVE_DAILY_FOLDER_ID = previousFolder;
     if (previousTemplate === undefined) delete process.env.DRIVE_TEMPLATE_FILE_ID;
     else process.env.DRIVE_TEMPLATE_FILE_ID = previousTemplate;
+  }
+});
+
+test('catches up skipped Drive orders, preserves conflicts and creates the next unused blank', async () => {
+  const env = { ...process.env };
+  process.env.DRIVE_DAILY_FOLDER_ID = 'daily';
+  process.env.DRIVE_TEMPLATE_FILE_ID = 'template';
+  process.env.DRIVE_INTAKE_RECOVERY_FROM = '1561';
+  const slot = { enabled: true };
+  const files = [
+    { id: 'historical', name: '1560 Earlier.cdr', parents: ['new'] },
+    { id: 'first', name: '1561 First.cdr', parents: ['new'] },
+    { id: 'second', name: '1562 Second.cdr', parents: ['old'] },
+    { id: 'ambiguous-a', name: '1563 Customer A.cdr', parents: ['new'] },
+    { id: 'ambiguous-b', name: '1563 Customer B.cdr', parents: ['old'] },
+    { id: 'fourth', name: '1564 Fourth.cdr', parents: ['new'] },
+    { id: 'manual-blank', name: '1565.cdr', parents: ['new'] },
+    { id: 'high', name: '2027 Calendar.cdr', parents: ['new'] },
+  ];
+  const folder = (id, name) => ({ id, name, mimeType: 'application/vnd.google-apps.folder' });
+  const drive = { files: {
+    list: jest.fn(async ({ q }) => ({ data: { files: q.includes("'daily' in parents")
+      ? [folder('new', '1 New Design'), folder('old', '2 Old Design')]
+      : files.filter(file => q.includes(`'${file.parents[0]}' in parents`)) } })),
+    get: jest.fn(async ({ fileId }) => ({ data: files.find(file => file.id === fileId) })),
+    copy: jest.fn(async ({ requestBody }) => {
+      const file = { id: 'new-blank', ...requestBody };
+      files.push(file);
+      return { data: file };
+    }),
+  } };
+  const query = (value) => ({ lean: async () => value });
+  const orders = [];
+  const linked = [];
+  let seq = 1564;
+  getAuthorizedDriveClient.mockResolvedValue(drive);
+  jest.spyOn(AppSetting, 'findOne').mockReturnValue(query({ value: slot }));
+  jest.spyOn(AppSetting, 'findOneAndUpdate').mockReturnValue(query({ value: slot }));
+  jest.spyOn(AppSetting, 'updateOne').mockResolvedValue({ matchedCount: 1 });
+  jest.spyOn(Counter, 'findById').mockImplementation(() => query({ seq }));
+  jest.spyOn(Counter, 'updateOne').mockImplementation(async (_filter, update) => { seq = Math.max(seq, update.$max.seq); });
+  jest.spyOn(Counter, 'findByIdAndUpdate').mockImplementation(() => query({ seq: ++seq }));
+  jest.spyOn(Orders, 'find').mockImplementation((filter) => ({
+    ...query(filter.Order_Number ? orders.filter(order => filter.Order_Number.$in.includes(order.Order_Number)) : []),
+    select: () => ({ limit: () => query([]) }),
+  }));
+  jest.spyOn(Orders, 'findOne').mockImplementation((filter) => ({
+    ...query(orders.find(order => order.Order_Number === filter.Order_Number)),
+    sort: () => query(orders.at(-1)),
+  }));
+  jest.spyOn(Orders, 'create').mockImplementation(async (order) => { orders.push(order); return order; });
+  jest.spyOn(Customers, 'findOne').mockReturnValue(query({ Customer_uuid: 'placeholder' }));
+  jest.spyOn(Links, 'find').mockImplementation(() => query(linked));
+  jest.spyOn(Links, 'findOne').mockImplementation(({ driveFileId }) => query(linked.find(link => link.driveFileId === driveFileId)));
+  jest.spyOn(Links, 'updateOne').mockImplementation(async ({ driveFileId }, { $set: { orderUuid } }) => { linked.push({ driveFileId, orderUuid }); });
+  jest.spyOn(Activity, 'create').mockResolvedValue({});
+
+  try {
+    await tick();
+    expect(orders.map(order => [order.Order_Number, order.stage])).toEqual([[1561, 'new_design'], [1562, 'old_design'], [1564, 'new_design']]);
+    expect(slot.catchUpError).toBe('#1563 has multiple artworks');
+    expect(drive.files.copy).toHaveBeenCalledTimes(1);
+    expect(drive.files.copy).toHaveBeenCalledWith(expect.objectContaining({ requestBody: expect.objectContaining({ name: '1566.cdr' }) }));
+    expect(files.find(file => file.id === 'manual-blank').name).toBe('1565.cdr');
+
+    files.find(file => file.id === 'ambiguous-b').name = '1563 Customer B - Copy.cdr';
+    files.push({ id: 'new-job', name: '1567 New job.cdr', parents: ['old'] });
+    await tick();
+    expect(orders.map(order => order.Order_Number)).toEqual([1561, 1562, 1564, 1563, 1567]);
+    expect(slot.catchUpError).toBe('');
+    expect(seq).toBe(1567);
+    expect(drive.files.copy).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.restoreAllMocks();
+    for (const key of ['DRIVE_DAILY_FOLDER_ID', 'DRIVE_TEMPLATE_FILE_ID', 'DRIVE_INTAKE_RECOVERY_FROM']) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
   }
 });

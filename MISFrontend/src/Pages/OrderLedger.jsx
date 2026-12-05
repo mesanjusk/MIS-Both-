@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -53,7 +53,6 @@ const fmtDate = (value) => {
 };
 
 const stageLabel = (stage) => STAGE_LABELS[stage] || LEGACY_STAGE_LABELS[stage] || stage || '—';
-const todayISO = new Date().toISOString().slice(0, 10);
 const toISODate = (value) => {
   if (!value) return '';
   const d = new Date(value);
@@ -90,7 +89,7 @@ export default function OrderLedger() {
   const canSeeVendorPayable = isRoleAllowed(ADMIN_ROLES, useRoleKey());
   // 'orders' = the per-order ledger; 'vendorPayable' = what we owe out.
   const [ledgerTab, setLedgerTab] = useState('orders');
-  const [selectedDate, setSelectedDate] = useState(todayISO);
+  const [selectedDate, setSelectedDate] = useState(() => toISODate(new Date()));
   const [stage, setStage] = useState('');
   const [search, setSearch] = useState('');
   // Both ticked = everything. Unticking one narrows the list to the other.
@@ -102,15 +101,25 @@ export default function OrderLedger() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const request = useRef(null);
 
   const payment = showPaid && !showBalance ? 'paid'
     : showBalance && !showPaid ? 'balance'
     : 'all';
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
+  const load = useCallback(async (background = false) => {
+    if (background && request.current) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    if (!background) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await axios.get('/api/orders/reports/order-ledger', {
+        cache: false,
+        signal: controller.signal,
         params: {
           stage: stage || undefined,
           search: search || undefined,
@@ -118,13 +127,37 @@ export default function OrderLedger() {
           kind: kind === 'all' ? undefined : kind,
         },
       });
-      setRows(res.data?.rows || []);
+      if (!controller.signal.aborted) {
+        setRows(res.data?.rows || []);
+        setError('');
+      }
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Could not load orders');
-    } finally { setLoading(false); }
+      if (!controller.signal.aborted && !background) {
+        setError(err?.response?.data?.message || err.message || 'Could not load orders');
+      }
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        if (!background) setLoading(false);
+      }
+    }
   }, [stage, search, payment, kind]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (ledgerTab !== 'orders') return;
+    load();
+    const refresh = () => {
+      if (document.visibilityState === 'visible') load(true);
+    };
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [ledgerTab, load]);
 
   const availableDates = useMemo(() => {
     const set = new Set(rows.map((r) => toISODate(r.orderDate)).filter(Boolean));
@@ -329,7 +362,7 @@ export default function OrderLedger() {
           </Tooltip>
 
           <Tooltip title="Refresh">
-            <IconButton size="small" onClick={load} disabled={loading}>
+            <IconButton size="small" onClick={() => load()} disabled={loading}>
               {loading ? <CircularProgress size={16} /> : <RefreshRoundedIcon fontSize="small" />}
             </IconButton>
           </Tooltip>
@@ -391,7 +424,7 @@ export default function OrderLedger() {
         </Stack>
 
         {loading && <LinearProgress sx={{ mb: 1, height: 2 }} />}
-        {error && <Alert severity="error" sx={{ mb: 1 }} action={<Button size="small" onClick={load}>Retry</Button>}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 1 }} action={<Button size="small" onClick={() => load()}>Retry</Button>}>{error}</Alert>}
 
         <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, maxHeight: '68vh' }}>
           <Table size="small" stickyHeader>

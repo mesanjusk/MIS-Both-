@@ -1,4 +1,11 @@
-const { claimedName, blankName } = require('../../src/services/designIntakeService');
+jest.mock('../../src/services/googleDriveOAuthService', () => ({ getAuthorizedDriveClient: jest.fn() }));
+const { claimedName, blankName, tick } = require('../../src/services/designIntakeService');
+const { getAuthorizedDriveClient } = require('../../src/services/googleDriveOAuthService');
+const { AppSetting } = require('../../src/repositories/appSetting');
+const Orders = require('../../src/repositories/order');
+const Customers = require('../../src/repositories/customer');
+const Links = require('../../src/repositories/DesignFileLink');
+const Activity = require('../../src/repositories/dashboardActivityLog');
 test('only a renamed CDR with the exact reserved number claims a slot', () => {
   expect(blankName(1501)).toBe('1501.cdr');
   expect(claimedName('1501 XYZ.cdr', 1501)).toBe('XYZ');
@@ -60,4 +67,62 @@ test('recover a higher number on the same unchanged blank after a manual or desk
  for (const change of [{id:'other'},{name:'1511.cdr'},{name:'1510.cdr'},{name:'1512 Baba.cdr'},{md5Checksum:'modified'},{md5Checksum:undefined},{parents:['old']},{trashed:true}]) {
    expect(recoveredBlankNumber({...original,...change},template,slot,'new')).toBeNull();
  }
+});
+
+test('creates the reserved order when Desktop replaces a missing blank with artwork in Old Design', async () => {
+  const previousFolder = process.env.DRIVE_DAILY_FOLDER_ID;
+  const previousTemplate = process.env.DRIVE_TEMPLATE_FILE_ID;
+  process.env.DRIVE_DAILY_FOLDER_ID = 'daily';
+  process.env.DRIVE_TEMPLATE_FILE_ID = 'template';
+  const slot = { number: 1560, fileId: 'missing-blank', slotKey: 'slot', enabled: true };
+  const art = { id: 'art', name: '1560 Customer.cdr', parents: ['old'] };
+  const folder = (id, name) => ({ id, name, mimeType: 'application/vnd.google-apps.folder' });
+  const drive = { files: {
+    list: jest.fn(async ({ q }) => ({ data: { files: q.includes("'daily' in parents")
+      ? [folder('new', '1 New Design'), folder('old', '2 Old Design')]
+      : [art].filter(file => q.includes(`'${file.parents[0]}' in parents`)) } })),
+    get: jest.fn(async ({ fileId }) => {
+      if (fileId === slot.fileId) throw Object.assign(Error('File missing'), { code: 404 });
+      return { data: fileId === art.id ? art : { id: 'template' } };
+    }),
+    update: jest.fn(),
+  } };
+  const query = (value) => ({ lean: async () => value });
+  getAuthorizedDriveClient.mockResolvedValue(drive);
+  jest.spyOn(AppSetting, 'findOne').mockReturnValue(query({ value: slot }));
+  jest.spyOn(AppSetting, 'findOneAndUpdate').mockReturnValue(query({ value: slot }));
+  const save = jest.spyOn(AppSetting, 'updateOne').mockResolvedValue({ matchedCount: 1 });
+  jest.spyOn(Orders, 'find').mockReturnValue({ ...query([]), select: () => ({ limit: () => query([]) }) });
+  jest.spyOn(Orders, 'findOne').mockReturnValue(query(null));
+  jest.spyOn(Orders, 'exists').mockResolvedValue(null);
+  const createOrder = jest.spyOn(Orders, 'create').mockImplementation(async (order) => order);
+  jest.spyOn(Customers, 'findOne').mockReturnValue(query({ Customer_uuid: 'placeholder' }));
+  jest.spyOn(Links, 'findOne').mockReturnValue(query(null));
+  jest.spyOn(Links, 'exists').mockResolvedValue(null);
+  const link = jest.spyOn(Links, 'updateOne').mockResolvedValue({ matchedCount: 1 });
+  jest.spyOn(Activity, 'create').mockResolvedValue({});
+
+  try {
+    await tick();
+    expect(createOrder).toHaveBeenCalledTimes(1);
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({
+      Order_Number: 1560, stage: 'old_design', isTemporary: true,
+      driveFile: expect.objectContaining({ fileId: 'art', folderId: 'old' }),
+    }));
+    expect(link).toHaveBeenCalledWith(expect.objectContaining({ driveFileId: 'art' }), expect.objectContaining({
+      $set: expect.objectContaining({ orderNumber: 1560, stageNumber: 2 }),
+    }), { upsert: true });
+    const updates = save.mock.calls.map(([, update]) => update.$set).filter(Boolean);
+    expect(updates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ 'value.saveAsFileId': 'art' }),
+      expect.objectContaining({ 'value.number': null, 'value.saveAsFileId': null }),
+    ]));
+    expect(drive.files.update).not.toHaveBeenCalled();
+  } finally {
+    jest.restoreAllMocks();
+    if (previousFolder === undefined) delete process.env.DRIVE_DAILY_FOLDER_ID;
+    else process.env.DRIVE_DAILY_FOLDER_ID = previousFolder;
+    if (previousTemplate === undefined) delete process.env.DRIVE_TEMPLATE_FILE_ID;
+    else process.env.DRIVE_TEMPLATE_FILE_ID = previousTemplate;
+  }
 });

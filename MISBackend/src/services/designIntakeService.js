@@ -13,10 +13,16 @@ const TEMP = process.env.TEMP_CUSTOMER_UUID || 'ffffffff-0000-temp-0000-d51gn000
 const configured = () => Boolean(process.env.DRIVE_DAILY_FOLDER_ID && process.env.DRIVE_TEMPLATE_FILE_ID);
 const blankName = (n) => n + '.cdr';
 const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|#%{}~&]/g, ' ').replace(/\s+/g, ' ').trim();
+function numberedArtwork(name) {
+  if (!/\.cdr$/i.test(name || '') || /backup|\(copy\)| - copy|^~\$/i.test(name)) return null;
+  const match = String(name).match(/^(?:ORD[- ]?)?(\d+)[\s_-]+(.+)\.cdr$/i);
+  const number = Number(match?.[1]);
+  const hint = match?.[2].trim().replace(/^[-_\s]+|[-_\s]+$/g, '');
+  return Number.isSafeInteger(number) && number > 0 && hint ? { number, hint } : null;
+}
 function claimedName(name, number) {
-  if (!/\.cdr$/i.test(name || '') || /backup|\(copy\)| - copy|^~\$/i.test(name)) return '';
-  const m = String(name).match(/^(\d+)[\s_-]+(.+)\.cdr$/i);
-  return m && Number(m[1]) === number ? m[2].trim().replace(/^[-_\s]+|[-_\s]+$/g, '') : '';
+  const artwork = numberedArtwork(name);
+  return artwork?.number === number ? artwork.hint : '';
 }
 // Store one namespaced document in the already-existing app_settings collection.
 // Do not register a new Mongoose collection on Atlas free-tier deployments.
@@ -49,8 +55,8 @@ async function list(drive, folder) {
 function occupiedNumbers(files) {
   return new Set(files.map(f => {
     if (f.mimeType === 'application/vnd.google-apps.folder' || f.trashed) return 0;
-    const match = String(f.name || '').match(/^(\d+)(?:[\s_-].*)?\.cdr$/i);
-    return match ? Number(match[1]) : 0;
+    const blank = String(f.name || '').match(/^(\d+)(?:[\s_-].*)?\.cdr$/i);
+    return blank ? Number(blank[1]) : numberedArtwork(f.name)?.number || 0;
   }).filter(n => Number.isSafeInteger(n) && n > 0));
 }
 async function reserveNumber(files = []) {
@@ -122,8 +128,9 @@ async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
   const byNumber = new Map();
   for (const file of stageFiles) {
     if (file.trashed || file.mimeType === 'application/vnd.google-apps.folder' || file.id === process.env.DRIVE_TEMPLATE_FILE_ID || file.id === slot.fileId || file.id === slot.saveAsFileId) continue;
-    const number = Number(String(file.name || '').match(/^([0-9]+)[\s_-]/)?.[1]);
-    if (!Number.isSafeInteger(number) || number < from || !claimedName(file.name, number)) continue;
+    const artwork = numberedArtwork(file.name);
+    if (!artwork || artwork.number < from) continue;
+    const number = artwork.number;
     const group = byNumber.get(number) || [];
     group.push(file);
     byNumber.set(number, group);

@@ -57,7 +57,7 @@ const OutstandingReport = () => {
 
   const [partyFilter, setPartyFilter] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
-  const [filterType, setFilterType] = useState('all'); // receivable | payable | all
+  const [filterType, setFilterType] = useState('all'); // all | withBalance | receivable | payable | zero
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   useEffect(() => {
@@ -148,11 +148,14 @@ const OutstandingReport = () => {
   );
 
   const filteredReport = useMemo(() => {
+    // "All" lists every account, including ones with no transactions yet
+    // (they used to be hidden, so some parties never appeared here).
     return outstandingReport
-      .filter((item) => (item.debit !== 0 || item.credit !== 0))
       .filter((item) => {
         if (filterType === 'receivable') return item.balance > 0;
         if (filterType === 'payable') return item.balance < 0;
+        if (filterType === 'withBalance') return item.balance !== 0;
+        if (filterType === 'zero') return item.balance === 0;
         return true;
       })
       .filter((item) => (partyFilter ? item.name === partyFilter : true))
@@ -299,11 +302,13 @@ const OutstandingReport = () => {
             label="Type"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            sx={{ width: { xs: '100%', sm: 125 } }}
+            sx={{ width: { xs: '100%', sm: 150 } }}
           >
-            <MenuItem value="all">All</MenuItem>
+            <MenuItem value="all">All accounts</MenuItem>
+            <MenuItem value="withBalance">With balance</MenuItem>
             <MenuItem value="receivable">Receivable</MenuItem>
             <MenuItem value="payable">Payable</MenuItem>
+            <MenuItem value="zero">Zero balance</MenuItem>
           </TextField>
 
           <Autocomplete
@@ -411,7 +416,7 @@ const OutstandingReport = () => {
                 {sortedReport.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                      No outstanding balances found{selectedDate ? ` for ${fmtDate(selectedDate)}` : ''}.
+                      No accounts match these filters{selectedDate ? ` for ${fmtDate(selectedDate)}` : ''}.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -423,7 +428,7 @@ const OutstandingReport = () => {
                       <TableCell>{item.group}</TableCell>
                       <TableCell>{item.mobile}</TableCell>
                       <TableCell align="right">
-                        <Typography variant="body2" fontWeight={900} color={item.balance < 0 ? 'error.main' : 'success.dark'}>
+                        <Typography variant="body2" fontWeight={900} color={item.balance < 0 ? 'error.main' : item.balance > 0 ? 'success.dark' : 'text.disabled'}>
                           ₹{Math.abs(item.balance).toLocaleString('en-IN')}
                         </Typography>
                       </TableCell>
@@ -435,7 +440,7 @@ const OutstandingReport = () => {
                               Follow-up
                             </Button>
                           )}
-                          {item.mobile !== 'No phone number' && (
+                          {item.mobile !== 'No phone number' && item.balance !== 0 && (
                             <Tooltip title="Legacy direct WhatsApp reminder (not tracked as a follow-up)">
                               <Button size="small" variant="outlined" color="success"
                                 onClick={() => sendWhatsApp(item)}

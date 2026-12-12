@@ -19,10 +19,13 @@ const SocialAuditLogSchema = new mongoose.Schema(
     ip: { type: String, default: null },
     userAgent: { type: String, default: null },
   },
-  { timestamps: true, collection: 'socialAuditLogs' }
+  { timestamps: true }
 );
 
 SocialAuditLogSchema.index({ entityType: 1, entityId: 1, createdAt: -1 });
 SocialAuditLogSchema.index({ action: 1, createdAt: -1 });
 
-module.exports = mongoose.model('SocialAuditLog', SocialAuditLogSchema);
+const { defineAuditLog } = require('./auditLog');
+
+// Stored in the shared `audit_logs` collection (was `socialAuditLogs`).
+module.exports = defineAuditLog('SocialAuditLog', 'social', SocialAuditLogSchema);

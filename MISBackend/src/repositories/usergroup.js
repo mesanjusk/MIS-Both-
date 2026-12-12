@@ -35,6 +35,8 @@ const UsergroupSchema=new mongoose.Schema({
 UsergroupSchema.index({ User_group: 1 });
 UsergroupSchema.index({ User_group_uuid: 1 });
 
- const Usergroup = mongoose.model("Usergroup", UsergroupSchema);
+ const { defineLookup } = require('./lookup');
+// Stored in the shared `lookups` collection (was `usergroups`).
+ const Usergroup = defineLookup('Usergroup', 'usergroup', UsergroupSchema);
 
 module.exports = Usergroup;

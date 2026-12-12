@@ -290,8 +290,8 @@ async function dispatchReminder(id, actor) {
     });
     providerAccepted = true;
     await PaymentFollowup.updateOne({ _id: id }, {
-      $set: { last_reminder: now, Last_Reminder: now, reminder_lock_until: null },
-      $inc: { reminder_count: 1, Reminder_Count: 1 },
+      $set: { last_reminder: now, reminder_lock_until: null },
+      $inc: { reminder_count: 1 },
       $push: { history: { $each: [{ at: now, by: actor, action: 'reminder_sent',
         note: 'Approved WhatsApp template: ' + template }], $slice: -60 } },
     });

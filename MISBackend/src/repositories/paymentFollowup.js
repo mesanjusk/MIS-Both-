@@ -27,7 +27,8 @@ const paymentFollowupSchema = new mongoose.Schema(
       action: { type: String, required: true },
       note: { type: String, default: '' },
     }],
-    // Preserve fields written by the former overdue-reminder endpoint.
+    // Legacy PascalCase copies of last_reminder / reminder_count. No longer
+    // written; still read as a fallback for rows reminded before the change.
     Last_Reminder: { type: Date, default: null },
     Reminder_Count: { type: Number, default: 0 },
     title: { type: String, default: "" }, // short reason/subject

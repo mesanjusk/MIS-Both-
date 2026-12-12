@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { weddingCardCatalogFields } = require("./weddingCardCatalogFields");
 
 const slabSchema = new mongoose.Schema(
   {
@@ -10,35 +11,6 @@ const slabSchema = new mongoose.Schema(
   { _id: false }
 );
 
-// Wedding Card product designs are embedded under ONE Rate Card master record.
-// No per-design Items-master entries or extra MongoDB collections are created.
-const weddingCardVariantSchema = new mongoose.Schema(
-  {
-    brand: { type: String, required: true, match: /^[A-Z][A-Z0-9_-]{0,11}$/ },
-    code: { type: String, required: true, match: /^\d{3,5}$/ },
-    originalPrice: { type: Number, required: true, min: 0 },
-    printingCharge: { type: Number, default: 0, min: 0 },
-    packingCharge: { type: Number, default: 0, min: 0 },
-    designCharge: { type: Number, default: 0, min: 0 },
-    nameLabelCharge: { type: Number, default: 0, min: 0 },
-    otherCharge: { type: Number, default: 0, min: 0 },
-    otherServiceName: { type: String, default: "Other", trim: true, maxlength: 45 },
-    markupPercent: { type: Number, default: 10, min: 0, max: 1000 },
-    discountPercent: { type: Number, default: 0, min: 0, max: 100 },
-    imageUrl: { type: String, default: "" },
-    imagePublicId: { type: String, default: "" },
-    images: { type: [{
-      url: { type: String, required: true },
-      publicId: { type: String, required: true },
-    }], default: [], validate: {
-      validator: (items) => items.length <= 6,
-      message: "Maximum 6 images per Wedding Card",
-    } },
-    notes: { type: String, default: "" },
-    isDeleted: { type: Boolean, default: false },
-  },
-  { _id: false }
-);
 
 const RateCardSchema = new mongoose.Schema(
   {
@@ -62,12 +34,7 @@ const RateCardSchema = new mongoose.Schema(
     gstPercent: { type: Number, default: 0, min: 0, max: 100 },
     isActive: { type: Boolean, default: true },
     notes: { type: String, default: "" },
-    weddingCardVariants: { type: [weddingCardVariantSchema], default: [] },
-    weddingCardSubcategories: { type: [{
-      code: { type: String, required: true, match: /^[A-Z][A-Z0-9_-]{0,11}$/ },
-      label: { type: String, required: true, trim: true, maxlength: 60 },
-    }], default: [] },
-    weddingCardCatalogInitialized: { type: Boolean, default: false },
+    ...weddingCardCatalogFields(),
   },
   { timestamps: true }
 );

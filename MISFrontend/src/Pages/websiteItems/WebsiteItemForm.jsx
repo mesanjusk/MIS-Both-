@@ -4,12 +4,14 @@ import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import UploadButton from './UploadButton';
 import {
-  BADGES, DELIVERY_METHODS, DIGITAL_FORMATS, DISPLAY_KINDS, PRODUCT_TYPES, RENDERERS, SECTIONS, STATUSES, TEMPLATE_ROLES, UNITS,
-  catalogueOrder, emptyForm, formProblems, fromPrice, fromView, slugify, toPayload,
+  BADGES, DELIVERY_METHODS, DIGITAL_FORMATS, DISPLAY_KINDS, PRODUCT_TYPES, RENDERERS, STATUSES, TABS, TEMPLATE_ROLES, UNITS,
+  catalogueOrder, emptyForm, formProblems, fromPrice, fromView, slugify, tabFor, toPayload, withStandardValues,
 } from './itemFormModel';
 
-// Same layout, sections and fields as the sanjusk.in admin "Add product"
-// screen. Saves a real MIS Item (+ Rate Card) and its website details.
+// Same fields as the sanjusk.in admin "Add product" screen, split into tabs
+// (details, pricing, images, template images, size & print, files & delivery,
+// SEO, publish). Blank fields start with standard values that can be changed
+// later. Saves a real MIS Item (+ Rate Card) and its website details.
 
 const input = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 disabled:bg-gray-50 disabled:text-gray-600';
 const label = 'block text-sm font-medium text-gray-700';
@@ -20,13 +22,12 @@ const thumb = url => (url && url.includes('/image/upload/') ? url.replace('/imag
 const message = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback;
 const rupees = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-function Section({ id, letter, title, children, problems }) {
+function Section({ id, title, intro, children, problems }) {
   return (
     <section id={'pf-' + id} className={card} aria-labelledby={'pf-h-' + id}>
-      <h3 id={'pf-h-' + id} className="mb-4 flex items-center gap-2 text-lg font-bold text-gray-900">
-        <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-violet-100 px-2 text-xs font-bold text-violet-800">{letter}</span>
-        {title}
-      </h3>
+      <h3 id={'pf-h-' + id} className="mb-1 text-lg font-bold text-gray-900">{title}</h3>
+      {intro && <p className="mb-4 text-sm text-gray-600">{intro}</p>}
+      {!intro && <div className="mb-3" />}
       {problems?.length > 0 && <ul className="mb-3 list-disc rounded-lg bg-amber-50 py-2 pl-8 pr-3 text-sm text-amber-900">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
       {children}
     </section>
@@ -47,6 +48,10 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
   const [cats, setCats] = useState({ categories: [], subcategories: [], units: ['Nos'] });
   const [preview, setPreview] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
+  const [tab, setTab] = useState('basic');
+  const [filledNote, setFilledNote] = useState([]);
+  // Keep the chosen tab visible in the scrolling tab bar on phones.
+  useEffect(() => { document.getElementById('pf-tab-' + tab)?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [tab]);
 
   // ---- load ----------------------------------------------------------------------
   useEffect(() => {
@@ -56,13 +61,22 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
   }, []);
 
   const load = useCallback(async () => {
-    if (!itemUuid) { const f = emptyForm(); setForm(f); setSaved(JSON.stringify(toPayload(f))); return; }
+    if (!itemUuid) {
+      // A new item starts with standard values; nothing is "unsaved" yet.
+      const { form: f } = withStandardValues(emptyForm());
+      setForm(f); setSaved(JSON.stringify(toPayload(f))); setFilledNote([]);
+      return;
+    }
     setState({ status: 'loading', message: '' });
     try {
       const { data } = await api.get('/api/website-items/' + encodeURIComponent(itemUuid));
-      const f = fromView(data.result);
+      const loaded = fromView(data.result);
+      // Blank fields get standard values. The saved baseline stays the loaded
+      // item, so the filled values show as unsaved changes until saved.
+      const { form: f, filled } = withStandardValues(loaded, { categoryName: loaded.groupName });
       setForm(f);
-      setSaved(JSON.stringify(toPayload(f)));
+      setSaved(JSON.stringify(toPayload(loaded)));
+      setFilledNote(filled);
       setState({ status: 'ready', message: '' });
     } catch (e) {
       setState({ status: 'error', message: message(e, 'This item could not be loaded.') });
@@ -85,6 +99,12 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
   const problems = formProblems(form, { publishing: true });
   const draftProblems = formProblems(form);
   const problemsFor = id => (showProblems ? problems.filter(p => p[0] === id).map(p => p[1]) : []);
+  const categoryName = (cats.categories.find(c => String(c._id) === String(form.basic.category))?.name) || form.groupName;
+  const fillStandard = () => {
+    const { form: next, filled } = withStandardValues(form, { categoryName });
+    setForm(next);
+    setFilledNote(filled);
+  };
   const setTier = (i, patch) => setBasic({ quantityPricing: form.basic.quantityPricing.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const quickTiers = () => {
     const q = [100, 200, 500, 1000, 2000];
@@ -128,7 +148,7 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
     const blocking = status === 'published' ? problems : draftProblems;
     if (blocking.length) {
       setNotice({ tone: 'error', text: blocking.map(p => p[1]).join(' ') });
-      document.getElementById('pf-' + blocking[0][0])?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTab(tabFor(blocking[0][0]));
       return;
     }
     setBusy(status);
@@ -141,6 +161,7 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
       const next = fromView(data.result);
       setForm(next);
       setSaved(JSON.stringify(toPayload(next)));
+      setFilledNote([]);
       if (!form.id) navigate('/website-items?item=' + encodeURIComponent(next.id), { replace: true });
       setNotice({ tone: 'ok', text: {
         published: 'Saved in MIS and published. Customers can see it on sanjusk.in within a minute.',
@@ -176,6 +197,9 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
   const locked = !form.editableMaster; // existing MIS item: name, group and price are changed in MIS masters
   const sqft = b.pricingType === 'per_sqft';
 
+  const tabIndex = TABS.findIndex(([id]) => id === tab);
+  const tabProblems = id => (showProblems ? problems : draftProblems).filter(x => tabFor(x[0]) === id).length;
+
   return (
     <div className="pb-28">
       {/* header */}
@@ -192,29 +216,35 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
         </span>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav aria-label="Item form sections" className="hidden lg:block">
-          <ol className="sticky top-4 space-y-1">
-            {SECTIONS.map(([id, letter, title]) => {
-              const n = (showProblems ? problems : draftProblems).filter(x => x[0] === id).length;
-              return (
-                <li key={id}>
-                  <a href={'#pf-' + id} onClick={e => { e.preventDefault(); document.getElementById('pf-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700 no-underline hover:bg-violet-50">
-                    <span className="w-7 text-xs font-bold text-violet-700">{letter}</span>{title}
-                    {n > 0 && <span className="ml-auto rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800" aria-label={n + ' to fix'}>{n}</span>}
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+      {notice && <div role={notice.tone === 'error' ? 'alert' : 'status'} className={'mb-3 rounded-xl border p-3 text-sm ' + (notice.tone === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-green-200 bg-green-50 text-green-800')}>{notice.text}</div>}
+      {filledNote.length > 0 && (
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+          <span>Standard values were filled in for blank fields: <strong>{filledNote.join(', ')}</strong>. Change any of them now or later, then save.</span>
+          <button type="button" className="ml-auto text-sm font-semibold underline" onClick={() => setFilledNote([])}>OK</button>
+        </div>
+      )}
 
-        <div className="space-y-5">
-          {notice && <div role={notice.tone === 'error' ? 'alert' : 'status'} className={'rounded-xl border p-3 text-sm ' + (notice.tone === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-green-200 bg-green-50 text-green-800')}>{notice.text}</div>}
+      {/* tabs */}
+      <div role="tablist" aria-label="Item details" className="sticky top-0 z-30 -mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-gray-200 bg-white/95 px-1 pt-1 backdrop-blur">
+        {TABS.map(([id, title], i) => {
+          const n = tabProblems(id);
+          const active = id === tab;
+          return (
+            <button key={id} type="button" role="tab" id={'pf-tab-' + id} aria-selected={active} aria-controls="pf-panel" onClick={() => setTab(id)}
+              className={'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold ' + (active ? 'border-violet-600 text-violet-800' : 'border-transparent text-gray-600 hover:text-gray-900')}>
+              <span className={'inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ' + (active ? 'bg-violet-600 text-white' : 'bg-gray-100 text-gray-600')}>{i + 1}</span>
+              {title}
+              {id === 'display' && form.displayMedia.items.length > 0 && <span className="text-xs font-normal text-gray-500">({form.displayMedia.items.length})</span>}
+              {id === 'template' && form.templateMedia.length > 0 && <span className="text-xs font-normal text-gray-500">({form.templateMedia.length})</span>}
+              {n > 0 && <span className="rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800" aria-label={n + ' to fix'}>{n}</span>}
+            </button>
+          );
+        })}
+      </div>
 
-          {/* A */}
-          <Section id="basic" letter="A" title="Basic product details" problems={problemsFor('basic')}>
+      <div id="pf-panel" role="tabpanel" aria-labelledby={'pf-tab-' + tab} className="space-y-5">
+        {tab === 'basic' && (
+          <Section id="basic" title="Product details" problems={problemsFor('basic')}>
             {locked && (
               <p className="mb-4 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">
                 This item already exists in MIS{form.groupName ? ' (group ' + form.groupName + ')' : ''}. Its name, category and price are kept as they are here;
@@ -224,7 +254,7 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
             )}
             <div className="grid gap-4 md:grid-cols-2">
               <Field text="Product name *" className="md:col-span-2">
-                <input className={input} value={b.title} maxLength={140} disabled={locked} onChange={e => setBasic({ title: e.target.value })} required />
+                <input className={input} value={b.title} maxLength={140} disabled={locked} onChange={e => setBasic({ title: e.target.value })} onBlur={() => { if (form.basic.title.trim() && !form.basic.description.trim()) fillStandard(); }} required />
               </Field>
               <Field text="Product code / SKU" help="Letters, numbers, - and _.">
                 <input className={input + ' uppercase'} value={b.sku} maxLength={40} onChange={e => setBasic({ sku: e.target.value.toUpperCase() })} placeholder="e.g. WC-101" />
@@ -259,8 +289,16 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
                 <textarea className={input} rows={2} maxLength={1000} value={b.customizationDetails} onChange={e => setBasic({ customizationDetails: e.target.value })} placeholder="What customers can change: names, dates, photo…" />
               </Field>
             </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" className={btn} onClick={fillStandard}>Fill blank fields with standard values</button>
+              <span className={hint + ' mt-0'}>Only empty fields are filled. Name, category and price are never changed.</span>
+            </div>
+          </Section>
+        )}
 
-            <h4 className="mb-2 mt-6 font-semibold text-gray-900">Pricing</h4>
+        {tab === 'pricing' && (
+          <Section id="pricing" title="Pricing" intro="Saved as this item’s MIS Rate Card, so the MIS rate calculator, orders and sanjusk.in all use the same price." problems={problemsFor('pricing')}>
+            {locked && <p className="mb-4 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Prices for this existing MIS item are changed in <Link to="/rate-cards" className="font-semibold underline">Rate Card Master</Link>.</p>}
             {sqft ? (
               <p className="text-sm text-gray-700">Priced per square foot in Rate Card Master: <strong>{rupees(b.ratePerSqft)} per sq ft</strong>{b.gstPercent !== '' ? ' + ' + b.gstPercent + '% GST' : ''}.</p>
             ) : (
@@ -303,21 +341,24 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               </>
             )}
           </Section>
+        )}
 
-          {/* B */}
-          <Section id="display" letter="B" title="Product display media" problems={problemsFor('display')}>
-            <p className="mb-3 text-sm text-gray-600">Real photos, mockups, finished samples and the catalogue thumbnail. These are what customers see on the website, thumbnail first.</p>
-            <ul className="space-y-2">
+        {tab === 'display' && (
+          <Section id="display" title="Product images" intro="Real photos, mockups, finished samples and the catalogue cover. These are what customers see on the website, cover first." problems={problemsFor('display')}>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {form.displayMedia.items.map((item, i) => (
-                <li key={item.publicId || item.url} className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-2">
-                  <img src={thumb(item.url)} alt="" className="h-16 w-16 rounded-lg bg-gray-50 object-cover" />
-                  <div className="grid min-w-[220px] flex-1 gap-2 sm:grid-cols-2">
+                <li key={item.publicId || item.url} className="flex flex-col gap-2 rounded-xl border border-gray-200 p-2">
+                  <div className="relative">
+                    <img src={thumb(item.url)} alt="" className="aspect-square w-full rounded-lg bg-gray-50 object-cover" />
+                    {item.kind === 'thumbnail' && <span className="absolute left-2 top-2 rounded bg-violet-600 px-2 py-0.5 text-xs font-bold text-white">Cover</span>}
+                  </div>
+                  <div className="grid gap-2">
                     <select aria-label="Media type" className={input + ' mt-0'} value={item.kind} onChange={e => updateDisplay(i, { kind: e.target.value })}>
                       {DISPLAY_KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                     </select>
                     <input aria-label="Image description for search engines and screen readers" className={input + ' mt-0'} maxLength={160} placeholder="Describe the image" value={item.alt} onChange={e => updateDisplay(i, { alt: e.target.value })} />
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <button type="button" className={btn} onClick={() => moveDisplay(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
                     <button type="button" className={btn} onClick={() => moveDisplay(i, 1)} disabled={i === form.displayMedia.items.length - 1} aria-label="Move down">↓</button>
                     <button type="button" className={btn + ' text-red-600'} onClick={() => set('displayMedia', { items: form.displayMedia.items.filter((_, j) => j !== i) })}>Remove</button>
@@ -340,16 +381,16 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               <Field text="Instagram link (optional)"><input className={input} value={form.displayMedia.instagramUrl} onChange={e => set('displayMedia', { instagramUrl: e.target.value })} placeholder="https://instagram.com/…" /></Field>
             </div>
           </Section>
+        )}
 
-          {/* C */}
-          <Section id="template" letter="C" title="Editable template media" problems={problemsFor('template')}>
-            <p className="mb-3 text-sm text-gray-600">Blank artwork, front and back designs, extra pages, transparent PNGs, SVG elements, backgrounds, decorations and logos for SK Design Studio. <strong>These are never shown as catalogue covers.</strong></p>
-            <ul className="space-y-2">
+        {tab === 'template' && (
+          <Section id="template" title="Template images" intro="Blank artwork, front and back designs, extra pages, transparent PNGs, SVG elements, backgrounds, decorations and logos for SK Design Studio. These are never shown as catalogue covers." problems={problemsFor('template')}>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {form.templateMedia.map((t, i) => (
-                <li key={(t.publicId || t.url) + i} className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-2">
-                  <img src={thumb(t.url)} alt="" className="h-16 w-16 rounded-lg bg-gray-50 object-contain" />
-                  <span className="min-w-[120px] flex-1 truncate text-sm">{t.name || 'Artwork'}</span>
-                  <select aria-label="Use in the template as" className={input + ' mt-0 w-auto'} value={t.role} onChange={e => updateTemplate(i, { role: e.target.value })}>{TEMPLATE_ROLES.map(([v, x]) => <option key={v} value={v}>{x}</option>)}</select>
+                <li key={(t.publicId || t.url) + i} className="flex flex-col gap-2 rounded-xl border border-gray-200 p-2">
+                  <img src={thumb(t.url)} alt="" className="aspect-square w-full rounded-lg bg-[repeating-conic-gradient(#f3f4f6_0%_25%,#fff_0%_50%)] bg-[length:16px_16px] object-contain" />
+                  <span className="truncate text-sm">{t.name || 'Artwork'}</span>
+                  <select aria-label="Use in the template as" className={input + ' mt-0'} value={t.role} onChange={e => updateTemplate(i, { role: e.target.value })}>{TEMPLATE_ROLES.map(([v, x]) => <option key={v} value={v}>{x}</option>)}</select>
                   {t.role === 'page' && <label className="text-sm">Page <input aria-label="Page number" className={input + ' mt-0 inline-block w-20'} inputMode="numeric" value={t.page ?? 1} onChange={e => /^\d{0,3}$/.test(e.target.value) && updateTemplate(i, { page: e.target.value })} /></label>}
                   <button type="button" className={btn + ' text-red-600'} onClick={() => setForm(f => ({ ...f, templateMedia: f.templateMedia.filter((_, j) => j !== i) }))}>Remove</button>
                 </li>
@@ -358,21 +399,21 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
             {!form.templateMedia.length && <p className="rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500">No template media yet.</p>}
             <div className="mt-3"><UploadButton purpose="template" label="+ Add template artwork" max={40 - form.templateMedia.length} disabled={form.templateMedia.length >= 40} onUploaded={addTemplate} onError={uploadError} /></div>
           </Section>
+        )}
 
-          {/* D */}
-          <Section id="design" letter="D" title="Design configuration" problems={problemsFor('design')}>
+        {tab === 'print' && (
+          <>
+            <Section id="design" title="Design size" problems={problemsFor('design')}>
             <div className="grid gap-4 sm:grid-cols-4">
               <Field text="Unit"><select className={input} value={form.design.unit} onChange={e => set('design', { unit: e.target.value })}>{UNITS.map(u => <option key={u}>{u}</option>)}</select></Field>
               <Field text="Width"><input className={input} inputMode="decimal" value={form.design.width} onChange={e => /^\d*\.?\d{0,3}$/.test(e.target.value) && set('design', { width: e.target.value })} /></Field>
               <Field text="Height"><input className={input} inputMode="decimal" value={form.design.height} onChange={e => /^\d*\.?\d{0,3}$/.test(e.target.value) && set('design', { height: e.target.value })} /></Field>
               <Field text="Pages"><input className={input} inputMode="numeric" value={form.design.pages} onChange={e => /^\d{0,2}$/.test(e.target.value) && set('design', { pages: e.target.value })} /></Field>
             </div>
-            {p.printWidth !== '' && p.printHeight !== '' && <button type="button" className="mt-2 text-sm font-semibold text-violet-700 underline" onClick={() => set('design', { unit: p.unit, width: String(p.printWidth), height: String(p.printHeight) })}>Use the print size from section E</button>}
+            {p.printWidth !== '' && p.printHeight !== '' && <button type="button" className="mt-2 text-sm font-semibold text-violet-700 underline" onClick={() => set('design', { unit: p.unit, width: String(p.printWidth), height: String(p.printHeight) })}>Use the print size below</button>}
             <p className={hint}>Used when the design template is created. The SK Design Studio template itself (editable text, locked layers, fonts and colours) is still made on sanjusk.in.</p>
-          </Section>
-
-          {/* E */}
-          <Section id="production" letter="E" title="Production configuration" problems={problemsFor('production')}>
+            </Section>
+            <Section id="production" title="Print settings" problems={problemsFor('production')}>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field text="Unit"><select className={input} value={p.unit} onChange={e => set('production', { unit: e.target.value })}>{UNITS.map(u => <option key={u}>{u}</option>)}</select></Field>
               <Field text="Print width"><input className={input} inputMode="decimal" value={p.printWidth} onChange={e => /^\d*\.?\d{0,3}$/.test(e.target.value) && set('production', { printWidth: e.target.value })} /></Field>
@@ -384,7 +425,13 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               <Field text="Paper / material"><input className={input} maxLength={120} value={p.paperMaterial} onChange={e => set('production', { paperMaterial: e.target.value })} placeholder="e.g. 300 GSM art card" /></Field>
               <Field text="Printing sides"><select className={input} value={p.duplex} onChange={e => set('production', { duplex: e.target.value })}><option value="single">Single-sided</option><option value="double">Double-sided (duplex)</option></select></Field>
             </div>
-            <fieldset className="mt-4">
+            </Section>
+          </>
+        )}
+
+        {tab === 'delivery' && (
+          <Section id="formats" title="Files & delivery" problems={problemsFor('formats')}>
+            <fieldset className="mt-1">
               <legend className={label}>Digital output formats{digital ? ' *' : ''}</legend>
               <div className="mt-1 flex flex-wrap gap-4">{DIGITAL_FORMATS.map(([v, t]) => (
                 <label key={v} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.digitalFormats.includes(v)} onChange={e => set('production', { digitalFormats: e.target.checked ? [...p.digitalFormats, v] : p.digitalFormats.filter(x => x !== v) })} /> {t}</label>
@@ -398,9 +445,10 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               ))}</div>
             </fieldset>
           </Section>
+        )}
 
-          {/* SEO */}
-          <Section id="seo" letter="SEO" title="Search engines and URL" problems={problemsFor('seo')}>
+        {tab === 'seo' && (
+          <Section id="seo" title="Search engines and URL" problems={problemsFor('seo')}>
             <div className="grid gap-4">
               <Field text={'SEO title (' + s.seoTitle.length + '/70)'} help="Leave blank to use the product name.">
                 <input className={input} maxLength={70} value={s.seoTitle} onChange={e => set('seo', { seoTitle: e.target.value })} placeholder={b.title} />
@@ -427,9 +475,10 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               <p className="line-clamp-2 text-sm text-gray-700">{seoDesc || 'Add a description.'}</p>
             </div>
           </Section>
+        )}
 
-          {/* F */}
-          <Section id="publish" letter="F" title="Save and publish">
+        {tab === 'publish' && (
+          <Section id="publish" title="Save and publish">
             <fieldset>
               <legend className={label}>Status after “Save product”</legend>
               <div className="mt-2 space-y-2">{STATUSES.map(([v, t]) => (
@@ -443,6 +492,11 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
               </div>
             )}
           </Section>
+        )}
+
+        <div className="flex justify-between">
+          <button type="button" className={btn} disabled={tabIndex <= 0} onClick={() => setTab(TABS[tabIndex - 1][0])}>← {tabIndex > 0 ? TABS[tabIndex - 1][1] : 'Back'}</button>
+          <button type="button" className={btn} disabled={tabIndex >= TABS.length - 1} onClick={() => setTab(TABS[tabIndex + 1][0])}>{tabIndex < TABS.length - 1 ? TABS[tabIndex + 1][1] : 'Next'} →</button>
         </div>
       </div>
 
@@ -510,7 +564,7 @@ function Preview({ form, shown, categories, onClose }) {
 }
 
 Section.propTypes = {
-  id: PropTypes.string.isRequired, letter: PropTypes.string.isRequired, title: PropTypes.string.isRequired,
+  id: PropTypes.string.isRequired, title: PropTypes.string.isRequired, intro: PropTypes.string,
   children: PropTypes.node, problems: PropTypes.arrayOf(PropTypes.string),
 };
 Field.propTypes = { text: PropTypes.string.isRequired, help: PropTypes.string, children: PropTypes.node, className: PropTypes.string };

@@ -11,15 +11,20 @@ export const DIGITAL_FORMATS = [['pdf', 'PDF'], ['png', 'PNG'], ['jpg', 'JPG'], 
 export const DELIVERY_METHODS = [['pickup', 'Pick up from shop'], ['courier', 'Courier'], ['whatsapp', 'WhatsApp'], ['digital', 'Digital download / link']];
 export const STATUSES = [['draft', 'Draft (not on the website)'], ['published', 'Published (visible to customers)'], ['hidden', 'Hidden (kept, not shown)']];
 export const BADGES = ['', 'NEW', 'POPULAR', 'HOT', 'HOT DEAL'];
-export const SECTIONS = [
-  ['basic', 'A', 'Basic details'],
-  ['display', 'B', 'Display media'],
-  ['template', 'C', 'Template media'],
-  ['design', 'D', 'Design configuration'],
-  ['production', 'E', 'Production'],
-  ['seo', 'SEO', 'Search & URL'],
-  ['publish', 'F', 'Save & publish'],
+// The form is split into tabs. Problems carry a section id; tabFor() maps it
+// to the tab that holds that field.
+export const TABS = [
+  ['basic', 'Details'],
+  ['pricing', 'Pricing'],
+  ['display', 'Images'],
+  ['template', 'Template images'],
+  ['print', 'Size & print'],
+  ['delivery', 'Files & delivery'],
+  ['seo', 'SEO'],
+  ['publish', 'Publish'],
 ];
+const SECTION_TAB = { design: 'print', production: 'print', formats: 'delivery' };
+export const tabFor = section => SECTION_TAB[section] || section;
 
 export function emptyForm() {
   return {
@@ -95,13 +100,13 @@ export function formProblems(form, { publishing = false } = {}) {
   if (b.sku && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(b.sku.trim())) out.push(['basic', 'The product code may use letters, numbers, hyphens and underscores.']);
   if (form.editableMaster) {
     const tiers = b.quantityPricing.filter(t => String(t.minQty).trim() !== '' || String(t.price).trim() !== '');
-    if (tiers.some(t => !(Number(t.minQty) >= 1) || !(Number(t.price) > 0))) out.push(['basic', 'Each price slab needs a minimum quantity and a price.']);
+    if (tiers.some(t => !(Number(t.minQty) >= 1) || !(Number(t.price) > 0))) out.push(['pricing', 'Each price slab needs a minimum quantity and a price.']);
     const sorted = [...tiers].sort((x, y) => Number(x.minQty) - Number(y.minQty));
-    if (sorted.some((t, i) => i > 0 && (sorted[i - 1].maxQty === '' || Number(sorted[i - 1].maxQty) >= Number(t.minQty)))) out.push(['basic', 'Price slabs must not overlap (give each slab except the last a maximum).']);
-    if (b.gstPercent !== '' && !(Number(b.gstPercent) >= 0 && Number(b.gstPercent) <= 100)) out.push(['basic', 'GST must be between 0 and 100 per cent.']);
+    if (sorted.some((t, i) => i > 0 && (sorted[i - 1].maxQty === '' || Number(sorted[i - 1].maxQty) >= Number(t.minQty)))) out.push(['pricing', 'Price slabs must not overlap (give each slab except the last a maximum).']);
+    if (b.gstPercent !== '' && !(Number(b.gstPercent) >= 0 && Number(b.gstPercent) <= 100)) out.push(['pricing', 'GST must be between 0 and 100 per cent.']);
   }
   if (form.displayMedia.items.filter(i => i.kind === 'thumbnail').length > 1) out.push(['display', 'Choose only one catalogue thumbnail.']);
-  if (b.productType !== 'physical' && !form.production.digitalFormats.length) out.push(['production', 'Choose a digital output format.']);
+  if (b.productType !== 'physical' && !form.production.digitalFormats.length) out.push(['formats', 'Choose a digital output format.']);
   if ((form.design.width === '') !== (form.design.height === '')) out.push(['design', 'Give both design width and height.']);
   if ((form.production.printWidth === '') !== (form.production.printHeight === '')) out.push(['production', 'Give both print width and height.']);
   if (form.seo.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.seo.slug)) out.push(['seo', 'The URL slug may use lowercase letters, numbers and single hyphens.']);
@@ -130,4 +135,73 @@ export function fromPrice(form) {
 export function slugify(text) {
   return String(text).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
+}
+
+/**
+ * Standard values for blank fields, so a new item starts complete and can be
+ * corrected later. Only blank fields are filled; anything already typed is
+ * kept. Name, category, price and GST are never filled: a blank price means
+ * "Ask for price" on the website.
+ *
+ * @returns {{ form: object, filled: string[] }} the new form and the labels of
+ *   the fields that were filled.
+ */
+export function withStandardValues(form, { categoryName = '' } = {}) {
+  const filled = [];
+  const isBlank = v => v === '' || v === null || v === undefined;
+  const b = { ...form.basic };
+  const d = { ...form.design };
+  const p = { ...form.production };
+  const seo = { ...form.seo };
+  const digital = b.productType === 'digital';
+  const title = b.title.trim();
+  const fill = (target, key, value, labelText) => {
+    if (isBlank(target[key]) || (Array.isArray(target[key]) && !target[key].length)) {
+      target[key] = value;
+      filled.push(labelText);
+    }
+  };
+
+  if (title) {
+    fill(b, 'description', digital
+      ? `${title} by SK Digital, Gondia. A ready-to-share digital design with your names, dates and photos. Send your details on WhatsApp and get a preview before the final file.`
+      : `${title} by SK Digital, Gondia. Printed on quality material with your own names, text and photos. Send your details on WhatsApp and get a design proof before printing.`, 'Description');
+    fill(seo, 'seoKeywords', [title, categoryName && `${categoryName} Gondia`, digital ? 'digital invitation Gondia' : 'printing Gondia'].filter(Boolean).join(', '), 'SEO keywords');
+  }
+  fill(b, 'size', digital ? 'Mobile screen (9:16)' : 'A4 (210 × 297 mm)', 'Size');
+  fill(b, 'material', digital ? 'Digital file (no printing)' : '300 GSM art card', 'Material');
+  fill(b, 'customizationDetails', 'Names, dates, text, photos and colours can be changed.', 'Customisation details');
+
+  if (isBlank(d.width) && isBlank(d.height)) {
+    Object.assign(d, digital ? { unit: 'in', width: '4.5', height: '8' } : { unit: 'in', width: '8.27', height: '11.69' });
+    filled.push('Design size');
+  }
+  fill(d, 'pages', 1, 'Pages');
+
+  if (!digital && isBlank(p.printWidth) && isBlank(p.printHeight)) {
+    Object.assign(p, { unit: 'mm', printWidth: '210', printHeight: '297' });
+    filled.push('Print size');
+  }
+  fill(p, 'dpi', 300, 'DPI');
+  fill(p, 'bleed', 3, 'Bleed');
+  fill(p, 'safeMargin', 5, 'Safe margin');
+  if (!digital) {
+    fill(p, 'paperSize', 'A4', 'Paper size');
+    fill(p, 'paperMaterial', '300 GSM art card', 'Paper / material');
+  }
+  if (b.productType !== 'physical') fill(p, 'digitalFormats', b.renderer === 'einvite' ? ['png', 'mp4'] : ['pdf', 'png'], 'Digital formats');
+  fill(p, 'deliveryMethods', digital ? ['whatsapp', 'digital'] : ['pickup', 'whatsapp'], 'Delivery methods');
+
+  let altFilled = false;
+  const items = form.displayMedia.items.map(item => {
+    if (!title || !isBlank(item.alt)) return item;
+    altFilled = true;
+    return { ...item, alt: title };
+  });
+  if (altFilled) filled.push('Image descriptions');
+
+  return {
+    form: { ...form, basic: b, design: d, production: p, seo, displayMedia: { ...form.displayMedia, items } },
+    filled,
+  };
 }

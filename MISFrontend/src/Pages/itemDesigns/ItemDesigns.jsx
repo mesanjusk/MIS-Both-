@@ -8,6 +8,7 @@ import api from '../../apiClient.js';
 // orders still use the product item.
 
 const DesignEditor = lazy(() => import('./DesignEditor'));
+const OptionsPanel = lazy(() => import('./OptionsPanel'));
 
 const btn = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40';
 const field = 'rounded-xl border border-gray-300 px-3 py-2 text-sm';
@@ -27,6 +28,7 @@ export default function ItemDesigns() {
   const navigate = useNavigate();
   const itemUuid = params.get('item') || '';
   const open = params.get('design') || ''; // designUuid, 'new', or 'card:BRAND:CODE'
+  const tab = params.get('tab') === 'options' ? 'options' : 'designs';
   const [products, setProducts] = useState([]);
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading');
@@ -62,9 +64,9 @@ export default function ItemDesigns() {
 
   useEffect(() => {
     setNotice(''); setQ(''); setLimit(PAGE);
-    if (open) return;
+    if (open || tab === 'options') return;
     if (itemUuid) loadDesigns(); else loadProducts();
-  }, [itemUuid, open, loadDesigns, loadProducts]);
+  }, [itemUuid, open, tab, loadDesigns, loadProducts]);
 
   const shownProducts = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -93,10 +95,30 @@ export default function ItemDesigns() {
     );
   }
 
+  const tabs = (
+    <div role="tablist" aria-label="Designs or options" className="mb-4 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
+      {[['designs', 'Designs'], ['options', 'Add-on options']].map(([k, t]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => navigate('/website-designs' + (k === 'options' ? '?tab=options' : ''))}
+          className={'rounded-lg px-4 py-2 text-sm font-semibold ' + (tab === k ? 'bg-white text-violet-800 shadow-sm' : 'text-gray-600 hover:text-gray-900')}>{t}</button>
+      ))}
+    </div>
+  );
+
+  if (!itemUuid && tab === 'options') {
+    return (
+      <div className="mx-auto max-w-5xl p-3 md:p-5">
+        <h2 className="text-2xl font-bold text-gray-900">Website Designs</h2>
+        {tabs}
+        <Suspense fallback={<p role="status" className="p-4 text-gray-600">Loading options…</p>}><OptionsPanel /></Suspense>
+      </div>
+    );
+  }
+
   if (!itemUuid) {
     return (
       <div className="mx-auto max-w-5xl p-3 md:p-5">
         <h2 className="text-2xl font-bold text-gray-900">Website Designs</h2>
+        {tabs}
         <p className="mb-4 text-sm text-gray-500">Pick a product, then add its designs. A new design does not create a new item: orders still use the product, and the design is written on the order line.</p>
         <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => setQ(e.target.value)} className={field + ' mb-3 w-full'} />
         {notice && <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{notice}</div>}

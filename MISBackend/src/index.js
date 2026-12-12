@@ -220,6 +220,7 @@ app.use("/api/itemgroup", Itemgroup);
 app.use("/api/rate-cards/wedding-cards", WeddingCardCatalog);
 app.use("/api/website-items", require("./routes/WebsiteItems"));
 app.use("/api/item-designs", require("./routes/ItemDesigns"));
+app.use("/api/item-options", require("./routes/ItemOptions"));
 app.use("/api/rate-cards", RateCard);
 app.use("/api/priority", Priority);
 app.use("/api/orders", Orders);

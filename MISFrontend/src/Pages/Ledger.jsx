@@ -12,7 +12,10 @@ import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
 // books. Visited views stay mounted so tab changes preserve their fetched data,
 // filters, scroll position and local UI state.
 const loadRegister = () => import('../Reports/allTransaction');
-const loadPartyBalances = () => import('../Reports/allTransaction1');
+// Party balances use the server-computed outstanding report (one query)
+// instead of the old allTransaction1 screen, which downloaded every
+// transaction and summed them in the browser.
+const loadPartyBalances = () => import('../Reports/outstandingReport');
 const loadStatement = () => import('../Reports/allTransaction3');
 const loadCashBank = () => import('../Reports/allTransaction4D');
 const loadRegisterEdit = () => import('../Reports/allTransaction5');

@@ -77,12 +77,8 @@ const FlowBuilderPage = lazy(() => import('./Pages/FlowBuilderPage'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
 const PublicInvoice = lazy(() => import('./Pages/PublicInvoice'));
 const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
-const SendMessage = lazy(() => import('./Pages/SendMessage'));
 const UpiPayment = lazy(() => import('./Pages/UpiPayment'));
 const ApiIntegration = lazy(() => import('./Pages/ApiIntegration'));
-const WhatsAppBroadcastPage = lazy(() => import('./Pages/WhatsAppBroadcastPage'));
-const WhatsAppHome = lazy(() => import('./Pages/WhatsAppHome'));
-const WhatsAppSendPage = lazy(() => import('./Pages/WhatsAppSendPage'));
 const AddCustomergroup = lazy(() => import('./Pages/addCustomergroup'));
 const AddPriority = lazy(() => import('./Pages/addPriority'));
 const AllBills = lazy(() => import('./Reports/allBills'));
@@ -236,15 +232,14 @@ export default function App() {
             <Route path={ROUTE_ALIASES.HOME_VENDOR} element={<Navigate to={ROUTES.VENDORS} replace />} />
 
             <Route path={ROUTES.WHATSAPP} element={withSuspense(<WhatsAppCloudDashboard />)} />
-            <Route path={ROUTES.WHATSAPP_CLOUD} element={withSuspense(<WhatsAppCloudDashboard />)} />
+            <Route path={ROUTES.WHATSAPP_CLOUD} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_API} element={adminOnly(<ApiIntegration />)} />
-            <Route path={ROUTES.WHATSAPP_SEND} element={adminOnly(<WhatsAppSendPage />)} />
-            <Route path={ROUTES.WHATSAPP_BROADCAST} element={adminOnly(<WhatsAppBroadcastPage />)} />
-            <Route path={ROUTES.WHATSAPP_LEGACY_HOME} element={adminOnly(<WhatsAppHome />)} />
-            <Route path={ROUTE_ALIASES.WHATSAPP_HOME} element={adminOnly(<WhatsAppHome />)} />
-            <Route path={ROUTE_ALIASES.WHATSAPP_BROADCAST_PAGE} element={<Navigate to={ROUTES.WHATSAPP_BROADCAST} replace />} />
+            <Route path={ROUTES.WHATSAPP_SEND} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
+            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=campaigns`} replace />} />
+            <Route path={ROUTES.WHATSAPP_LEGACY_HOME} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
+                        <Route path={ROUTE_ALIASES.WHATSAPP_BROADCAST_PAGE} element={<Navigate to={ROUTES.WHATSAPP_BROADCAST} replace />} />
             <Route path={ROUTE_ALIASES.WHATSAPP_SEND_PAGE} element={<Navigate to={ROUTES.WHATSAPP_SEND} replace />} />
-            <Route path="/SendMessage" element={adminOnly(<SendMessage />)} />
+            <Route path="/SendMessage" element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
 
             <Route path="/reports/orders" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />
             <Route path="/allOrder" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />

@@ -4,7 +4,8 @@ const Message = require('../repositories/Message');
 const { emitNewMessage } = require('../socket');
 const logger = require('../utils/logger');
 
-const norm = (v) => String(v || '').replace(/\D/g, '');
+const { toWhatsApp } = require('../utils/phone');
+const norm = (v) => toWhatsApp(v);
 
 // Cost-control defaults for automated WhatsApp traffic. This service is the
 // shared automation sender; staff-typed Inbox replies use the interactive

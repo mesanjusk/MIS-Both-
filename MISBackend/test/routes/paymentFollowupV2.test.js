@@ -116,7 +116,7 @@ describe('payment follow-up V2 API', () => {
       phone: '919876543210', template: 'followup_friendly_sk', requireEnabled: true,
     });
     expect(Followup.updateOne).toHaveBeenCalledWith({ _id: id }, expect.objectContaining({
-      $inc: { reminder_count: 1, Reminder_Count: 1 },
+      $inc: { reminder_count: 1 },
     }));
   });
 

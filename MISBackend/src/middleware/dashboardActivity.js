@@ -3,7 +3,7 @@ const logger = require('../utils/logger');
 
 // Only static mount prefixes from the application are accepted. Never store
 // raw paths, URL parameters, query strings, headers, request or response bodies.
-const modules = new Set('users usergroup customers customergroup mobile-visibility tasks taskgroup items itemgroup rate-cards priority orders enquiry payment_mode transaction attendance vendors assignees note usertasks orders-migrate paymentfollowup dashboard whatsapp whatsapp-action-log contacts calllogs leads upi business-control business-profile network-files sanjusk web-orders public-invoices workflow-audit admin workflow-templates purchaseorder scheduler stock diary bank-statement accounts sop operations office-ai google-drive gmail design-files drive-folder-report reports api-usage social activity-log chat flow'.split(' '));
+const modules = new Set('users usergroup customers customergroup mobile-visibility tasks taskgroup items itemgroup rate-cards priority orders enquiry payment_mode transaction attendance vendors assignees note usertasks paymentfollowup dashboard whatsapp whatsapp-action-log contacts calllogs leads upi business-control business-profile network-files sanjusk web-orders public-invoices workflow-audit admin workflow-templates purchaseorder scheduler stock diary bank-statement accounts sop operations office-ai google-drive gmail design-files drive-folder-report reports api-usage social activity-log chat flow'.split(' '));
 function activityEntry(req, status, durationMs, aborted = false) {
   const raw = String(req.originalUrl || '').split('?')[0];
   const match = /^\/api\/([^/]+)(?:\/|$)/i.exec(raw);

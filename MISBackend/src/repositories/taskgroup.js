@@ -11,6 +11,10 @@ TaskgroupSchema.index({ Task_group: 1 });
 TaskgroupSchema.index({ Task_group_uuid: 1 });
 TaskgroupSchema.index({ Id: 1 });
 
- const  Taskgroup = mongoose.model(" Taskgroup",  TaskgroupSchema);
+const { defineLookup } = require('./lookup');
+// Stored in the shared `lookups` collection. The old model was registered as
+// " Taskgroup" (leading space), so its rows live in a collection literally
+// named " taskgroups"; the migration script reads from that name.
+const Taskgroup = defineLookup('Taskgroup', 'taskgroup', TaskgroupSchema);
 
-module.exports =  Taskgroup;
+module.exports = Taskgroup;

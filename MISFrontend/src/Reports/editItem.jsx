@@ -24,7 +24,7 @@ export default function EditItem({ itemId, closeModal }) {
 
     useEffect(() => {
         if (itemId) {
-            axios.get(`/item/${itemId}`)
+            axios.get(`/api/items/${itemId}`)
                 .then(res => {
                     if (res.data.success) {
                         const item = res.data.result;
@@ -46,7 +46,7 @@ export default function EditItem({ itemId, closeModal }) {
             return;
         }
 
-        axios.put(`/item/update/${itemId}`, {
+        axios.put(`/api/items/update/${itemId}`, {
             Item_name: values.Item_name,
             Item_group: values.Item_group,
         })

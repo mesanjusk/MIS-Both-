@@ -69,8 +69,7 @@ const UserReport = lazy(() => import('./Reports/userReport'));
 const TeamReport = lazy(() => import('./Reports/teamReport'));
 const BusinessReports = lazy(() => import('./Reports/business/BusinessReports'));
 const ApiPerformance = lazy(() => import('./Reports/business/ApiPerformance'));
-const AddPayable = lazy(() => import('./Pages/addPayable'));
-const AddRecievable = lazy(() => import('./Pages/addRecievable'));
+const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
 const AddPayment = lazy(() => import('./Pages/addPayment'));
 const CallLogs = lazy(() => import('./Pages/callLogs'));
 const FlowBuilderPage = lazy(() => import('./Pages/FlowBuilderPage'));
@@ -222,8 +221,8 @@ export default function App() {
             <Route path={`${ROUTES.BANK_RECONCILIATION}/:uuid`} element={accountsOnly(<BankReconciliation />)} />
             <Route path={ROUTES.BANK_RECONCILIATION} element={accountsOnly(<BankReconciliation />)} />
             <Route path={ROUTE_ALIASES.FOLLOWUPS_OLD} element={<Navigate to={ROUTES.FOLLOWUPS} replace />} />
-            <Route path={ROUTES.ADD_PAYABLE} element={accountsOnly(<AddPayable />)} />
-            <Route path={ROUTES.ADD_RECEIVABLE} element={accountsOnly(<AddRecievable />)} />
+            <Route path={ROUTES.ADD_PAYABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="payable" />)} />
+            <Route path={ROUTES.ADD_RECEIVABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="receivable" />)} />
             <Route path={ROUTES.ADD_PAYMENT} element={accountsOnly(<AddPayment />)} />
             <Route path={ROUTES.UPI_PAYMENT} element={accountsOnly(<UpiPayment />)} />
 

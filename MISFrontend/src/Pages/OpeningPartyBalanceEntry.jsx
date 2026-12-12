@@ -14,32 +14,63 @@ import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import axios from '../apiClient.js';
 import toast, { Toaster } from 'react-hot-toast';
 import { extractPhoneNumber, normalizeWhatsAppPhone } from '../utils/whatsapp.js';
-import {
-  FullscreenAddFormLayout,
-} from '../Components/ui';
-import {
-  compactCardSx,
-  compactFieldSx,
-} from '../Components/ui/addFormStyles';
+import { FullscreenAddFormLayout } from '../Components/ui';
+import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import {
   DEFAULT_TEMPLATE_LANGUAGE,
   WHATSAPP_TEMPLATES,
   buildOpeningBalancePayableParameters,
+  buildOpeningBalanceReceivableParameters,
 } from '../constants/whatsappTemplates';
 import { ROUTES } from '../constants/routes';
 
-export default function AddTransaction() {
+// One screen for the two opening-balance entries that used to be separate,
+// 70%-identical files (addRecievable.jsx / addPayable.jsx). Behaviour per mode
+// is unchanged:
+//   receivable — DR the customer, CR Opening Balance Equity (they owe us)
+//   payable    — DR Opening Balance Equity, CR the account (we owe them)
+const AS_ON_DATE = '01-04-2025';
+
+const MODES = {
+  receivable: {
+    title: 'Add Receivable',
+    partyWord: 'Customer',
+    // Every party is selectable; no account filter.
+    accountGroup: null,
+    template: WHATSAPP_TEMPLATES.OPENING_BALANCE_RECEIVABLE,
+    buildParameters: buildOpeningBalanceReceivableParameters,
+    defaultDescription: 'Opening balance receivable',
+    successMessage: 'Opening receivable added',
+    journal: (partyUuid, amount) => [
+      { Account_id: partyUuid, Type: 'Debit', Amount: amount },
+      { Account_id: 'Opening Balance Equity', Type: 'Credit', Amount: amount },
+    ],
+  },
+  payable: {
+    title: 'Add Payable',
+    partyWord: 'Account',
+    accountGroup: 'Office & Vendor',
+    template: WHATSAPP_TEMPLATES.OPENING_BALANCE_PAYABLE,
+    buildParameters: buildOpeningBalancePayableParameters,
+    defaultDescription: 'Opening balance payable',
+    successMessage: 'Opening payable added',
+    journal: (partyUuid, amount) => [
+      { Account_id: 'Opening Balance Equity', Type: 'Debit', Amount: amount },
+      { Account_id: partyUuid, Type: 'Credit', Amount: amount },
+    ],
+  },
+};
+
+export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
+  const config = MODES[mode] || MODES.receivable;
   const navigate = useNavigate();
   const location = useLocation();
 
   const [Description, setDescription] = useState('');
   const [Amount, setAmount] = useState('');
-  const [Total_Debit, setTotal_Debit] = useState('');
-  const [Total_Credit, setTotal_Credit] = useState('');
   const [userGroup, setUserGroup] = useState('');
-  const [customers, setCustomers] = useState('');
+  const [partyUuid, setPartyUuid] = useState('');
   const [allCustomerOptions, setAllCustomerOptions] = useState([]);
-  const [accountCustomerOptions, setAccountCustomerOptions] = useState([]);
   const [loggedInUser, setLoggedInUser] = useState('');
   const [filteredOptions, setFilteredOptions] = useState([]);
   const [accountFilter, setAccountFilter] = useState('all');
@@ -51,57 +82,47 @@ export default function AddTransaction() {
   const [isTransactionSaved, setIsTransactionSaved] = useState(false);
 
   useEffect(() => {
-    const userNameFromState = location.state?.id;
-    const logInUser = userNameFromState || localStorage.getItem('User_name');
-
-    if (logInUser) {
-      setLoggedInUser(logInUser);
-    } else {
-      navigate('/login');
-    }
+    const logInUser = location.state?.id || localStorage.getItem('User_name');
+    if (logInUser) setLoggedInUser(logInUser);
+    else navigate('/login');
   }, [location.state, navigate]);
 
   useEffect(() => {
-    const group = localStorage.getItem('User_group');
-    setUserGroup(group);
+    setUserGroup(localStorage.getItem('User_group'));
   }, []);
-
-  const handleFileChange = (e) => {
-    setSelectedImage(e.target.files[0]);
-  };
 
   useEffect(() => {
     axios.get('/api/customers/GetCustomersList')
       .then((res) => {
-        if (res.data.success) {
-          setAllCustomerOptions(res.data.result);
-
-          const accountOptions = res.data.result.filter((item) => item.Customer_group === 'Office & Vendor');
-          setAccountCustomerOptions(accountOptions);
-        }
+        if (res.data.success) setAllCustomerOptions(res.data.result);
       })
       .catch((err) => {
         console.error('Error fetching customer options:', err);
       });
   }, []);
 
-  const filteredAccountOptions = useMemo(() => {
+  // The parties this mode chooses from.
+  const partyOptions = useMemo(
+    () => (config.accountGroup
+      ? allCustomerOptions.filter((item) => item.Customer_group === config.accountGroup)
+      : allCustomerOptions),
+    [allCustomerOptions, config.accountGroup]
+  );
+
+  const filteredPartyOptions = useMemo(() => {
+    if (!config.accountGroup) return partyOptions;
     const query = Customer_name.trim().toLowerCase();
-    return accountCustomerOptions.filter((option) => {
+    return partyOptions.filter((option) => {
       const matchesSearch = !query || option.Customer_name?.toLowerCase().includes(query);
       const matchesAccount = accountFilter === 'all' || option.Customer_uuid === accountFilter;
       return matchesSearch && matchesAccount;
     });
-  }, [accountCustomerOptions, Customer_name, accountFilter]);
+  }, [partyOptions, Customer_name, accountFilter, config.accountGroup]);
 
   const selectedCustomer = useMemo(
-    () => allCustomerOptions.find((option) => option.Customer_uuid === customers) || null,
-    [allCustomerOptions, customers]
+    () => allCustomerOptions.find((option) => option.Customer_uuid === partyUuid) || null,
+    [allCustomerOptions, partyUuid]
   );
-
-  function addCustomer() {
-    navigate('/addCustomer');
-  }
 
   const sendWhatsApp = async (phone = mobileToSend, customerData = null) => {
     if (!phone) return toast.error('Customer phone number is required');
@@ -110,19 +131,17 @@ export default function AddTransaction() {
     try {
       const customer = customerData || selectedCustomer;
       const customerLabel = customer?.Customer_name || Customer_name || 'Customer';
-      const cleanPhone = normalizeWhatsAppPhone(phone);
-
       const payload = {
-        to: cleanPhone,
-        template_name: WHATSAPP_TEMPLATES.OPENING_BALANCE_PAYABLE,
+        to: normalizeWhatsAppPhone(phone),
+        template_name: config.template,
         language: DEFAULT_TEMPLATE_LANGUAGE,
         Components: [{
           type: 'body',
-          parameters: buildOpeningBalancePayableParameters({
+          parameters: config.buildParameters({
             customerName: customerLabel,
-            asOnDate: '01-04-2025',
+            asOnDate: AS_ON_DATE,
             amount: String(Amount || '0'),
-            description: Description || 'Opening balance payable',
+            description: Description || config.defaultDescription,
           }).map((text) => ({ type: 'text', text })),
         }],
       };
@@ -144,54 +163,35 @@ export default function AddTransaction() {
       toast.error('Please enter a valid amount.');
       return;
     }
-
-    if (!customers) {
-      toast.error('Please select an account.');
+    if (!partyUuid) {
+      toast.error(`Please select ${config.partyWord === 'Account' ? 'an account' : 'a customer'}.`);
       return;
     }
 
     try {
-      // Opening Payable: DR Opening Balance Equity, CR Vendor/Customer (they are owed)
-      const journal = [
-        {
-          Account_id: 'Opening Balance Equity',
-          Type: 'Debit',
-          Amount: Number(Amount),
-        },
-        {
-          Account_id: customers,
-          Type: 'Credit',
-          Amount: Number(Amount),
-        },
-      ];
-
+      const amount = Number(Amount);
       const formData = new FormData();
       formData.append('Description', Description);
-      formData.append('Total_Credit', Number(Amount));
-      formData.append('Total_Debit', Number(Amount));
+      formData.append('Total_Credit', amount);
+      formData.append('Total_Debit', amount);
       formData.append('Payment_mode', 'Opening Balance');
-      formData.append('Transaction_date', '01-04-2025');
+      formData.append('Transaction_date', AS_ON_DATE);
       formData.append('Created_by', loggedInUser);
-      formData.append('Journal_entry', JSON.stringify(journal));
-      if (selectedImage) {
-        formData.append('image', selectedImage);
-      }
+      formData.append('Journal_entry', JSON.stringify(config.journal(partyUuid, amount)));
+      if (selectedImage) formData.append('image', selectedImage);
+
       const response = await axios.post('/api/transaction/addTransaction', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
 
       if (response.data.success) {
-        const customer = allCustomerOptions.find((option) => option.Customer_uuid === customers);
+        const customer = allCustomerOptions.find((option) => option.Customer_uuid === partyUuid);
         const phoneNumber = extractPhoneNumber(customer);
         setMobileToSend(phoneNumber);
         setIsTransactionSaved(true);
-        toast.success(response.data.message || 'Opening payable added');
+        toast.success(response.data.message || config.successMessage);
 
-        if (sendWhatsAppAfterSave) {
-          await sendWhatsApp(phoneNumber, customer);
-        }
+        if (sendWhatsAppAfterSave) await sendWhatsApp(phoneNumber, customer);
 
         navigate(ROUTES.REPORTS_ORDERS);
       } else {
@@ -203,46 +203,25 @@ export default function AddTransaction() {
     }
   }
 
-  const handleAmountChange = (e) => {
-    const value = e.target.value;
-    setAmount(value);
-    setTotal_Debit(value);
-    setTotal_Credit(value);
-  };
-
   const handleInputChange = (e) => {
     const value = e.target.value;
     setCustomer_Name(value);
-
-    if (value) {
-      const filtered = accountCustomerOptions.filter((option) =>
-        option.Customer_name.toLowerCase().includes(value.toLowerCase()));
-      setFilteredOptions(filtered);
-    } else {
-      setFilteredOptions([]);
-    }
+    setFilteredOptions(value
+      ? partyOptions.filter((option) => option.Customer_name.toLowerCase().includes(value.toLowerCase()))
+      : []);
   };
 
   const closeModal = () => {
-    if (userGroup === 'Office User') {
-      navigate('/home');
-    } else if (userGroup === 'Admin User') {
-      navigate('/home');
-    }
+    if (userGroup === 'Office User' || userGroup === 'Admin User') navigate('/home');
   };
 
   return (
     <>
       <Toaster position="top-center" reverseOrder={false} />
-      <FullscreenAddFormLayout
-        onSubmit={submit}
-        onClose={closeModal}
-        submitLabel="Submit"
-        cancelLabel="Close"
-      >
+      <FullscreenAddFormLayout onSubmit={submit} onClose={closeModal} submitLabel="Submit" cancelLabel="Close">
         <Paper sx={compactCardSx}>
           <Stack spacing={1.2}>
-            <Typography variant="h6" fontWeight={700}>Add Payable</Typography>
+            <Typography variant="h6" fontWeight={700}>{config.title}</Typography>
             <TextField
               label="Search by Customer Name"
               value={Customer_name}
@@ -250,33 +229,35 @@ export default function AddTransaction() {
               size="small"
               sx={compactFieldSx}
             />
+            {config.accountGroup ? (
+              <TextField
+                label="Filter by Account"
+                select
+                value={accountFilter}
+                onChange={(e) => setAccountFilter(e.target.value)}
+                size="small"
+                sx={compactFieldSx}
+              >
+                <MenuItem value="all">All Accounts</MenuItem>
+                {partyOptions.map((option) => (
+                  <MenuItem key={option.Customer_uuid} value={option.Customer_uuid}>{option.Customer_name}</MenuItem>
+                ))}
+              </TextField>
+            ) : null}
             <TextField
-              label="Filter by Account"
+              label={`Matched ${config.partyWord === 'Account' ? 'Accounts' : 'Customers'}`}
               select
-              value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
+              value={partyUuid}
+              onChange={(e) => setPartyUuid(e.target.value)}
               size="small"
               sx={compactFieldSx}
             >
-              <MenuItem value="all">All Accounts</MenuItem>
-              {accountCustomerOptions.map((option) => (
+              <MenuItem value="">Select {config.partyWord}</MenuItem>
+              {(filteredOptions.length ? filteredOptions : filteredPartyOptions).map((option) => (
                 <MenuItem key={option.Customer_uuid} value={option.Customer_uuid}>{option.Customer_name}</MenuItem>
               ))}
             </TextField>
-            <TextField
-              label="Matched Accounts"
-              select
-              value={customers}
-              onChange={(e) => setCustomers(e.target.value)}
-              size="small"
-              sx={compactFieldSx}
-            >
-              <MenuItem value="">Select Account</MenuItem>
-              {(filteredOptions.length ? filteredOptions : filteredAccountOptions).map((option) => (
-                <MenuItem key={option.Customer_uuid} value={option.Customer_uuid}>{option.Customer_name}</MenuItem>
-              ))}
-            </TextField>
-            <Button variant="outlined" onClick={addCustomer}>Add Customer</Button>
+            <Button variant="outlined" onClick={() => navigate('/addCustomer')}>Add Customer</Button>
 
             <TextField
               label="Description"
@@ -289,7 +270,7 @@ export default function AddTransaction() {
             <TextField
               label="Amount"
               autoComplete="off"
-              onChange={handleAmountChange}
+              onChange={(e) => setAmount(e.target.value)}
               value={Amount}
               size="small"
               sx={compactFieldSx}
@@ -299,16 +280,16 @@ export default function AddTransaction() {
               size="small"
               sx={compactFieldSx}
               inputProps={{ accept: 'image/*' }}
-              onChange={handleFileChange}
+              onChange={(e) => setSelectedImage(e.target.files[0])}
               helperText="Upload supporting image (optional)"
             />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-              <TextField label="Total Debit" value={Total_Debit} InputProps={{ readOnly: true }} size="small" sx={compactFieldSx} />
-              <TextField label="Total Credit" value={Total_Credit} InputProps={{ readOnly: true }} size="small" sx={compactFieldSx} />
+              <TextField label="Total Debit" value={Amount} InputProps={{ readOnly: true }} size="small" sx={compactFieldSx} />
+              <TextField label="Total Credit" value={Amount} InputProps={{ readOnly: true }} size="small" sx={compactFieldSx} />
             </Stack>
 
             <Typography variant="caption" color="text.secondary">
-              Account: {selectedCustomer?.Customer_name || 'Not selected'} · As on 01-04-2025
+              {config.partyWord}: {selectedCustomer?.Customer_name || 'Not selected'} · As on {AS_ON_DATE}
             </Typography>
 
             <FormControlLabel

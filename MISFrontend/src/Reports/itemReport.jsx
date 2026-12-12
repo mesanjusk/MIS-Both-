@@ -65,7 +65,7 @@ export default function ItemReport() {
   const handleDeleteConfirm = async () => {
     if (!selectedItem?._id) return;
     try {
-      const res = await axios.delete(`/item/Delete/${selectedItem._id}`);
+      const res = await axios.delete(`/api/items/Delete/${selectedItem._id}`);
       if (res?.data?.success) {
         setItems((prev) => prev.filter((item) => item._id !== selectedItem._id));
       }

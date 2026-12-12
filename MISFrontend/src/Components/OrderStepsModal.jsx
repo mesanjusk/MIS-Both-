@@ -25,7 +25,7 @@ export default function OrderStepsModal({ order, onClose }) {
   order?.Steps?.length
     ? Promise.resolve({ data: { steps: order.Steps } })
     : order?.Order_Id
-    ? axios.get(`/order/getStepsByOrderId/${order.Order_Id}`)
+    ? axios.get(`/api/orders/getStepsByOrderId/${order.Order_Id}`)
     : Promise.resolve({ data: { steps: [] } }),
 ]);
 
@@ -130,7 +130,7 @@ if (savedSteps.length > 0) {
     };
 
     try {
-      const res = await axios.post("/order/updateOrderSteps", payload);
+      const res = await axios.post("/api/orders/updateOrderSteps", payload);
       if (res.data.success) {
         toast.success("Steps saved successfully.");
         onClose();

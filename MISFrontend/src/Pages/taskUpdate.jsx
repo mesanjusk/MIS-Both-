@@ -34,7 +34,7 @@ export default function TaskUpdate({ task, onClose }) {
   const handleSaveChanges = (e) => {
     e.preventDefault();
 
-    axios.put(`/usertask/update/${values.id}`, {
+    axios.put(`/api/usertasks/update/${values.id}`, {
         Usertask_name: values.Usertask_name,
         Usertask_number: values.Usertask_Number,
         Deadline: values.Deadline,

@@ -29,9 +29,6 @@ const DEFAULT_DISABLED_PAGES = [
 ].map(([key, note]) => ({ key, kind: 'page', note }));
 
 const DEFAULT_DISABLED_APIS = [
-  ['GET /api/orders-migrate/migrate/flat', 'One-time legacy order migration.'],
-  ['POST /api/orders-migrate/migrate/ids', 'One-time legacy order migration.'],
-  ['POST /api/orders-migrate/migrate/all', 'One-time legacy order migration.'],
   ['POST /api/public-invoices/migrate', 'One-time public invoice backfill.'],
   ['POST /api/purchaseorder/backfill-dates', 'One-time purchase-order date backfill.'],
   ['POST /api/purchaseorder/backfill-postings', 'One-time vendor-ledger posting backfill.'],

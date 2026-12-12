@@ -1,6 +1,6 @@
 "use strict";
 
-const { bulkMoveOrderStages, MAX_BULK_ORDERS } = require("./bulkOrderStageService");
+const { bulkMoveOrderStages, MAX_BULK_ORDERS } = require("../../src/services/bulkOrderStageService");
 
 const ids = [
   "507f1f77bcf86cd799439011",

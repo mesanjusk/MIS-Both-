@@ -1,6 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
-const { normalizePhone } = require('../utils/phone');
+const { normalizePhone, toWhatsApp } = require('../utils/phone');
 const axios = require('axios');
 const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
@@ -442,7 +442,7 @@ const getFlowReply = async (message) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const dispatchTextMessage = async ({ to, body }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
 
   await ensureSanjuskConfigured();
@@ -469,7 +469,7 @@ const dispatchTextMessage = async ({ to, body }) => {
 };
 
 const dispatchMediaMessage = async ({ to, type, link, caption = '', filename = '' }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
 
   const allowedTypes = new Set(['image', 'video', 'audio', 'document']);
@@ -504,7 +504,7 @@ const dispatchMediaMessage = async ({ to, type, link, caption = '', filename = '
 };
 
 const dispatchTemplateMessage = async ({ to, templateName, language = 'en_US', Components = [] }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
 
   await ensureSanjuskConfigured();
@@ -545,7 +545,7 @@ const dispatchFlowMessage = async ({
   data = {},
   mode = 'published',
 }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
   if (!flowId) throw new AppError('flowId is required', 400);
 
@@ -560,7 +560,7 @@ const dispatchFlowMessage = async ({
 // in this codebase sent one of these before — every prior "menu" was a
 // numbered plain-text list the user had to type back.
 const dispatchInteractiveButtons = async ({ to, bodyText, buttons = [] }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
 
   const limitedButtons = buttons.slice(0, 3).map((btn) => ({
@@ -604,7 +604,7 @@ const dispatchInteractiveButtons = async ({ to, bodyText, buttons = [] }) => {
 // Native WhatsApp list message (up to 10 rows) — used for "MIS orders" so
 // staff tap an order instead of typing back a number from a text menu.
 const dispatchInteractiveList = async ({ to, bodyText, buttonLabel = 'View', sections = [] }) => {
-  const normalizedTo = normalizePhone(to);
+  const normalizedTo = toWhatsApp(to);
   if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
   if (!sections.length) throw new AppError('At least one section is required', 400);
 

@@ -10,7 +10,7 @@ export default function EditPayment({ paymentId, closeModal }) {
 
     useEffect(() => {
         if (paymentId) {
-            axios.get(`/payment_mode/${paymentId}`)
+            axios.get(`/api/payment_mode/${paymentId}`)
                 .then(res => {
                     if (res.data.success) {
                         const payment = res.data.result;
@@ -32,7 +32,7 @@ export default function EditPayment({ paymentId, closeModal }) {
             return;
         }
 
-        axios.put(`/payment_mode/update/${paymentId}`, { 
+        axios.put(`/api/payment_mode/update/${paymentId}`, { 
             Payment_name: values.Payment_name,
         })
         .then(res => {

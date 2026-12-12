@@ -195,7 +195,7 @@ export default function AllTransaction5() {
       const orderRef = txn.Order_uuid || txn.Order_number;
       setLoadingInvoiceFor(txn.Transaction_uuid);
       try {
-        const res = await axios.get(`/order/${encodeURIComponent(orderRef)}`);
+        const res = await axios.get(`/api/orders/${encodeURIComponent(orderRef)}`);
         const order = res.data?.result || res.data;
         if (order && (order._id || order.Order_uuid)) {
           setInvoiceEdit({

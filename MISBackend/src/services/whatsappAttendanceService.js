@@ -7,6 +7,7 @@ const AttendanceAbsence = require('../repositories/AttendanceAbsence');
 const { sendWhatsAppText } = require('./unifiedWhatsAppService');
 const { renderTemplate } = require('./whatsappTemplateService');
 const logger = require('../utils/logger');
+const { normalizePhone } = require('../utils/phone');
 
 const SETTING_KEY = 'whatsapp_attendance_config';
 const ABSENCE_PENDING_TTL_MS = 15 * 60 * 1000;
@@ -141,7 +142,7 @@ async function saveAttendanceConfig(payload) {
 }
 
 function normalizePhoneForLookup(phone) {
-  return String(phone || '').replace(/\D/g, '');
+  return normalizePhone(phone);
 }
 
 async function findEmployeeByWhatsAppNumber(rawPhone) {

@@ -1,0 +1,127 @@
+// Designs screen routes. Models are mocked (no mongod in CI sandboxes).
+const express = require('express');
+const request = require('supertest');
+
+jest.mock('../../src/middleware/auth', () => ({
+  requireAuth: (req, _res, next) => { req.user = { userName: 'Tester', userGroup: 'admin' }; next(); },
+}));
+jest.mock('../../src/middleware/authorize', () => ({ requireAdmin: (_req, _res, next) => next() }));
+
+const lean = (v) => ({ lean: async () => v, select() { return this; }, sort() { return this; } });
+const mockItems = { findOne: jest.fn(), find: jest.fn(), updateOne: jest.fn(), create: jest.fn() };
+const mockDesigns = { find: jest.fn(), findOne: jest.fn(), exists: jest.fn(), create: jest.fn(), findOneAndUpdate: jest.fn(), aggregate: jest.fn(), createIndexes: jest.fn(async () => {}) };
+jest.mock('../../src/repositories/items', () => mockItems);
+jest.mock('../../src/repositories/itemDesign', () => mockDesigns);
+
+const router = require('../../src/routes/ItemDesigns');
+const app = express();
+app.use(express.json());
+app.use(router);
+
+const wedding = {
+  Item_uuid: 'w1', Item_name: 'Wedding Card', itemType: 'finished_item',
+  weddingCardSubcategories: [{ code: 'M', label: 'SK (M)' }],
+  weddingCardVariants: [
+    { brand: 'M', code: '1234', originalPrice: 12, images: [] },
+    { brand: 'M', code: '1235', originalPrice: 15, images: [{ url: 'https://res.cloudinary.com/x/a.jpg' }] },
+    { brand: 'M', code: '9999', originalPrice: 9, isDeleted: true },
+  ],
+};
+const vc = { Item_uuid: 'vc1', Item_name: 'Visiting Card 300gsm', itemType: 'finished_item' };
+const photo = { url: 'https://res.cloudinary.com/x/p.jpg', publicId: 'p' };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockDesigns.exists.mockResolvedValue(null);
+  mockDesigns.create.mockImplementation(async (v) => ({ ...v, toObject: () => v }));
+  mockItems.findOne.mockImplementation((q) => lean(q.Item_uuid === 'w1' || String(q.Item_name).includes('wedding') ? wedding : q.Item_uuid === 'vc1' ? vc : null));
+});
+
+test('wedding card list shows every live card, never prices, and flags cards needing photos', async () => {
+  mockDesigns.find.mockReturnValue(lean([{ designUuid: 'd1', itemUuid: 'w1', weddingBrand: 'M', weddingCode: '1234', photos: [photo], templates: [], status: 'published' }]));
+  const res = await request(app).get('/?itemUuid=w1');
+  expect(res.status).toBe(200);
+  const rows = res.body.result.designs;
+  expect(rows.map((r) => r.weddingCode)).toEqual(['1234', '1235']);
+  expect(rows[0]).toMatchObject({ designUuid: 'd1', name: 'SK (M) 1234', photos: 1, needsPhotos: false });
+  expect(rows[1]).toMatchObject({ designUuid: '', cardPhotos: 1, needsPhotos: false });
+  expect(JSON.stringify(res.body)).not.toMatch(/originalPrice|markup/);
+  expect(mockItems.updateOne).not.toHaveBeenCalled();
+});
+
+test('a new design on a normal product needs a name and creates no item', async () => {
+  let res = await request(app).post('/').send({ itemUuid: 'vc1', name: '' });
+  expect(res.status).toBe(400);
+  res = await request(app).post('/').send({ itemUuid: 'vc1', name: 'Doctor Blue 12', photos: [photo], status: 'published',
+    templates: [{ name: 'Front', side: 'front', background: photo, fields: [{ label: 'Doctor name' }, { label: 'Doctor name' }] }] });
+  expect(res.status).toBe(201);
+  const saved = mockDesigns.create.mock.calls[0][0];
+  expect(saved).toMatchObject({ itemUuid: 'vc1', name: 'Doctor Blue 12', status: 'published', revision: 1 });
+  expect(saved.templates[0].fields.map((f) => f.key)).toEqual(['doctor_name', 'doctor_name_2']);
+  expect(mockItems.create).not.toHaveBeenCalled();
+  expect(mockItems.updateOne).not.toHaveBeenCalled();
+});
+
+test('publishing without any photo is refused', async () => {
+  const res = await request(app).post('/').send({ itemUuid: 'vc1', name: 'Plain', status: 'published' });
+  expect(res.status).toBe(400);
+  expect(res.body.message).toMatch(/photo/);
+});
+
+test('a wedding design must point at an existing card and takes its name from the card', async () => {
+  let res = await request(app).post('/').send({ itemUuid: 'w1', weddingBrand: 'M', weddingCode: '9999' });
+  expect(res.status).toBe(404);
+  res = await request(app).post('/').send({ itemUuid: 'w1', weddingBrand: 'm', weddingCode: '1235', name: 'ignored', status: 'published' });
+  expect(res.status).toBe(201);
+  expect(mockDesigns.create.mock.calls[0][0]).toMatchObject({ weddingBrand: 'M', weddingCode: '1235', name: 'SK (M) 1235', code: '1235' });
+});
+
+test('save checks the revision and keeps stored print files', async () => {
+  const existing = { _id: 'x', designUuid: 'd1', itemUuid: 'vc1', name: 'A', revision: 3,
+    originals: [{ publicId: 'orig/1', url: '', name: 'a.pdf', format: 'pdf' }] };
+  mockDesigns.findOne.mockReturnValue(lean(existing));
+  let res = await request(app).put('/d1').send({ name: 'A', expectedRevision: 2 });
+  expect(res.status).toBe(409);
+  mockDesigns.findOneAndUpdate.mockReturnValue(lean({ ...existing, revision: 4 }));
+  res = await request(app).put('/d1').send({ name: 'A', expectedRevision: 3, originals: [{ publicId: 'orig/1', name: 'renamed.pdf', format: 'evil' }] });
+  expect(res.status).toBe(200);
+  const update = mockDesigns.findOneAndUpdate.mock.calls[0];
+  expect(update[0]).toEqual({ _id: 'x', revision: 3 });
+  expect(update[1].$set.originals).toEqual([{ publicId: 'orig/1', url: '', name: 'renamed.pdf', format: 'pdf' }]);
+  expect(res.body.result.originals[0]).not.toHaveProperty('url');
+});
+
+test('products list puts the Wedding Card first with its card count', async () => {
+  mockItems.find.mockReturnValue(lean([wedding, vc, { Item_uuid: 'raw', Item_name: 'Paper', itemType: 'raw_material' }]));
+  mockDesigns.aggregate.mockResolvedValue([{ _id: 'vc1', designs: 2 }]);
+  mockDesigns.find.mockReturnValue(lean([]));
+  const res = await request(app).get('/products');
+  expect(res.status).toBe(200);
+  expect(res.body.result.map((r) => r.itemUuid)).toEqual(['w1', 'vc1']);
+  expect(res.body.result[0]).toMatchObject({ wedding: true, designs: 2, needPhotos: 1 });
+  expect(res.body.result[1]).toMatchObject({ designs: 2 });
+});
+
+describe('design files use the sanjusk.in Cloudinary account', () => {
+  const env = { ...process.env };
+  afterEach(() => { process.env = { ...env }; });
+
+  test('uploads are refused clearly when its keys are not set', async () => {
+    delete process.env.DESIGN_CLOUDINARY_CLOUD_NAME;
+    const res = await request(app).post('/uploads?purpose=photo').attach('file', Buffer.from('x'), { filename: 'a.jpg', contentType: 'image/jpeg' });
+    expect(res.status).toBe(503);
+    expect(res.body.message).toMatch(/sanjusk\.in Cloudinary/);
+  });
+
+  test('print file links are signed for that account and expire', async () => {
+    Object.assign(process.env, { DESIGN_CLOUDINARY_CLOUD_NAME: 'sitecloud', DESIGN_CLOUDINARY_API_KEY: 'k', DESIGN_CLOUDINARY_API_SECRET: 's' });
+    mockDesigns.findOne.mockReturnValue(lean({ originals: [{ publicId: 'sanjusk/designs/originals/a', format: 'pdf', name: 'a.pdf' }] }));
+    const res = await request(app).get('/d1/originals/0/link');
+    expect(res.status).toBe(200);
+    const url = new URL(res.body.result.url);
+    expect(url.pathname).toContain('/sitecloud/image/download');
+    expect(url.searchParams.get('type')).toBe('authenticated');
+    expect(Number(url.searchParams.get('expires_at'))).toBeGreaterThan(Date.now() / 1000);
+    expect(url.searchParams.get('signature')).toBeTruthy();
+  });
+});

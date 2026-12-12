@@ -32,6 +32,7 @@ const AddUsergroup = lazy(() => import('./Pages/addUsergroup'));
 const AddItem = lazy(() => import('./Pages/addItem'));
 const AddItemgroup = lazy(() => import('./Pages/addItemgroup'));
 const WebsiteItems = lazy(() => import('./Pages/websiteItems/WebsiteItems'));
+const ItemDesigns = lazy(() => import('./Pages/itemDesigns/ItemDesigns'));
 const RateCalculator = lazy(() => import('./Pages/RateCalculator'));
 const RateCardMaster = lazy(() => import('./Pages/RateCardMaster'));
 const AddTask = lazy(() => import('./Pages/addTask'));
@@ -189,6 +190,7 @@ export default function App() {
             <Route path={ROUTES.ADD_ITEM} element={adminOnly(<AddItem />)} />
             <Route path={ROUTES.ADD_ITEM_GROUP} element={adminOnly(<AddItemgroup />)} />
             <Route path="/website-items" element={adminOnly(<WebsiteItems />)} />
+            <Route path="/website-designs" element={adminOnly(<ItemDesigns />)} />
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
             <Route path={ROUTES.ADD_TASK} element={adminOnly(<AddTask />)} />

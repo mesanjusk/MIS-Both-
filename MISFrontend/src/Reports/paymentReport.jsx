@@ -66,7 +66,7 @@ export default function PaymentReport() {
     if (!selectedPayment?._id && !selectedPayment?.Payment_mode_uuid) return;
     try {
       const paymentDeleteId = selectedPayment.Payment_mode_uuid || selectedPayment._id;
-      const res = await axios.delete(`/payment_mode/DeletePayment/${paymentDeleteId}`);
+      const res = await axios.delete(`/api/payment_mode/DeletePayment/${paymentDeleteId}`);
       if (res?.data?.success) {
         setPayments((prev) => prev.filter((item) => item._id !== selectedPayment._id));
       }

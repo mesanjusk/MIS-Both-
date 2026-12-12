@@ -16,7 +16,7 @@ export default function CallUpdate({ log, onClose }) {
   const handleSaveChanges = (e) => {
     e.preventDefault();
 
-    axios.post(`/calllogs/addCallLog`, {
+    axios.post(`/api/calllogs/addCallLog`, {
         Name: values.cachedName,
         Mobile_number: values.callerId,
         Type: values.type,

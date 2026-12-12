@@ -351,7 +351,7 @@ export default function UpdateDelivery({
           extraCharges: validCharges,
           ...(invoiceTxnUuid ? { invoiceTxnUuid, invoiceTxnId } : {}),
         };
-        const response = await axios.put(`/order/updateDelivery/${idForApi}`, orderPayload);
+        const response = await axios.put(`/api/orders/updateDelivery/${idForApi}`, orderPayload);
 
         if (!response?.data?.success) {
           console.error("updateDelivery response without success=true:", response?.data);
@@ -403,10 +403,15 @@ export default function UpdateDelivery({
 
     const number = normalizeWhatsAppNumber(mobile);
     const message = `Hi ${customerMap[Customer_uuid] || Customer_name}, your order has been delivered. Amount: ₹${totalAmount}`;
-    const payload = { number, message, ...(pdfUrl ? { mediaUrl: pdfUrl } : {}) };
+    // /api/whatsapp/send-message is the staff send path (24h window + rate
+    // limit applied server-side). The old `/whatsapp/send-test` URL had no
+    // route at all, so this button always failed.
+    const payload = pdfUrl
+      ? { to: number, type: "document", documentUrl: pdfUrl, filename: "Invoice.pdf", caption: message }
+      : { to: number, type: "text", text: message };
 
     try {
-      const res = await axios.post(`/whatsapp/send-test`, payload);
+      const res = await axios.post(`/api/whatsapp/send-message`, payload);
       if (res.data?.success || res.status === 200) toast.success("✅ WhatsApp message sent");
       else {
         console.error("⚠️ WhatsApp API error response:", res.data);

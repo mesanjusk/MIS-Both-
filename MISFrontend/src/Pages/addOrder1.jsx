@@ -328,7 +328,7 @@ export default function AddOrder1({ closeModal }) {
     const hydrateEditOrder = async () => {
       if (!editOrderId) return;
       try {
-        const { data } = await axios.get(`/order/${editOrderId}`);
+        const { data } = await axios.get(`/api/orders/${editOrderId}`);
         const order = data?.result || data || null;
         if (!order) return;
 
@@ -797,7 +797,7 @@ export default function AddOrder1({ closeModal }) {
       };
 
       const orderRes = editOrderId
-        ? await axios.put(`/order/updateOrder/${editOrderId}`, orderPayload)
+        ? await axios.put(`/api/orders/updateOrder/${editOrderId}`, orderPayload)
         : await axios.post('/api/orders/addOrder', orderPayload);
 
       if (!orderRes.data?.success) {
@@ -892,7 +892,7 @@ export default function AddOrder1({ closeModal }) {
 
   const handleAssignNow = async () => {
     try {
-      await axios.patch(`/order/${savedOrderId}/assign`, {
+      await axios.patch(`/api/orders/${savedOrderId}/assign`, {
         assignedTo: selectedAssignee,
         assignedBy: localStorage.getItem('User_name') || 'System',
       });

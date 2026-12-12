@@ -10,10 +10,10 @@ export const fetchVendorMasters = async () => unwrap(await axios.get('/api/vendo
 // group. Vendor pickers use this, not vendor_masters, which is auto-populated.
 export const fetchPayableParties = async () => unwrap(await axios.get('/api/vendors/payable-parties'));
 export const createVendorMaster = async (payload) => unwrap(await axios.post('/api/vendors/masters', payload));
-export const updateVendorMaster = async (vendorUuid, payload) => unwrap(await axios.put(`/vendors/masters/${vendorUuid}`, payload));
+export const updateVendorMaster = async (vendorUuid, payload) => unwrap(await axios.put(`/api/vendors/masters/${vendorUuid}`, payload));
 
 export const fetchVendorLedger = async (vendorUuid) => {
-  const response = await axios.get(`/vendors/ledger/${vendorUuid}`);
+  const response = await axios.get(`/api/vendors/ledger/${vendorUuid}`);
   return {
     entries: response?.data?.result ?? [],
     summary: response?.data?.summary ?? {},
@@ -34,7 +34,7 @@ export const fetchWhatsAppMessageTemplates = async () => unwrap(await axios.get(
 export const saveWhatsAppMessageTemplates = async (templates) => unwrap(await axios.put('/api/vendors/settings/whatsapp-templates', { templates }));
 
 export const fetchVendorSummaries = async () => unwrap(await axios.get('/api/vendors/masters/summary'));
-export const fetchVendorOrderLedger = async (vendorUuid) => unwrap(await axios.get(`/vendors/masters/${vendorUuid}/order-ledger`));
+export const fetchVendorOrderLedger = async (vendorUuid) => unwrap(await axios.get(`/api/vendors/masters/${vendorUuid}/order-ledger`));
 
 export const fetchPostPrintJobs = async (filters = {}) =>
   unwrap(await axios.get('/api/vendors/production-jobs', { params: { job_category: 'post_printing', ...filters } }));

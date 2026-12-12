@@ -214,37 +214,34 @@ router.post("/addCustomer", async (req, res) => {
 });
 
 /* ----------------------------------------------------------------
+   Customer UUIDs referenced by any order or transaction ("in use").
+   Asks MongoDB for the distinct ids instead of downloading every order
+   and transaction into this process, which made the customer list slow
+   on every page that loads it.
+----------------------------------------------------------------- */
+async function getUsedCustomerIds() {
+  const [orderIds, txCustomerIds, journalAccountIds] = await Promise.all([
+    Order.distinct("Customer_uuid"),
+    Transaction.distinct("Customer_uuid"),
+    Transaction.distinct("Journal_entry.Account_id"),
+  ]);
+  const used = new Set();
+  for (const id of [...orderIds, ...txCustomerIds, ...journalAccountIds]) {
+    const value = S(id);
+    if (value) used.add(value);
+  }
+  return used;
+}
+
+/* ----------------------------------------------------------------
    Get all customers (with usage flags)
 ----------------------------------------------------------------- */
 router.get("/GetCustomersList", async (req, res) => {
   try {
-    const [customers, orders, transactions] = await Promise.all([
+    const [customers, allUsed] = await Promise.all([
       Customers.find({}).lean(),
-      Order.find({}, "Customer_uuid").lean(),
-      Transaction.find({}, "Journal_entry Customer_uuid").lean(),
+      getUsedCustomerIds(),
     ]);
-
-    // Orders usage by Customer_uuid
-    const usedFromOrders = new Set(
-      (orders || []).map((o) => S(o?.Customer_uuid)).filter(Boolean)
-    );
-
-    // Transactions usage: either Transaction.Customer_uuid
-    // or any Journal_entry[].Account_id equals Customer_uuid
-    const usedFromTransactions = new Set();
-
-    for (const tx of transactions || []) {
-      const txCust = S(tx?.Customer_uuid);
-      if (txCust) usedFromTransactions.add(txCust);
-
-      const entries = Array.isArray(tx?.Journal_entry) ? tx.Journal_entry : [];
-      for (const entry of entries) {
-        const acc = S(entry?.Account_id);
-        if (acc) usedFromTransactions.add(acc);
-      }
-    }
-
-    const allUsed = new Set([...usedFromOrders, ...usedFromTransactions]);
 
     // NOTE: not masked — shared operational endpoint used across orders, WhatsApp,
     // printing, and payment follow-up flows. See GetCustomerReport for the masked,
@@ -298,29 +295,7 @@ router.get("/checkDuplicateName", async (req, res) => {
 ----------------------------------------------------------------- */
 router.get("/GetLinkedCustomerIds", async (req, res) => {
   try {
-    const orders = await Order.find({}, "Customer_uuid").lean();
-    const transactions = await Transaction.find(
-      {},
-      "Customer_uuid Journal_entry"
-    ).lean();
-
-    const linkedSet = new Set();
-
-    for (const o of orders || []) {
-      const id = S(o?.Customer_uuid);
-      if (id) linkedSet.add(id);
-    }
-
-    for (const t of transactions || []) {
-      const id = S(t?.Customer_uuid);
-      if (id) linkedSet.add(id);
-
-      const entries = Array.isArray(t?.Journal_entry) ? t.Journal_entry : [];
-      for (const e of entries) {
-        const acc = S(e?.Account_id);
-        if (acc) linkedSet.add(acc);
-      }
-    }
+    const linkedSet = await getUsedCustomerIds();
 
     const linkedCustomerIds = Array.from(linkedSet);
     return res.json({ success: true, linkedCustomerIds });
@@ -340,28 +315,10 @@ router.get("/GetLinkedCustomerIds", async (req, res) => {
 ----------------------------------------------------------------- */
 router.get("/GetCustomerReport", async (req, res) => {
   try {
-    const [customers, orders, transactions] = await Promise.all([
+    const [customers, allUsed] = await Promise.all([
       Customers.find({}).lean(),
-      Order.find({}, "Customer_uuid").lean(),
-      Transaction.find({}, "Journal_entry Customer_uuid").lean(),
+      getUsedCustomerIds(),
     ]);
-
-    const usedFromOrders = new Set(
-      (orders || []).map((o) => S(o?.Customer_uuid)).filter(Boolean)
-    );
-
-    const usedFromTransactions = new Set();
-    for (const tx of transactions || []) {
-      const txCust = S(tx?.Customer_uuid);
-      if (txCust) usedFromTransactions.add(txCust);
-      const entries = Array.isArray(tx?.Journal_entry) ? tx.Journal_entry : [];
-      for (const entry of entries) {
-        const acc = S(entry?.Account_id);
-        if (acc) usedFromTransactions.add(acc);
-      }
-    }
-
-    const allUsed = new Set([...usedFromOrders, ...usedFromTransactions]);
 
     const report = (customers || []).map((cust) => {
       const custUuid = S(cust?.Customer_uuid);

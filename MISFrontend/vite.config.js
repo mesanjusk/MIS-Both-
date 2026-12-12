@@ -68,13 +68,21 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-mui':   ['@mui/material', '@mui/icons-material', '@emotion/react', '@emotion/styled'],
-          'vendor-charts': ['recharts'],
-          'vendor-socket': ['socket.io-client'],
-          'vendor-pdf':   ['jspdf', 'jspdf-autotable'],
-          'vendor-xlsx':  ['xlsx'],
+        // Function form: only package code goes into vendor chunks. With the
+        // old object form, Vite's own lazy-load helper landed inside
+        // vendor-pdf (jsPDF uses dynamic imports), so every first visit
+        // downloaded the whole PDF library (~136 KB gzipped) before any page.
+        manualChunks(id) {
+          // Keep Vite's lazy-load helper out of any library chunk.
+          if (id.includes('vite/preload-helper')) return 'preload-helper';
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+          if (/[\\/]node_modules[\\/](@mui|@emotion)[\\/]/.test(id)) return 'vendor-mui';
+          if (/[\\/]node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor)[\\/]/.test(id)) return 'vendor-charts';
+          if (/[\\/]node_modules[\\/](socket\.io-client|engine\.io-client|socket\.io-parser|engine\.io-parser)[\\/]/.test(id)) return 'vendor-socket';
+          if (/[\\/]node_modules[\\/](jspdf|jspdf-autotable)[\\/]/.test(id)) return 'vendor-pdf';
+          if (/[\\/]node_modules[\\/]xlsx[\\/]/.test(id)) return 'vendor-xlsx';
+          return undefined;
         },
       },
     },

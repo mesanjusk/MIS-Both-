@@ -460,7 +460,7 @@ export default function AllDelivery() {
       selectedList.map(async (o) => {
         const id = o._id || o.Order_uuid;
         try {
-          await axios.put(`/api/orders/updateOrder/${id}`, { createdAt: bulkDate });
+          await axios.put(`/order/updateOrder/${id}`, { createdAt: bulkDate });
           updatedIds.add(id);
           successCount++;
         } catch {

@@ -93,7 +93,7 @@ async function cancelScheduledMessage(id) {
 }
 
 
-const { toWhatsApp: normalizeNumber } = require('../utils/phone');
+const normalizeNumber = (value = '') => String(value || '').replace(/\D/g, '');
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
 const endOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 const addDays = (d, days) => {

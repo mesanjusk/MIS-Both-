@@ -28,13 +28,10 @@ const OperationsAuditLogSchema = new mongoose.Schema(
     reason: { type: String, default: '' },
     detail: { type: String, default: '' },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'operationsAuditLogs' }
 );
 
 OperationsAuditLogSchema.index({ entityType: 1, entityId: 1, createdAt: -1 });
 OperationsAuditLogSchema.index({ createdAt: -1 });
 
-const { defineAuditLog } = require('./auditLog');
-
-// Stored in the shared `audit_logs` collection (was `operationsAuditLogs`).
-module.exports = defineAuditLog('OperationsAuditLog', 'operations', OperationsAuditLogSchema);
+module.exports = mongoose.model('OperationsAuditLog', OperationsAuditLogSchema);

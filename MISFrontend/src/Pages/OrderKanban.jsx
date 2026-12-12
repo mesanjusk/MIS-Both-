@@ -52,13 +52,13 @@ export default function OrderKanban() {
         });
 
       try {
-        await axios.patch(`/api/orders/${orderId}/stage`, { stage: nextStage });
+        await axios.patch(`/orders/${orderId}/stage`, { stage: nextStage });
         patch(nextStage);
         setStatusMessage?.(`Order moved to ${nextStage}`);
         toast.success(`Moved to ${nextStage}`);
       } catch {
         try {
-          await axios.post("/api/orders/updateStatus", { Order_id: orderId, Task: nextStage });
+          await axios.post("/order/updateStatus", { Order_id: orderId, Task: nextStage });
           patch(nextStage);
           setStatusMessage?.(`Order moved to ${nextStage}`);
           toast.success(`Moved to ${nextStage}`);

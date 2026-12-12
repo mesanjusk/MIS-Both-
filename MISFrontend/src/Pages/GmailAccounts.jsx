@@ -15,9 +15,7 @@ import { ROUTES } from '../constants/routes';
 
 const pct = (sent, limit) => Math.min(100, Math.round((sent / (limit || 499)) * 100));
 
-// `embedded` renders it inside the Email History tab (no page padding,
-// smaller heading) so that tab no longer keeps its own copy of this screen.
-export default function GmailAccounts({ embedded = false }) {
+export default function GmailAccounts() {
   const [accounts, setAccounts]       = useState([]);
   const [stats, setStats]             = useState(null);
   const [loading, setLoading]         = useState(true);
@@ -82,11 +80,11 @@ export default function GmailAccounts({ embedded = false }) {
   );
 
   return (
-    <Box sx={{ p: embedded ? 0 : { xs: 1.5, md: 3 }, maxWidth: 900 }}>
+    <Box sx={{ p: { xs: 1.5, md: 3 }, maxWidth: 900 }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
         <Stack direction="row" alignItems="center" spacing={1}>
           <EmailRoundedIcon color="primary" />
-          <Typography variant={embedded ? 'h6' : 'h5'} fontWeight={embedded ? 800 : 900}>Gmail Accounts</Typography>
+          <Typography variant="h5" fontWeight={900}>Gmail Accounts</Typography>
         </Stack>
         <Button
           variant="contained"

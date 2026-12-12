@@ -9,8 +9,6 @@ const Payment_modeSchema=new mongoose.Schema({
 Payment_modeSchema.index({ Payment_name: 1 });
 Payment_modeSchema.index({ Payment_mode_uuid: 1 });
 
- const { defineLookup } = require('./lookup');
-// Stored in the shared `lookups` collection (was `payment_modes`).
- const Payment_mode = defineLookup('Payment_mode', 'payment_mode', Payment_modeSchema);
+ const Payment_mode = mongoose.model("Payment_mode", Payment_modeSchema);
 
 module.exports = Payment_mode;

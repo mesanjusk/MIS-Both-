@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -60,14 +59,8 @@ export default function WhatsAppCloudDashboard() {
     () => (isSuperAdmin ? [...navItems, ...adminNavItems] : navItems),
     [isSuperAdmin],
   );
-  // ?tab=templates / ?tab=campaigns lets the retired standalone send and
-  // broadcast routes redirect straight to the matching tab here.
-  const [searchParams] = useSearchParams();
-  const initialTab = ['inbox', 'templates', 'campaigns', 'autoReply', 'analytics', 'messageTemplates'].includes(searchParams.get('tab'))
-    ? searchParams.get('tab')
-    : 'inbox';
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const [mountedTabs, setMountedTabs] = useState(() => new Set([initialTab]));
+  const [activeTab, setActiveTab] = useState('inbox');
+  const [mountedTabs, setMountedTabs] = useState(() => new Set(['inbox']));
   const [search, setSearch] = useState('');
   const [connectionState, setConnectionState] = useState('loading');
   const [connectionStatus, setConnectionStatus] = useState('Checking...');

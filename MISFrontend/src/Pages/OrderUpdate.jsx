@@ -352,7 +352,7 @@ export default function OrderUpdate({
     );
 
     try {
-      await axios.post("/api/orders/steps/toggle", {
+      await axios.post("/order/steps/toggle", {
         orderId: values.id,
         step: { uuid, label },
         checked: willCheck,
@@ -401,7 +401,7 @@ export default function OrderUpdate({
   const handleStagePatch = async (stage) => {
     if (!stage || !values?.id || stage === values.stage) return;
     try {
-      const res = await axios.patch(`/api/orders/${values.id}/stage`, { stage });
+      const res = await axios.patch(`/orders/${values.id}/stage`, { stage });
       const updated = res?.data?.result;
       setValues((prev) => ({
         ...prev,

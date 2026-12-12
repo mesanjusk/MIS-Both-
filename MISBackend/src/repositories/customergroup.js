@@ -9,8 +9,6 @@ const CustomergroupSchema=new mongoose.Schema({
 CustomergroupSchema.index({ Customer_group: 1 });
 CustomergroupSchema.index({ Customer_group_uuid: 1 });
 
- const { defineLookup } = require('./lookup');
-// Stored in the shared `lookups` collection (was `customergroups`).
- const Customergroup = defineLookup('Customergroup', 'customergroup', CustomergroupSchema);
+ const Customergroup = mongoose.model("Customergroup", CustomergroupSchema);
 
 module.exports = Customergroup;

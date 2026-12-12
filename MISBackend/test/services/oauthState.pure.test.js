@@ -4,8 +4,10 @@
  * to create a dedicated collection.
  */
 jest.mock('../../src/repositories/users');
+jest.mock('../../src/repositories/oauthState');
 
 const Users = require('../../src/repositories/users');
+const OAuthState = require('../../src/repositories/oauthState');
 const { createState, consumeState } = require('../../src/services/oauthStateService');
 
 const user = { id: 'u-1', userName: 'Admin' };
@@ -93,13 +95,23 @@ describe('consumeState', () => {
     expect(await consumeState('u1.dS0x.n', 'google_drive')).toBeNull();
   });
 
-  test('rejects a state that is not in the user-backed format', async () => {
-    expect(await consumeState('legacy', 'google_drive')).toBeNull();
-    expect(Users.findOneAndUpdate).not.toHaveBeenCalled();
+  test('legacy states remain redeemable during migration', async () => {
+    OAuthState.findOneAndDelete.mockReturnValue({
+      lean: () => Promise.resolve({
+        nonce: 'legacy',
+        purpose: 'google_drive',
+        user_id: 'u-1',
+        expires_at: new Date(Date.now() + 60_000),
+      }),
+    });
+
+    const state = await consumeState('legacy', 'google_drive');
+    expect(state.user_id).toBe('u-1');
   });
 
   test('rejects a missing state without querying storage', async () => {
     expect(await consumeState('', 'google_drive')).toBeNull();
     expect(Users.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(OAuthState.findOneAndDelete).not.toHaveBeenCalled();
   });
 });

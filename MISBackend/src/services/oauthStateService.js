@@ -8,9 +8,13 @@
  *
  * Keeping state on Users also avoids creating another Mongo collection. That
  * is important in deployments that have reached their provider collection cap.
+ *
+ * Legacy OAuthState rows are still accepted for a short transition window so
+ * an authorization flow that started immediately before deployment can finish.
  */
 const crypto = require('crypto');
 const Users = require('../repositories/users');
+const OAuthState = require('../repositories/oauthState');
 const logger = require('../utils/logger');
 
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -112,6 +116,22 @@ async function consumeUserState(stateToken, purpose) {
   };
 }
 
+async function consumeLegacyState(nonce, purpose) {
+  const state = await OAuthState.findOneAndDelete({ nonce: String(nonce), purpose }).lean();
+
+  if (!state) {
+    logger.warn({ purpose }, 'OAuth callback presented an unknown or already-used legacy state');
+    return null;
+  }
+
+  if (state.expires_at && state.expires_at.getTime() < Date.now()) {
+    logger.warn({ purpose }, 'OAuth callback presented an expired legacy state');
+    return null;
+  }
+
+  return state;
+}
+
 async function consumeState(nonce, purpose) {
   if (!nonce || !purpose) return null;
 
@@ -119,10 +139,7 @@ async function consumeState(nonce, purpose) {
     return consumeUserState(nonce, purpose);
   }
 
-  // The separate `oauthstates` collection is retired; states older than
-  // the user-backed format expired long ago (10-minute TTL).
-  logger.warn({ purpose }, 'OAuth callback presented a state in an unknown format');
-  return null;
+  return consumeLegacyState(nonce, purpose);
 }
 
 module.exports = { createState, consumeState, STATE_TTL_MS };

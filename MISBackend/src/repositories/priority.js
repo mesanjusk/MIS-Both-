@@ -9,8 +9,6 @@ const PrioritySchema=new mongoose.Schema({
 PrioritySchema.index({ Priority_name: 1 });
 PrioritySchema.index({ Priority_uuid: 1 });
 
- const { defineLookup } = require('./lookup');
-// Stored in the shared `lookups` collection (was `priorities`).
- const Priority = defineLookup('Priority', 'priority', PrioritySchema);
+ const Priority = mongoose.model("Priority",PrioritySchema);
 
 module.exports = Priority;

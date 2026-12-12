@@ -1,6 +1,6 @@
 // scripts/create-accounting-indexes.js
 //
-// Install the accounting and shared-link indexes on a deployed
+// Install the accounting, shared-link and OAuth-state indexes on a deployed
 // database.
 //
 // Production runs with autoIndex disabled and does not call syncIndexes, so
@@ -90,6 +90,11 @@ async function findDuplicates(collection, field) {
     await PublicInvoices.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_ttl" });
     console.log("✅ Created TTL index on public_invoices.expiresAt.");
 
+    // OAuth state rows are single-use; this clears any never redeemed.
+    const OAuthStates = mongoose.connection.collection("oauthstates");
+    await OAuthStates.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0, name: "expires_at_ttl" });
+    await OAuthStates.createIndex({ nonce: 1 }, { unique: true, name: "nonce_unique" });
+    console.log("✅ Created OAuth state indexes.");
 
     await mongoose.disconnect();
     process.exit(0);

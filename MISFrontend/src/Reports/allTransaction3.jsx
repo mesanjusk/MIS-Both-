@@ -216,7 +216,7 @@ const AllTransaction3 = () => {
     setDescriptionEdit(null);
     if (isSalesInvoiceTransaction(transaction)) {
       const ref = transaction.Order_uuid || transaction.Order_number; setLoadingInvoiceFor(transaction.Transaction_uuid);
-      try { const res = await axios.get(`/api/orders/${encodeURIComponent(ref)}`); const order = res.data?.result || res.data; if (order && (order._id || order.Order_uuid)) { setInvoiceEdit({ transaction, order: { ...order, Customer_name: lookupName(order.Customer_uuid) || customerName } }); return; } } catch (e) { console.error(e); toast.error('Could not load the invoice — editing ledger entry instead'); } finally { setLoadingInvoiceFor(null); }
+      try { const res = await axios.get(`/order/${encodeURIComponent(ref)}`); const order = res.data?.result || res.data; if (order && (order._id || order.Order_uuid)) { setInvoiceEdit({ transaction, order: { ...order, Customer_name: lookupName(order.Customer_uuid) || customerName } }); return; } } catch (e) { console.error(e); toast.error('Could not load the invoice — editing ledger entry instead'); } finally { setLoadingInvoiceFor(null); }
     }
     setEditingTxn(transaction); setShowEditModal(true);
   };

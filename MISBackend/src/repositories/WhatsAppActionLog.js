@@ -14,13 +14,10 @@ const whatsAppActionLogSchema = new mongoose.Schema(
     result: { type: String, enum: ['success', 'denied', 'error'], required: true },
     detail: { type: String, default: '' },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'whatsappActionLogs' }
 );
 
 whatsAppActionLogSchema.index({ orderUuid: 1 });
 whatsAppActionLogSchema.index({ phone: 1, createdAt: -1 });
 
-const { defineAuditLog } = require('./auditLog');
-
-// Stored in the shared `audit_logs` collection (was `whatsappActionLogs`).
-module.exports = defineAuditLog('WhatsAppActionLog', 'whatsapp_action', whatsAppActionLogSchema);
+module.exports = mongoose.model('WhatsAppActionLog', whatsAppActionLogSchema);

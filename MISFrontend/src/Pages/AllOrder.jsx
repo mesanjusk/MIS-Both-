@@ -399,7 +399,7 @@ export default function AllOrder() {
     if (!pendingMove?.orderId || !pendingMove?.targetTask || !selectedAssignee) return;
 
     try {
-      await axios.patch(`/api/orders/${pendingMove.orderId}/assign`, {
+      await axios.patch(`/order/${pendingMove.orderId}/assign`, {
         assignedTo: selectedAssignee,
         assignedBy: localStorage.getItem("User_name") || "System",
       });

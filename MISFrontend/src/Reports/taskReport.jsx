@@ -65,7 +65,7 @@ export default function TaskReport() {
   const handleDeleteConfirm = async () => {
     if (!selectedTask?._id) return;
     try {
-      const res = await axios.delete(`/api/tasks/Delete/${selectedTask._id}`);
+      const res = await axios.delete(`/tasks/Delete/${selectedTask._id}`);
       if (res?.data?.success) setTasks((prev) => prev.filter((task) => task._id !== selectedTask._id));
     } catch (error) {
       console.error('Error deleting task:', error);

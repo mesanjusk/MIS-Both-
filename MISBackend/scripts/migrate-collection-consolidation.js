@@ -13,6 +13,10 @@
  *                  (states now live on Users), inboundwebhookevents (queue
  *                  lives in app_settings)
  *
+ * The server also copies the lookup and audit-log rows itself on its first
+ * start after deploy (services/collectionConsolidationService.js), so --apply
+ * is optional. This script is for reporting, indexes, and the later cleanup.
+ *
  * Steps, each opt-in. Take a backup first (npm run backup:db).
  *
  *   node scripts/migrate-collection-consolidation.js

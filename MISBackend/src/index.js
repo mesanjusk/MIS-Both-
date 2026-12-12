@@ -101,6 +101,7 @@ const SopRouter = require("./routes/sop");
 const OperationsRouter = require("./routes/Operations");
 const OfficeAiRouter = require("./routes/OfficeAI");
 const { seedUserGroups } = require("./services/sopService");
+const { ensureConsolidatedCollections } = require("./services/collectionConsolidationService");
 const { ensureDefaultFeatureToggles } = require("./services/defaultFeatureToggleService");
 const BusinessProfile = require("./routes/BusinessProfile");
 const NetworkFileSettings = require("./routes/NetworkFileSettings");
@@ -344,6 +345,25 @@ async function runLedgerIntegrityStartupTask() {
 (async () => {
   await connectDB();
 
+  // First start after the Dec 2026 consolidation: copy the old lookup and
+  // audit-log collections into `lookups` / `audit_logs` (copy only; sources
+  // are untouched). Runs before anything at startup writes to them.
+  let consolidationComplete = false;
+  try {
+    const consolidation = await ensureConsolidatedCollections();
+    consolidationComplete = consolidation.complete;
+    if (Object.keys(consolidation.copied).length) {
+      logger.info({ copied: consolidation.copied }, '[consolidation] copied legacy collections');
+    }
+    // Production runs with autoIndex off; these are small, idempotent builds.
+    for (const file of ['customergroup', 'usergroup', 'taskgroup', 'priority', 'payment_mode',
+      'operationsAuditLog', 'SocialAuditLog', 'WhatsAppActionLog']) {
+      await require(`./repositories/${file}`).createIndexes();
+    }
+  } catch (err) {
+    logger.error({ err: err.message }, '[consolidation] startup copy failed; will retry on next start');
+  }
+
   // Bootstrap missing SKU variants inside the Wedding Card item only.
   // $setOnInsert preserves every user edit and every soft deletion.
   try {
@@ -486,10 +506,14 @@ async function runLedgerIntegrityStartupTask() {
     logger.error({ err: migErr.message }, '[migration] Opening balance UUID fix failed');
   }
 
-  // Seed new office user groups if they don't exist
-  seedUserGroups().catch((err) =>
-    logger.error({ err: err.message }, '[sop] User group seed failed')
-  );
+  // Seed new office user groups if they don't exist. Skipped while the
+  // consolidation copy is incomplete, so a seeded row can't duplicate a group
+  // that a later copy brings across.
+  if (consolidationComplete) {
+    seedUserGroups().catch((err) =>
+      logger.error({ err: err.message }, '[sop] User group seed failed')
+    );
+  }
 })();
 
 // ---------- Error handling ----------

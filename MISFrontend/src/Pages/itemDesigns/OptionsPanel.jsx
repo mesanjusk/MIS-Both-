@@ -117,8 +117,9 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
               <label className="text-sm"><input type="checkbox" className="mr-1" checked={c.isDefault} onChange={(e) => setChoice(i, { isDefault: e.target.checked })} />Default</label>
               <label className="text-sm"><input type="checkbox" className="mr-1" checked={c.active} onChange={(e) => setChoice(i, { active: e.target.checked, isDefault: e.target.checked ? c.isDefault : false })} />In use</label>
               <button type="button" className={danger} onClick={() => set({ choices: o.choices.filter((_, j) => j !== i) })}>Remove</button>
-              <div className="flex w-full flex-wrap items-center gap-2 border-t border-dashed pt-2 text-sm">
-                <span className="text-xs font-semibold text-gray-500">Staff only:</span>
+              <details className="w-full border-t border-dashed pt-2 text-sm" open={c.production.executionMode !== 'none'}>
+                <summary className="cursor-pointer text-xs font-semibold text-gray-500">Staff only (optional): who does it and our cost{c.production.executionMode === 'in_house' ? ' · in house' : c.production.executionMode === 'vendor' ? ' · vendor' : ''}</summary>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                 <select aria-label="Who does this work" className={small} value={c.production.executionMode} onChange={(e) => setProd(i, { executionMode: e.target.value })}>
                   <option value="none">No work to track</option><option value="in_house">Done in house</option><option value="vendor">Done by a vendor</option>
                 </select>
@@ -142,7 +143,8 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
                     {c.production.costType !== 'none' && <input aria-label="Our cost amount" className={small + ' w-24'} inputMode="decimal" placeholder="₹" value={c.production.costAmount} onChange={(e) => setProd(i, { costAmount: e.target.value })} />}
                   </>
                 )}
-              </div>
+                </div>
+              </details>
             </div>
           ))}
         </div>

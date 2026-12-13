@@ -218,7 +218,7 @@ The WhatsApp screen now has four tabs: Inbox, Templates, Message templates and S
 | Frontend production build | passed |
 | Backend syntax check | all files parse |
 | Backend tests that don't need MongoDB | 98 suites, 997 tests passed |
-| Backend tests that use in-memory MongoDB | **could not run here** (the MongoDB binary download is blocked). They run in GitHub CI on this PR. |
+| Backend tests that use in-memory MongoDB | could not run here (the MongoDB binary download is blocked). **Passed in GitHub CI** on PR #414, along with the full backend and frontend jobs. |
 | Unused and undefined names in changed backend files | none introduced (compared against the base) |
 
 No test was disabled or skipped. Tests for removed code were deleted along with the code. The regression tests added:
@@ -284,7 +284,7 @@ The whole diff: 137 files changed, about 11,400 lines removed.
 - **PR:** https://github.com/mesanjusk/MIS-Both-/pull/414
 - **Staging:** none is available. Vercel builds a preview of the frontend for the PR. The backend has no staging service on Render.
 - **Before merging:**
-  1. CI is green, including the MongoDB-backed suites.
+  1. CI is green, including the MongoDB-backed suites. This is done.
   2. A verified backup exists.
   3. The pending-scheduled report has been run.
   4. The one-time scripts report complete.

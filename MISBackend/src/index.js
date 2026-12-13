@@ -98,7 +98,6 @@ const { initPrintSentWhatsAppSync } = require('./services/printSentWhatsAppServi
 const AccountsRouter = require("./routes/Accounts");
 const SopRouter = require("./routes/sop");
 const OperationsRouter = require("./routes/Operations");
-const OfficeAiRouter = require("./routes/OfficeAI");
 const { seedUserGroups } = require("./services/sopService");
 const { ensureDefaultFeatureToggles } = require("./services/defaultFeatureToggleService");
 const BusinessProfile = require("./routes/BusinessProfile");
@@ -254,7 +253,6 @@ app.use("/api/bank-statement", BankStatement);
 app.use("/api/accounts", AccountsRouter);
 app.use("/api/sop", SopRouter);
 app.use("/api/operations", OperationsRouter);
-app.use("/api/office-ai", OfficeAiRouter);
 app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
 app.use("/api/design-files", DesignFiles);

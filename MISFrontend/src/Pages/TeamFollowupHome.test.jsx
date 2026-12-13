@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import TeamFollowupHome from './TeamFollowupHome';
 
 const auth = vi.hoisted(() => ({ userGroup: 'Admin User', permissions: {} }));
-const calls = vi.hoisted(() => ({ team: vi.fn(), warnings: vi.fn(), office: vi.fn(), orders: vi.fn(), daily: vi.fn() }));
+const calls = vi.hoisted(() => ({ team: vi.fn(), warnings: vi.fn(), orders: vi.fn(), daily: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../services/operationsService', () => ({
   fetchTeamStatus: calls.team,
@@ -12,8 +12,6 @@ vi.mock('../services/operationsService', () => ({
   fetchOperationsDailyReport: calls.daily,
 }));
 vi.mock('../services/orderService', () => ({ fetchPendingTasksOverview: calls.orders }));
-vi.mock('../Components/OfficeAiPanel', () => ({ default: () => { calls.office(); return <div>Office AI content</div>; } }));
-vi.mock('../Components/CustomerAiPanel', () => ({ default: () => <div>Customer AI content</div> }));
 vi.mock('./MyOperations', () => ({ default: () => <div>Personal task content</div> }));
 
 beforeEach(() => {
@@ -27,7 +25,7 @@ beforeEach(() => {
 });
 
 describe('Team Follow-up sub-tabs', () => {
-  it('opens only the overview and defers AI and configuration requests', async () => {
+  it('opens only the overview and defers configuration requests', async () => {
     render(<MemoryRouter><TeamFollowupHome /></MemoryRouter>);
     expect(await screen.findByText('Needs attention')).toBeInTheDocument();
     expect(screen.getByText('Design pending')).toBeInTheDocument();
@@ -36,15 +34,18 @@ describe('Team Follow-up sub-tabs', () => {
     expect(screen.queryByText('Printing pending')).not.toBeInTheDocument();
     expect(calls.team).toHaveBeenCalled();
     expect(calls.warnings).not.toHaveBeenCalled();
-    expect(calls.office).not.toHaveBeenCalled();
     expect(screen.queryByText('Responsibility Coverage')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Office AI' }));
-    expect(await screen.findByText('Office AI content')).toBeInTheDocument();
-    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Escalations' }));
     expect(await screen.findByText('Overdue assigned tasks')).toBeInTheDocument();
     expect(calls.warnings).toHaveBeenCalled();
-    expect(screen.queryByText('Office AI content')).not.toBeInTheDocument();
+    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
+  });
+
+  it('no longer offers the removed Office AI and Customer AI tabs', async () => {
+    render(<MemoryRouter><TeamFollowupHome /></MemoryRouter>);
+    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Office AI' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Customer AI' })).not.toBeInTheDocument();
   });
 
   it('limits staff to personal tasks', async () => {

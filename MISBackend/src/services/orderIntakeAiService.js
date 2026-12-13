@@ -1,4 +1,4 @@
-const { aiConfigured, callGemini } = require('./officeAiService');
+const { aiConfigured, callGemini } = require('./aiAssistService');
 
 const MAX_NOTE_CHARS = 6000;
 const clean = (value, limit = 180) => typeof value === 'string' ? value.trim().slice(0, limit) : '';

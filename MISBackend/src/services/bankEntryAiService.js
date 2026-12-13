@@ -1,6 +1,6 @@
 const DiaryDraft = require('../repositories/diaryDraft');
 const Customer = require('../repositories/customer');
-const { aiConfigured, providerInfo, callGemini } = require('./officeAiService');
+const { aiConfigured, providerInfo, callGemini } = require('./aiAssistService');
 
 const CATEGORIES = new Set([
   'customer_receipt',

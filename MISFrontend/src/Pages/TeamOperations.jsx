@@ -10,8 +10,6 @@ import AssignmentIndRoundedIcon from '@mui/icons-material/AssignmentIndRounded';
 import {
   PageContainer, SectionCard, DataTableWrapper, LoadingState, EmptyState, ErrorState,
 } from '../Components/ui';
-import OfficeAiPanel from '../Components/OfficeAiPanel';
-import CustomerAiPanel from '../Components/CustomerAiPanel';
 import { ROUTES } from '../constants/routes';
 import {
   attendanceColor, stateColor, ownerRoleLabel, categoryLabel,
@@ -125,8 +123,6 @@ export default function TeamOperations({ view = 'all' }) {
         </Alert>
       ) : null}
 
-      {all && <OfficeAiPanel />}
-      {all && <CustomerAiPanel />}
 
       {loading ? <LoadingState label="Loading team status..." /> : null}
 

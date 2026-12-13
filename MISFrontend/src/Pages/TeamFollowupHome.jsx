@@ -10,8 +10,6 @@ const MyOperations = lazy(() => import('./MyOperations'));
 const DailyReport = lazy(() => import('./OperationsDailyReport'));
 const PendingByAssigned = lazy(() => import('../Components/dashboard/PendingByAssignedWidget'));
 const WhatsApp = lazy(() => import('./TeamReminder'));
-const OfficeAi = lazy(() => import('../Components/OfficeAiPanel'));
-const CustomerAi = lazy(() => import('../Components/CustomerAiPanel'));
 const Settings = lazy(() => import('./OperationsSettings'));
 const PrintSent = lazy(() => import('./PrintSent'));
 const PrintGmailSettings = lazy(() => import('./PrintGmailSettings'));
@@ -19,7 +17,7 @@ const PrintGmailSettings = lazy(() => import('./PrintGmailSettings'));
 const VIEWS = [
   ['overview', 'Overview'], ['printSent', 'Print Sent'], ['team', 'Team Status'], ['orders', 'Pending Orders'],
   ['responsibilities', 'Responsibilities'], ['mine', 'My Tasks'], ['escalations', 'Escalations'],
-  ['daily', 'Daily Report'], ['whatsapp', 'WhatsApp'], ['officeAi', 'Office AI'], ['customerAi', 'Customer AI'], ['settings', 'Settings'],
+  ['daily', 'Daily Report'], ['whatsapp', 'WhatsApp'], ['settings', 'Settings'],
 ];
 
 // All panels use existing operations and order APIs. Nothing is copied into a
@@ -60,8 +58,6 @@ export default function TeamFollowupHome({ active = true, gmailConnectionResult 
         {view === 'mine' && <MyOperations compact />}
         {view === 'daily' && <DailyReport compact />}
         {view === 'whatsapp' && <WhatsApp initialUser={orderOwner} />}
-        {view === 'officeAi' && <OfficeAi />}
-        {view === 'customerAi' && <CustomerAi />}
         {view === 'settings' && <Stack spacing={2}>
           {permissions?.canUseEmail !== false && <PrintGmailSettings connectionResult={gmailConnectionResult} />}
           <Settings />

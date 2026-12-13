@@ -5,14 +5,11 @@ const axios = require('axios');
 const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
 const Message = require('../repositories/Message');
-const CampaignMessageStatus = require('../repositories/CampaignMessageStatus');
 const Contact = require('../repositories/contact');
 const Customers = require('../repositories/customer');
 const Enquiry = require('../repositories/enquiry');
 const User = require('../repositories/users');
 const { emitNewMessage } = require('../socket');
-const { resolveAutoReplyRule, resolveAutoReplyAction, resolveReplyDelayMs } = require('../middleware/autoReply');
-const { processIncomingMessageFlow } = require('../services/flowEngineService');
 const {
   uploadWhatsAppMediaToCloudinary,
   uploadBufferToCloudinary,
@@ -22,12 +19,10 @@ const {
   classifyWhatsAppApiError,
   validateWhatsAppConfig,
 } = require('../services/whatsappHealthService');
-const Flow = require('../repositories/Flow');
 const { processWhatsAppAttendanceCommand, processWhatsAppAttendanceButtonTap } = require('../services/whatsappAttendanceService');
 const { handleWhatsAppOrderCommand } = require('../services/whatsappOrderCommandService');
 const { handleWhatsAppCustomerOrderCommand } = require('../services/whatsappCustomerCommandService');
 const { handleIncomingScreenshotReceipt } = require('../services/whatsappReceiptService');
-const AutoReply = require('../repositories/AutoReply');
 const DesignFileLink = require('../repositories/DesignFileLink');
 const DesignProofLog = require('../repositories/DesignProofLog');
 const { formatIST } = require('../utils/dateTime');
@@ -384,61 +379,6 @@ const handleWhatsAppAttendanceInteraction = async (payload) => {
   }
 };
 
-const getFlowReply = async (message) => {
-  const normalizedMessage = String(message || '').trim().toLowerCase();
-  if (!normalizedMessage) return null;
-
-  const flows =
-    typeof Flow.findActiveFlows === 'function'
-      ? await Flow.findActiveFlows().lean()
-      : await Flow.find({ isActive: true }).sort({ createdAt: 1 }).lean();
-
-  let matchedKeyword = '';
-
-  const matchedFlow =
-    flows.find(
-      (flow) =>
-        Array.isArray(flow.triggerKeywords) &&
-        flow.triggerKeywords.some((keyword) => {
-          const normalizedKeyword = String(keyword || '').trim().toLowerCase();
-          const isMatched =
-            normalizedKeyword &&
-            normalizedMessage.toLowerCase().includes(normalizedKeyword.toLowerCase());
-
-          if (isMatched && !matchedKeyword) matchedKeyword = normalizedKeyword;
-          return isMatched;
-        })
-    ) || null;
-
-  if (!matchedFlow) return null;
-
-  const replyText = String(matchedFlow.replyText || '').trim();
-  if (replyText) {
-    return {
-      flowId: String(matchedFlow._id || ''),
-      matchedKeyword,
-      replyText,
-    };
-  }
-
-  const startNode =
-    (matchedFlow.nodes || []).find(
-      (node) => node?.isStart && (node?.type === 'message' || node?.type === 'text')
-    ) ||
-    (matchedFlow.nodes || []).find(
-      (node) => node?.type === 'message' || node?.type === 'text'
-    );
-
-  const fallbackReplyText = String(startNode?.message || '').trim();
-  if (!fallbackReplyText) return null;
-
-  return {
-    flowId: String(matchedFlow._id || ''),
-    matchedKeyword,
-    replyText: fallbackReplyText,
-  };
-};
-
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const dispatchTextMessage = async ({ to, body }) => {
@@ -534,26 +474,6 @@ const dispatchTemplateMessage = async ({ to, templateName, language = 'en_US', C
   });
 
   return data;
-};
-
-const dispatchFlowMessage = async ({
-  to,
-  flowId,
-  flowToken = '',
-  flowCta = 'Open Form',
-  screen = '',
-  data = {},
-  mode = 'published',
-}) => {
-  const normalizedTo = toWhatsApp(to);
-  if (!normalizedTo) throw new AppError('Invalid recipient number', 400);
-  if (!flowId) throw new AppError('flowId is required', 400);
-
-  // WhatsApp Flow messages were the one feature that required Meta's Graph API
-  // directly — SanjuSK (meta.sanjusk.in) exposes no Flow endpoint. Now that all
-  // traffic runs through SanjuSK and the Meta credentials are gone, Flow
-  // sending is no longer available. Fail clearly instead of reaching for Meta.
-  throw new AppError('WhatsApp Flow messages are not supported on the SanjuSK provider.', 400);
 };
 
 // Native WhatsApp reply-button message (up to 3 tappable buttons). Nothing
@@ -658,8 +578,10 @@ const parseStatusTimestamp = (timestampInSeconds) => {
   return Number.isNaN(parsedTimestamp) ? new Date() : new Date(parsedTimestamp * 1000);
 };
 
+// Delivery/read receipts update the stored message. The per-campaign copy in
+// CampaignMessageStatus only fed the removed WhatsApp analytics screen, so it
+// is no longer written (existing rows are kept).
 const persistStatusEvents = async (statusEvents = []) => {
-  const statusOps = [];
   const messageOps = [];
 
   for (const statusEvent of statusEvents) {
@@ -671,15 +593,6 @@ const persistStatusEvents = async (statusEvents = []) => {
     }
 
     const timestamp = parseStatusTimestamp(statusEvent?.timestamp);
-    const campaignId = String(statusEvent?.conversation?.id || '').trim();
-
-    statusOps.push({
-      updateOne: {
-        filter: { messageId, status },
-        update: { $setOnInsert: { messageId, status, timestamp, campaignId } },
-        upsert: true,
-      },
-    });
 
     messageOps.push({
       updateOne: {
@@ -693,10 +606,6 @@ const persistStatusEvents = async (statusEvents = []) => {
         },
       },
     });
-  }
-
-  if (statusOps.length > 0) {
-    await CampaignMessageStatus.bulkWrite(statusOps, { ordered: false });
   }
 
   if (messageOps.length > 0) {
@@ -739,316 +648,11 @@ const processIncomingMediaMessage = async ({ messageRecordId, mediaId }) => {
   }
 };
 
-const sendAutoReplyForIncomingMessage = async (incomingPayload) => {
-  if (!incomingPayload || incomingPayload.type !== 'text') return;
-
-  const incomingText = String(incomingPayload.message || '').trim();
-  if (!incomingText) return;
-
-  const contactDoc = await Contact.findOne({ phone: normalizePhone(incomingPayload.from) });
-
-  logger.debug('[whatsapp] Auto reply resolver input:', incomingText);
-  const matchedRule = await resolveAutoReplyAction({
-    incomingText,
-    contactDoc,
-    fromPhone: incomingPayload.from,
-  });
-  logger.debug('[whatsapp] Auto reply matched keyword:', matchedRule?.keyword || null);
-  logger.debug('[whatsapp] Auto reply DB result:', matchedRule || null);
-
-  const fallbackReply = String(
-    process.env.WHATSAPP_FALLBACK_REPLY || 'Thanks for your message. We will get back to you shortly.'
-  ).trim();
-
-  const replyType = matchedRule?.replyType || (fallbackReply ? 'text' : null);
-  const reply = matchedRule?.reply || fallbackReply;
-
-  if (!replyType || !reply) {
-    return;
-  }
-
-  const delayMs = resolveReplyDelayMs(matchedRule);
-  if (delayMs > 0) {
-    await wait(delayMs);
-  }
-
-  if (replyType === 'template') {
-    await dispatchTemplateMessage({
-      to: incomingPayload.from,
-      templateName: reply,
-      language: matchedRule?.templateLanguage || 'en_US',
-      Components: [],
-    });
-    return;
-  }
-
-  await dispatchTextMessage({
-    to: incomingPayload.from,
-    body: reply,
-  });
-};
-
 const normalizeTemplateLanguage = (language) => {
   const value = String(language || '').trim();
   if (!value) return 'en_US';
   return value.includes('_') ? value : value.toLowerCase() === 'en' ? 'en_US' : value;
 };
-
-const normalizeCatalogCell = (value) => {
-  if (value == null) return '';
-  const normalized = String(value).trim();
-  if (!normalized) return '';
-  if (['nan', 'null', 'undefined'].includes(normalized.toLowerCase())) return '';
-  return normalized;
-};
-
-const isBlankCatalogCell = (value) => {
-  const normalized = normalizeCatalogCell(value);
-  return !normalized || normalized === '-';
-};
-
-const normalizeCatalogRows = (rows = []) =>
-  (Array.isArray(rows) ? rows : [])
-    .map((row) => (row && typeof row === 'object' ? row : null))
-    .filter(Boolean)
-    .map((row) =>
-      Object.fromEntries(
-        Object.entries(row).map(([key, value]) => [String(key || '').trim(), normalizeCatalogCell(value)])
-      )
-    )
-    .filter((row) => Object.values(row).some((value) => !isBlankCatalogCell(value)));
-
-const getCatalogColumnNames = (catalogRows = []) =>
-  [...new Set(catalogRows.flatMap((row) => Object.keys(row || {}).map((key) => String(key || '').trim())).filter(Boolean))];
-
-const deriveCatalogSelectionFields = (catalogRows = [], allColumns = []) => {
-  const orderedNonEmptyColumns = allColumns.filter((column) =>
-    catalogRows.some((row) => !isBlankCatalogCell(row?.[column]))
-  );
-
-  if (!orderedNonEmptyColumns.length) return [];
-
-  const resultFields = deriveCatalogResultFields({ catalogRows, allColumns: orderedNonEmptyColumns, selectionFields: [] });
-  const resultSet = new Set(resultFields.map((field) => String(field || '').trim().toLowerCase()));
-
-  return orderedNonEmptyColumns.filter(
-    (column) => !resultSet.has(String(column || '').trim().toLowerCase())
-  );
-};
-
-const deriveCatalogResultFields = ({ catalogRows = [], allColumns = [], selectionFields = [] }) => {
-  const orderedNonEmptyColumns = allColumns.filter((column) =>
-    catalogRows.some((row) => !isBlankCatalogCell(row?.[column]))
-  );
-
-  if (!orderedNonEmptyColumns.length) return [];
-
-  const lowerHeaders = orderedNonEmptyColumns.map((column) => String(column || '').trim().toLowerCase());
-  const hasRate = lowerHeaders.includes('rate');
-  const deliveryAliases = new Set(['dispatch days', 'delivery', 'delivary']);
-  const hasDelivery = lowerHeaders.some((header) => deliveryAliases.has(header));
-
-  if (hasRate && hasDelivery) {
-    return orderedNonEmptyColumns.filter((column) => {
-      const key = String(column || '').trim().toLowerCase();
-      return key === 'rate' || deliveryAliases.has(key);
-    });
-  }
-
-  if (hasRate) {
-    return orderedNonEmptyColumns.filter((column) => String(column || '').trim().toLowerCase() === 'rate');
-  }
-
-  const selectionSet = new Set(
-    selectionFields.map((field) => String(field || '').trim().toLowerCase())
-  );
-
-  const remainingColumns = orderedNonEmptyColumns.filter(
-    (column) => !selectionSet.has(String(column || '').trim().toLowerCase())
-  );
-
-  if (remainingColumns.length) {
-    return [remainingColumns[remainingColumns.length - 1]];
-  }
-
-  return [orderedNonEmptyColumns[orderedNonEmptyColumns.length - 1]];
-};
-
-const normalizeCatalogFieldList = (fields = []) =>
-  (Array.isArray(fields) ? fields : [])
-    .map((field) => String(field || '').trim())
-    .filter(Boolean);
-
-const buildCatalogConfigFromPayload = (payload = {}) => ({
-  menuTitle: String(payload.menuTitle || payload.catalogConfig?.menuTitle || 'Product Price Finder').trim() || 'Product Price Finder',
-  menuIntro:
-    String(payload.menuIntro || payload.catalogConfig?.menuIntro || 'Choose product options to get the latest price.').trim() ||
-    'Choose product options to get the latest price.',
-  selectionFields: normalizeCatalogFieldList(payload.catalogConfig?.selectionFields),
-  resultFields: normalizeCatalogFieldList(payload.catalogConfig?.resultFields),
-});
-
-const normalizeAutoReplyPayload = (payload = {}) => {
-  const keyword = String(payload.keyword || '').trim();
-  const matchType = String(payload.matchType || 'contains').trim().toLowerCase();
-  const ruleType = String(payload.ruleType || 'keyword').trim().toLowerCase();
-  const replyType = String(payload.replyType || payload.replyMode || 'text').trim().toLowerCase();
-  const isActive =
-    typeof payload.isActive === 'boolean'
-      ? payload.isActive
-      : typeof payload.active === 'boolean'
-      ? payload.active
-      : true;
-  const templateLanguage = normalizeTemplateLanguage(payload.templateLanguage || payload.language);
-  const audienceScopeRaw = String(payload.audienceScope || 'all').trim().toLowerCase();
-  const audienceScope = audienceScopeRaw === 'registered_only' ? 'registered_only' : 'all';
-
-  if (!keyword) {
-    throw new AppError('keyword is required', 400);
-  }
-
-  if (!['exact', 'contains', 'starts_with'].includes(matchType)) {
-    throw new AppError('Invalid matchType', 400);
-  }
-
-  if (!['text', 'template'].includes(replyType)) {
-    throw new AppError('Invalid replyType', 400);
-  }
-
-  if (!['keyword', 'product_catalog'].includes(ruleType)) {
-    throw new AppError('Invalid ruleType', 400);
-  }
-
-  const rawDelay = payload.delaySeconds;
-  let delaySeconds = null;
-
-  if (rawDelay !== null && rawDelay !== undefined && rawDelay !== '') {
-    const parsedDelay = Number(rawDelay);
-    if (!Number.isFinite(parsedDelay) || parsedDelay < 0 || parsedDelay > 30) {
-      throw new AppError('delaySeconds must be between 0 and 30', 400);
-    }
-    delaySeconds = parsedDelay;
-  }
-
-  const normalizedPayload = {
-    keyword,
-    matchType,
-    ruleType,
-    replyType,
-    templateLanguage,
-    isActive,
-    delaySeconds,
-    audienceScope,
-  };
-
-  if (ruleType === 'product_catalog') {
-    const catalogRows = normalizeCatalogRows(payload.catalogRows);
-    if (!catalogRows.length) {
-      throw new AppError('catalogRows are required for product_catalog rules', 400);
-    }
-    const catalogColumns = getCatalogColumnNames(catalogRows);
-    if (!catalogColumns.length) {
-      throw new AppError('catalogRows must contain at least one column', 400);
-    }
-
-    const catalogConfig = buildCatalogConfigFromPayload(payload);
-    const selectionFieldsRequested = normalizeCatalogFieldList(catalogConfig.selectionFields);
-    const resultFieldsRequested = normalizeCatalogFieldList(catalogConfig.resultFields);
-
-    const fieldExistsInRows = (field) =>
-      catalogColumns.some((column) => column.toLowerCase() === String(field || '').trim().toLowerCase());
-
-    if (selectionFieldsRequested.some((field) => !fieldExistsInRows(field))) {
-      throw new AppError('catalogConfig.selectionFields contains unknown columns', 400);
-    }
-    if (resultFieldsRequested.some((field) => !fieldExistsInRows(field))) {
-      throw new AppError('catalogConfig.resultFields contains unknown columns', 400);
-    }
-
-    const selectionFields = selectionFieldsRequested.length
-      ? selectionFieldsRequested
-      : deriveCatalogSelectionFields(catalogRows, catalogColumns);
-
-    const resultFields = resultFieldsRequested.length
-      ? resultFieldsRequested
-      : deriveCatalogResultFields({ catalogRows, allColumns: catalogColumns, selectionFields });
-
-    normalizedPayload.reply = '';
-    normalizedPayload.catalogRows = catalogRows;
-    normalizedPayload.catalogConfig = {
-      ...catalogConfig,
-      selectionFields,
-      resultFields,
-    };
-    return normalizedPayload;
-  }
-
-  const reply =
-    replyType === 'template'
-      ? String(payload.reply || payload.templateName || '').trim()
-      : String(payload.reply || payload.replyText || '').trim();
-
-  if (!reply) {
-    throw new AppError('reply is required', 400);
-  }
-
-  normalizedPayload.reply = reply;
-  normalizedPayload.catalogRows = [];
-  normalizedPayload.catalogConfig = undefined;
-  return normalizedPayload;
-};
-
-const createAutoReplyRule = asyncHandler(async (req, res) => {
-  const payload = normalizeAutoReplyPayload(req.body || {});
-  const savedRule = await AutoReply.create(payload);
-  return res.status(201).json({ success: true, data: savedRule });
-});
-
-const updateAutoReplyRule = asyncHandler(async (req, res) => {
-  const payload = normalizeAutoReplyPayload(req.body || {});
-  const savedRule = await AutoReply.findByIdAndUpdate(req.params.id, payload, {
-    new: true,
-    runValidators: true,
-  }).lean();
-
-  if (!savedRule) {
-    throw new AppError('Auto reply rule not found', 404);
-  }
-
-  return res.status(200).json({ success: true, data: savedRule });
-});
-
-const deleteAutoReplyRule = asyncHandler(async (req, res) => {
-  const savedRule = await AutoReply.findByIdAndDelete(req.params.id).lean();
-
-  if (!savedRule) {
-    throw new AppError('Auto reply rule not found', 404);
-  }
-
-  return res.status(200).json({ success: true, data: savedRule });
-});
-
-const toggleAutoReplyRule = asyncHandler(async (req, res) => {
-  const existingRule = await AutoReply.findById(req.params.id);
-
-  if (!existingRule) {
-    throw new AppError('Auto reply rule not found', 404);
-  }
-
-  existingRule.isActive = !existingRule.isActive;
-  await existingRule.save();
-
-  return res.status(200).json({ success: true, data: existingRule.toObject() });
-});
-
-const getAutoReplyRules = asyncHandler(async (_req, res) => {
-  const rules = await AutoReply.find().sort({ createdAt: -1 }).lean();
-
-  return res.status(200).json({
-    success: true,
-    data: rules,
-  });
-});
 
 const sendTemplate = asyncHandler(async (req, res) => {
   const {
@@ -1084,37 +688,6 @@ const sendTemplate = asyncHandler(async (req, res) => {
   });
 
   return res.status(200).json({ success: true, data });
-});
-
-const sendFlow = asyncHandler(async (req, res) => {
-  const {
-    to,
-    flowId,
-    flowToken = '',
-    flowCta = 'Open Form',
-    screen = '',
-    data = {},
-    mode = 'published',
-  } = req.body || {};
-
-  if (!to || !flowId) {
-    throw new AppError('to and flowId are required', 400);
-  }
-
-  const result = await dispatchFlowMessage({
-    to,
-    flowId,
-    flowToken,
-    flowCta,
-    screen,
-    data,
-    mode,
-  });
-
-  return res.status(200).json({
-    success: true,
-    data: result,
-  });
 });
 
 const sendMedia = asyncHandler(async (req, res) => {
@@ -1743,39 +1316,13 @@ const processIncomingWhatsAppPayload = async (payload, { propagateErrors = false
           return;
         }
 
-        const flowResult = await processIncomingMessageFlow({
-          payload: { ...payload, message: userMessage, text: userMessage },
-          sendText: dispatchTextMessage,
-        });
-
-        if (flowResult?.handled) {
-          logger.debug('[whatsapp] Triggered flow ID:', flowResult?.flowId || flowResult?.session?.flowId || null);
-          logger.debug('[whatsapp] Matched keyword:', flowResult?.matchedKeyword || null);
-          return;
-        }
-
-        const simpleFlowReply = await getFlowReply(userMessage);
-        logger.debug('[whatsapp] Flow matched', { flowId: simpleFlowReply?.flowId });
-
-        if (simpleFlowReply?.replyText) {
-          logger.debug('[whatsapp] Matched keyword:', simpleFlowReply.matchedKeyword || null);
-          logger.debug('[whatsapp] Triggered flow ID:', simpleFlowReply.flowId || null);
-          await dispatchTextMessage({
-            to: payload.from,
-            body: simpleFlowReply.replyText,
-          });
-          return;
-        }
-
-        await sendAutoReplyForIncomingMessage({
-  ...payload,
-  type: 'text',
-  message: userMessage,
-  text: userMessage,
-});
+        // Keyword flows, chatbot sessions and auto-replies (including the
+        // generic "Thanks for your message" fallback) moved to MetaBSP in the
+        // Dec 2026 core cleanup. Messages not handled above are stored for the
+        // inbox without an automatic reply.
         return;
       } catch (replyError) {
-        logger.error('[whatsapp] Failed to send auto reply:', replyError);
+        logger.error('[whatsapp] Failed to handle incoming command:', replyError);
       }
     }
   } catch (saveError) {
@@ -1980,110 +1527,9 @@ const drainPendingMetabspEvents = () =>
 
 const metabspWebhookVerify = (_req, res) => res.status(200).json({ status: 'ok' });
 
-const getAnalytics = asyncHandler(async (req, res) => {
-  const includeCampaignWise =
-    String(req.query.campaignWise || '').toLowerCase() === 'true' ||
-    String(req.query.includeCampaignWise || '').toLowerCase() === 'true';
-
-  const [totalSentMessages, deliveredMessages, readMessages, failedMessages] = await Promise.all([
-    CampaignMessageStatus.distinct('messageId', { status: 'sent' }),
-    CampaignMessageStatus.distinct('messageId', { status: 'delivered' }),
-    CampaignMessageStatus.distinct('messageId', { status: 'read' }),
-    CampaignMessageStatus.distinct('messageId', { status: 'failed' }),
-  ]);
-
-  const totalSent = totalSentMessages.length;
-  const deliveredCount = deliveredMessages.length;
-  const readCount = readMessages.length;
-  const failedCount = failedMessages.length;
-
-  const calculatePercentage = (count) =>
-    totalSent > 0 ? Number(((count / totalSent) * 100).toFixed(2)) : 0;
-
-  const analytics = {
-    totalSent,
-    deliveredPercentage: calculatePercentage(deliveredCount),
-    readPercentage: calculatePercentage(readCount),
-    failedPercentage: calculatePercentage(failedCount),
-  };
-
-  if (includeCampaignWise) {
-    const campaignWise = await CampaignMessageStatus.aggregate([
-      { $match: { campaignId: { $ne: '' }, status: { $in: ['sent', 'delivered', 'read', 'failed'] } } },
-      {
-        $group: {
-          _id: '$campaignId',
-          sent: { $addToSet: { $cond: [{ $eq: ['$status', 'sent'] }, '$messageId', null] } },
-          delivered: {
-            $addToSet: { $cond: [{ $eq: ['$status', 'delivered'] }, '$messageId', null] },
-          },
-          read: { $addToSet: { $cond: [{ $eq: ['$status', 'read'] }, '$messageId', null] } },
-          failed: { $addToSet: { $cond: [{ $eq: ['$status', 'failed'] }, '$messageId', null] } },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          campaignId: '$_id',
-          totalSent: {
-            $size: { $filter: { input: '$sent', as: 'messageId', cond: { $ne: ['$$messageId', null] } } },
-          },
-          deliveredCount: {
-            $size: {
-              $filter: { input: '$delivered', as: 'messageId', cond: { $ne: ['$$messageId', null] } },
-            },
-          },
-          readCount: {
-            $size: { $filter: { input: '$read', as: 'messageId', cond: { $ne: ['$$messageId', null] } } },
-          },
-          failedCount: {
-            $size: { $filter: { input: '$failed', as: 'messageId', cond: { $ne: ['$$messageId', null] } } },
-          },
-        },
-      },
-      { $sort: { campaignId: 1 } },
-    ]);
-
-    analytics.campaignWise = campaignWise.map((item) => {
-      const base = item.totalSent || 0;
-      const toPercent = (count) => (base > 0 ? Number(((count / base) * 100).toFixed(2)) : 0);
-
-      return {
-        campaignId: item.campaignId,
-        totalSent: base,
-        deliveredPercentage: toPercent(item.deliveredCount || 0),
-        readPercentage: toPercent(item.readCount || 0),
-        failedPercentage: toPercent(item.failedCount || 0),
-      };
-    });
-  }
-
-  return res.status(200).json({ success: true, data: analytics });
-});
-
 module.exports = {
   dispatchTextMessage,
   dispatchInteractiveButtons,
-  exchangeMetaToken: asyncHandler(async (_req, _res) => { /* stub */ }),
-  manualConnect: asyncHandler(async (_req, _res) => { /* stub */ }),
-  listAccounts: asyncHandler(async (_req, res) => {
-    const config = validateWhatsAppConfig();
-    if (!config.ok) {
-      return res.status(200).json({ success: true, data: [] });
-    }
-
-    const health = await checkWhatsAppHealth();
-
-    return res.status(200).json({
-      success: true,
-      data: [
-        {
-          id: process.env.WHATSAPP_PHONE_NUMBER_ID,
-          status: health.isConnected ? 'connected' : 'disconnected',
-        },
-      ],
-    });
-  }),
   getStatus: asyncHandler(async (_req, res) => {
     const config = validateWhatsAppConfig();
     if (!config.ok) {
@@ -2102,21 +1548,13 @@ module.exports = {
       ],
     });
   }),
-  deleteAccount: asyncHandler(async (_req, _res) => { /* stub */ }),
   sendText,
   sendTemplate,
   sendAdminAlert,
-  sendFlow,
   sendMedia,
   sendMessage,
-  createAutoReplyRule,
-  updateAutoReplyRule,
-  deleteAutoReplyRule,
-  toggleAutoReplyRule,
-  getAutoReplyRules,
   getTemplates,
   getMessages,
-  getAnalytics,
   verifyWebhook,
   receiveWebhook,
   metabspWebhookReceive,

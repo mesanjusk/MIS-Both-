@@ -31,7 +31,6 @@ export function isNavItemVisible(item, { roleKey, allowedGroups = [], isPageDisa
   // a hidden link is recoverable, a broken one erodes trust in the whole menu.
   if (item.module) {
     if (item.module === 'gmail' && !moduleConfig?.gmail) return false;
-    if (item.module === 'flowBuilder' && !moduleConfig?.flowBuilder) return false;
   }
 
   return true;

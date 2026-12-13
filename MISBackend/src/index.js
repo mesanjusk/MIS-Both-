@@ -75,7 +75,6 @@ const Chat = require("./routes/chat");
 const webhookRouter = require("./routes/webhook");
 const googleDriveOAuthRoutes = require("./routes/googleDriveOAuth");
 // Legacy googleDriveToken route removed — use /api/google-drive instead
-const FlowRouter = require("./routes/Flow");
 const DesignFiles = require("./routes/DesignFiles");
 const DriveFolderReport = require("./routes/driveFolderReport");
 const BusinessReports = require("./routes/Reports");
@@ -86,7 +85,7 @@ const WorkflowTemplate = require("./routes/workflowTemplate");
 const PurchaseOrder = require("./routes/PurchaseOrder");
 const Scheduler = require("./routes/Scheduler");
 const Stock = require("./routes/Stock");
-const { initScheduler, initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
+const { initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
 const { initAttendanceReminderScheduler } = require("./services/attendanceReminderScheduler");
 const { getAnalytics, dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
 const { initSocket } = require("./socket");
@@ -258,7 +257,6 @@ app.use("/api/operations", OperationsRouter);
 app.use("/api/office-ai", OfficeAiRouter);
 app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
-app.use("/api", FlowRouter);
 app.use("/api/design-files", DesignFiles);
 app.use("/api/drive-folder-report", DriveFolderReport);
 app.use("/api/reports", BusinessReports);
@@ -435,7 +433,6 @@ async function runLedgerIntegrityStartupTask() {
     // Toggle seeding must never prevent the MIS from starting.
     logger.error({ err: toggleError }, 'Default-off feature toggle setup failed');
   }
-  initScheduler();
   initPrintSentSync();
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();

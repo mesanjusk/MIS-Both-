@@ -131,7 +131,6 @@ export const SIDEBAR_GROUPS = [
     label: 'WhatsApp',
     items: [
       { label: 'WhatsApp Cloud', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" />, roles: ['all'], section: 'communicate' },
-      { label: 'Flow Builder', path: ROUTES.FLOW_BUILDER, icon: <HubRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, adminOnly: true, section: 'communicate', module: 'flowBuilder' },
     ],
   },
   {

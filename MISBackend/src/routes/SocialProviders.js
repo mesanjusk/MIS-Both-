@@ -86,17 +86,12 @@ router.get('/status', requireAuth, (_req, res) => {
     process.env.GMAIL_REDIRECT_URI
   );
 
-  // The flow builder drives WhatsApp Cloud conversations; without the Cloud
-  // API credentials a flow has nothing to run on.
-  const flowBuilder = Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET);
-
   res.json({
     success: true,
     result: {
       social,
       socialAny: Object.values(social).some(Boolean),
       gmail,
-      flowBuilder,
     },
   });
 });

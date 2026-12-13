@@ -72,7 +72,6 @@ const ApiPerformance = lazy(() => import('./Reports/business/ApiPerformance'));
 const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
 const AddPayment = lazy(() => import('./Pages/addPayment'));
 const CallLogs = lazy(() => import('./Pages/callLogs'));
-const FlowBuilderPage = lazy(() => import('./Pages/FlowBuilderPage'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
 const PublicInvoice = lazy(() => import('./Pages/PublicInvoice'));
 const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
@@ -227,7 +226,7 @@ export default function App() {
             <Route path={ROUTES.WHATSAPP_CLOUD} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_API} element={adminOnly(<ApiIntegration />)} />
             <Route path={ROUTES.WHATSAPP_SEND} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
-            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=campaigns`} replace />} />
+            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.WHATSAPP_LEGACY_HOME} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
                         <Route path={ROUTE_ALIASES.WHATSAPP_BROADCAST_PAGE} element={<Navigate to={ROUTES.WHATSAPP_BROADCAST} replace />} />
             <Route path={ROUTE_ALIASES.WHATSAPP_SEND_PAGE} element={<Navigate to={ROUTES.WHATSAPP_SEND} replace />} />
@@ -272,7 +271,7 @@ export default function App() {
             <Route path={ROUTES.EMAIL_HISTORY} element={rolesOnly(EMAIL_ROLES, <EmailHistory />)} />
 
             <Route path={ROUTES.CALL_LOGS} element={rolesOnly(OFFICE_ROLES, <CallLogs />)} />
-            <Route path={ROUTES.FLOW_BUILDER} element={adminOnly(<FlowBuilderPage />)} />
+            <Route path={ROUTES.FLOW_BUILDER} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />

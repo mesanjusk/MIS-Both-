@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import TemplateMessageComposer from './TemplateMessageComposer';
-import BulkSender from './BulkSender';
 
 const initialForm = {
   to: '',
@@ -15,7 +14,7 @@ export default function SendMessagePanel() {
   return (
     <div className="space-y-5">
       <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800">Send Approved Tempate</h3>
+        <h3 className="text-lg font-semibold text-gray-800">Send Approved Template</h3>
 
         <div className="mt-4 grid grid-cols-1 gap-4">
           <label className="text-sm text-gray-700">
@@ -38,7 +37,6 @@ export default function SendMessagePanel() {
         </div>
       </section>
 
-      <BulkSender />
     </div>
   );
 }

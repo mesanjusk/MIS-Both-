@@ -87,7 +87,7 @@ const Scheduler = require("./routes/Scheduler");
 const Stock = require("./routes/Stock");
 const { initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
 const { initAttendanceReminderScheduler } = require("./services/attendanceReminderScheduler");
-const { getAnalytics, dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
+const { dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
 const { initSocket } = require("./socket");
 const DiaryDraft = require("./routes/DiaryDraft");
 const ChatgptDiary = require("./routes/ChatgptDiary");
@@ -268,7 +268,6 @@ app.use("/api", Chat);
 
 // ---------- WhatsApp webhook (no auth — Meta calls this directly) ----------
 app.use("/webhook", webhookRouter);
-app.get("/analytics", requireAuth, getAnalytics);
 
 // ---------- Legacy path redirects (308 permanent) ----------
 // These keep old clients working while you migrate them to /api/* paths.

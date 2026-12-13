@@ -18,35 +18,6 @@ const buildPhoneVariants = (value = '') => {
  */
 router.use(requireAuth);
 
-router.get('/chatlist', async (_req, res) => {
-  try {
-    const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-    const messages = await Message.find({ createdAt: { $gte: since }, source: { $nin: ['INSTAGRAM_DM', 'LEADS_CALL_IMPORT'] } }).sort({ timestamp: -1, time: -1, createdAt: -1 }).lean();
-    const numberSet = new Set();
-
-    messages.forEach((message) => {
-      const from = normalizeDigits(message?.from);
-      const to = normalizeDigits(message?.to);
-      if (message?.fromMe || message?.direction === 'outgoing') {
-        if (to) numberSet.add(to.slice(-10));
-      } else if (from) {
-        numberSet.add(from.slice(-10));
-      }
-    });
-
-    const numbers = [...numberSet].filter(Boolean);
-    const phoneRegexes = numbers.map((num) => new RegExp(`${num}$`));
-    const customers = phoneRegexes.length
-      ? await Customer.find({ Mobile_number: { $in: phoneRegexes } }).lean()
-      : [];
-
-    return res.json({ success: true, list: customers });
-  } catch (err) {
-    logger.error('Error in /chatlist:', err);
-    return res.status(500).json({ success: false, error: 'Failed to load chat list' });
-  }
-});
-
 /**
  * GET /messages/:number
  * Returns WhatsApp messages for a phone number.

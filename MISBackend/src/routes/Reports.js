@@ -22,8 +22,6 @@ const {
   isGranularity,
   reportOffsetMinutes,
   toDateInputValue,
-  RANGE_PRESETS,
-  GRANULARITIES,
 } = require('../utils/reportPeriods');
 const {
   loadReportData,
@@ -142,17 +140,6 @@ router.get('/admin/:report', async (req, res) => {
     logger.error({ err: error, report }, 'admin business report failed');
     return res.status(500).json({ success: false, message: 'Could not build the report.' });
   }
-});
-
-/** What the filter bar offers, so the client does not hard-code the list. */
-router.get('/admin-options', (_req, res) => {
-  res.json({
-    success: true,
-    reports: REPORTS,
-    presets: RANGE_PRESETS,
-    granularities: GRANULARITIES,
-    offsetMinutes: reportOffsetMinutes(),
-  });
 });
 
 module.exports = router;

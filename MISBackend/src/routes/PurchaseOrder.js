@@ -5,6 +5,7 @@ const router  = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const Counter  = require('../repositories/counter');
 const PurchaseOrder = require('../repositories/purchaseOrder');
+const Orders = require('../repositories/order');
 const Transaction   = require('../repositories/transaction');
 const Accounts      = require('../repositories/accounts');
 const VendorMaster  = require('../repositories/vendorMaster');
@@ -187,14 +188,6 @@ async function syncVendorLedgerEntry(po, { total, postedAt, transactionUuid = ''
   );
 }
 
-/** Parse "DD.MM.YYYY" from a notes string into a UTC midnight Date. */
-function parseDateFromNotes(notes = '') {
-  const m = String(notes).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-  if (!m) return null;
-  const d = new Date(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
 router.use(requireAuth);
 
 // POST /api/purchase-order/create
@@ -280,27 +273,6 @@ router.get('/list', async (req, res) => {
     const rows = await PurchaseOrder.find(filter).sort({ PO_Number: 1 }).lean();
     res.json({ success: true, result: rows });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// POST /api/purchaseorder/backfill-dates — one-time migration to set poDate from notes
-router.post('/backfill-dates', requireAdmin, async (req, res) => {
-  try {
-    const pos = await PurchaseOrder.find({ poDate: null }).lean();
-    let updated = 0;
-    for (const po of pos) {
-      const poDate = parseDateFromNotes(po.notes || '');
-      if (!poDate) continue;
-      await PurchaseOrder.collection.updateOne(
-        { _id: po._id },
-        { $set: { poDate, createdAt: poDate } }
-      );
-      updated++;
-    }
-    res.json({ success: true, updated, total: pos.length });
-  } catch (error) {
-    logger.error('Backfill dates failed', error);
     res.status(500).json({ success: false, message: error.message });
   }
 });

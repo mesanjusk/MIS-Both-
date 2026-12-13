@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, IconButton,
-  InputAdornment, LinearProgress, Paper, Stack, Table, TableBody, TableCell,
+  InputAdornment, Paper, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
@@ -9,11 +9,8 @@ import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
-import SyncRoundedIcon from '@mui/icons-material/SyncRounded';
 import axios from '../apiClient.js';
 import { toast } from '../Components/Toast';
-import { FEATURE_TOGGLE_KEYS } from '../constants/featureToggles';
-import { usePageToggles } from '../hooks/usePageToggles';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
@@ -42,8 +39,6 @@ function buildWhatsAppText(inv) {
 }
 
 export default function InvoicesList() {
-  const { isApiDisabled, togglesLoaded } = usePageToggles();
-  const migrationEnabled = togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.PUBLIC_INVOICE_MIGRATION);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [backendDown, setBackendDown] = useState(false);
@@ -51,8 +46,6 @@ export default function InvoicesList() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [preview, setPreview] = useState(null);
-  const [migrating, setMigrating] = useState(false);
-  const [migrateResult, setMigrateResult] = useState(null);
   const LIMIT = 50;
 
   const load = useCallback(async (q = search, pg = page) => {
@@ -79,24 +72,6 @@ export default function InvoicesList() {
   }, []);
 
   useEffect(() => { load('', 1); }, [load]);
-
-  const handleMigrate = async () => {
-    setMigrating(true);
-    setMigrateResult(null);
-    try {
-      const res = await axios.post('/api/public-invoices/migrate');
-      if (res.data?.success) {
-        const { migrated, skipped, total: tot } = res.data.result;
-        setMigrateResult({ migrated, skipped, total: tot });
-        toast.success(`Migrated ${migrated} invoices!`);
-        load('', 1);
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Migration failed');
-    } finally {
-      setMigrating(false);
-    }
-  };
 
   const handleSearch = (e) => {
     const v = e.target.value;
@@ -131,19 +106,6 @@ export default function InvoicesList() {
           <Typography variant="body2" color="text.secondary">{total} total — click any row to preview</Typography>
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          {migrationEnabled ? (
-            <Button
-              size="small"
-              variant="outlined"
-              color="warning"
-              startIcon={migrating ? <CircularProgress size={14} /> : <SyncRoundedIcon fontSize="small" />}
-              onClick={handleMigrate}
-              disabled={migrating}
-              sx={{ borderRadius: 2, textTransform: 'none' }}
-            >
-              {migrating ? 'Migrating…' : 'Sync Existing Orders'}
-            </Button>
-          ) : null}
           <TextField
             size="small"
             placeholder="Search order # or customer…"
@@ -166,15 +128,6 @@ export default function InvoicesList() {
         </Alert>
       )}
 
-      {/* Migration result */}
-      {migrationEnabled && migrateResult && (
-        <Alert severity="success" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setMigrateResult(null)}>
-          Migration complete — <strong>{migrateResult.migrated}</strong> invoices created,{' '}
-          <strong>{migrateResult.skipped}</strong> already existed (out of {migrateResult.total} invoiced orders).
-        </Alert>
-      )}
-
-      {migrationEnabled && migrating && <LinearProgress color="warning" sx={{ mb: 1, borderRadius: 1 }} />}
 
       <Paper variant="outlined" sx={{ borderRadius: 3 }}>
         <TableContainer>

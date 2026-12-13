@@ -7,10 +7,7 @@ const { requireAuth } = require('../middleware/auth');
 const {
   getDashboardSummary,
   getOutstandingSummary,
-  getStuckOrders,
-  getDailyCashPosition,
   getCustomerAging,
-  getCashBookSummary,
 } = require('../controllers/dashboardSummaryController');
 const logger = require('../utils/logger');
 
@@ -44,54 +41,7 @@ function getRange(period) {
 
 router.get('/summary', getDashboardSummary);
 router.get('/outstanding-summary', getOutstandingSummary);
-router.get('/stuck-orders', getStuckOrders);
-router.get('/daily-cash-position', getDailyCashPosition);
 router.get('/customer-aging', getCustomerAging);
-router.get('/cash-book-summary', getCashBookSummary);
-
-router.get('/bank-book-summary', async (_req, res) => {
-  try {
-    const now = new Date();
-    const fyYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-    const fyStart = new Date(`${fyYear}-04-01T00:00:00.000Z`);
-
-    const result = await Transaction.aggregate([
-      { $match: { Transaction_date: { $gte: fyStart } } },
-      { $unwind: '$Journal_entry' },
-      {
-        $addFields: {
-          acctKey: {
-            $toLower: {
-              $trim: {
-                input: { $toString: { $ifNull: ['$Journal_entry.Account_id', { $ifNull: ['$Journal_entry.Account', ''] }] } }
-              }
-            }
-          }
-        }
-      },
-      { $match: { acctKey: 'bank' } },
-      {
-        $group: {
-          _id: null,
-          total: {
-            $sum: {
-              $cond: [
-                { $eq: [{ $toLower: { $toString: '$Journal_entry.Type' } }, 'debit'] },
-                { $ifNull: ['$Journal_entry.Amount', 0] },
-                { $multiply: [-1, { $ifNull: ['$Journal_entry.Amount', 0] }] }
-              ]
-            }
-          }
-        }
-      }
-    ]);
-
-    res.json({ closingBalance: result[0]?.total || 0, lastTransactionTime: new Date() });
-  } catch (err) {
-    logger.error('bank-book-summary error:', err);
-    res.status(500).json({ success: false, message: 'Failed to load bank book summary' });
-  }
-});
 
 router.get('/trial-balance', async (_req, res) => {
   try {

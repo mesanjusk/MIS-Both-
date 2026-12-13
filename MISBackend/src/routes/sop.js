@@ -8,9 +8,7 @@ const {
   getDailyStatusForUser,
   markComplete,
   markSkipped,
-  seedDefaultTasks,
   SOPTask,
-  SOPCompletion,
 } = require('../services/sopService');
 const { OWNERSHIP_FIELDS } = require('../constants/ownership');
 const User = require('../repositories/users');
@@ -257,28 +255,6 @@ router.patch('/handovers/:id/review', requireAuth, requireAdmin, async (req, res
     if (!record) return res.status(404).json({ success: false, message: 'Pending handover not found' });
     return res.json({ success: true, result: record });
   } catch (error) { return next(error); }
-});
-
-// POST /api/sop/seed — seed default tasks (admin, only when collection is empty)
-router.post('/seed', requireAuth, requireAdmin, async (req, res, next) => {
-  try {
-    const result = await seedDefaultTasks();
-    res.json({ success: true, ...result });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// DELETE /api/sop/completions — clear today's completions for a group (admin utility)
-router.delete('/completions', requireAuth, async (req, res, next) => {
-  try {
-    const { date } = req.query;
-    const queryDate = date ? new Date(date) : new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
-    const result = await SOPCompletion.deleteMany({ date: queryDate });
-    res.json({ success: true, deleted: result.deletedCount });
-  } catch (err) {
-    next(err);
-  }
 });
 
 module.exports = router;

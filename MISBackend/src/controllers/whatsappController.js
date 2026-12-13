@@ -379,7 +379,6 @@ const handleWhatsAppAttendanceInteraction = async (payload) => {
   }
 };
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const dispatchTextMessage = async ({ to, body }) => {
   const normalizedTo = toWhatsApp(to);
@@ -648,12 +647,6 @@ const processIncomingMediaMessage = async ({ messageRecordId, mediaId }) => {
   }
 };
 
-const normalizeTemplateLanguage = (language) => {
-  const value = String(language || '').trim();
-  if (!value) return 'en_US';
-  return value.includes('_') ? value : value.toLowerCase() === 'en' ? 'en_US' : value;
-};
-
 const sendTemplate = asyncHandler(async (req, res) => {
   const {
     to,
@@ -750,7 +743,7 @@ const sendMessage = asyncHandler(async (req, res) => {
   let data;
 
   if (!MESSAGE_TYPES.has(String(type))) {
-    throw new AppError('Unsupported type. Use text, image, document, template or flow', 400);
+    throw new AppError('Unsupported type. Use text, image, document or template', 400);
   }
 
   if (type === 'text') {
@@ -783,24 +776,8 @@ const sendMessage = asyncHandler(async (req, res) => {
       language: req.body.language || 'en_US',
       Components: Array.isArray(req.body.Components) ? req.body.Components : [],
     });
-  } else if (type === 'flow') {
-    const flowId = String(req.body.flowId || '').trim();
-    if (!flowId) throw new AppError('flowId is required for flow type', 400);
-
-    data = await dispatchFlowMessage({
-      to,
-      flowId,
-      flowToken: req.body.flowToken || '',
-      flowCta: req.body.flowCta || 'Open Form',
-      screen: req.body.screen || '',
-      data:
-        req.body.data && typeof req.body.data === 'object'
-          ? req.body.data
-          : {},
-      mode: req.body.mode || 'published',
-    });
   } else {
-    throw new AppError('Unsupported type. Use text, image, document, template or flow', 400);
+    throw new AppError('Unsupported type. Use text, image, document or template', 400);
   }
 
   return res.status(200).json({ success: true, data });

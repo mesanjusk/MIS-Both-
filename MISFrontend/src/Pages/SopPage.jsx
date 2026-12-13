@@ -7,11 +7,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import DownloadingIcon from '@mui/icons-material/Downloading';
 import { PageContainer, SectionCard } from '../Components/ui';
 import axios from '../apiClient';
-import { FEATURE_TOGGLE_KEYS } from '../constants/featureToggles';
-import { usePageToggles } from '../hooks/usePageToggles';
 import { fetchResponsibilities } from '../services/operationsService';
 import { OWNERSHIP_SLOTS, ownerRoleLabel } from '../constants/operations';
 
@@ -68,14 +65,11 @@ const EMPTY_FORM = {
 };
 
 export default function SopPage() {
-  const { isApiDisabled, togglesLoaded } = usePageToggles();
-  const seedEnabled = togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.SOP_SEED);
   const [tasks, setTasks] = useState([]);
   const [userGroups, setUserGroups] = useState([]);
   const [responsibilities, setResponsibilities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -219,24 +213,6 @@ export default function SopPage() {
     }
   };
 
-  const handleSeed = async () => {
-    setSeeding(true);
-    setError('');
-    try {
-      const res = await axios.post('/api/sop/seed');
-      if (res.data.seeded) {
-        setSuccess(`Loaded ${res.data.count} default SOP tasks`);
-        fetchTasks();
-      } else {
-        setError(res.data.message || 'Tasks already exist');
-      }
-    } catch {
-      setError('Failed to seed tasks');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   const selectedResponsibility = useMemo(
     () => responsibilities.find((item) => item.responsibility_uuid === form.responsibility_uuid) || null,
     [responsibilities, form.responsibility_uuid],
@@ -333,17 +309,6 @@ export default function SopPage() {
           label={<Typography variant="body2">Show inactive</Typography>}
         />
         <Box sx={{ flex: 1 }} />
-        {seedEnabled ? (
-          <Button
-            startIcon={<DownloadingIcon />}
-            variant="outlined"
-            size="small"
-            onClick={handleSeed}
-            disabled={seeding}
-          >
-            Load Default SOP Tasks
-          </Button>
-        ) : null}
         <Button startIcon={<AddIcon />} variant="contained" size="small" onClick={openAdd}>
           Add Task
         </Button>

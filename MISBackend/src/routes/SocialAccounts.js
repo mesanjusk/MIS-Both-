@@ -10,8 +10,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireSocialPermission } = require('../middleware/socialAuthorize');
 const SocialAccount = require('../repositories/SocialAccount');
 const AppError = require('../utils/AppError');
-const { SOCIAL_PLATFORMS } = require('../constants/social');
-const { getProvider, providers } = require('../services/social/providers');
+const { getProvider } = require('../services/social/providers');
 const { recordAuditEvent } = require('../services/social/socialAuditLogService');
 
 router.use(requireAuth);
@@ -24,35 +23,6 @@ router.get('/', requireSocialPermission('socialView'), async (req, res, next) =>
     if (req.query.status) filter.status = req.query.status;
     const accounts = await SocialAccount.find(filter).sort({ platform: 1, createdAt: -1 });
     res.json({ success: true, data: accounts.map((a) => a.toSafeJSON()) });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// GET /api/social/accounts/platform-status — one row per supported platform for the dashboard
-router.get('/platform-status', requireSocialPermission('socialView'), async (req, res, next) => {
-  try {
-    const accounts = await SocialAccount.find({}).lean();
-
-    const rows = SOCIAL_PLATFORMS.map((platform) => {
-      const platformAccounts = accounts.filter((a) => a.platform === platform);
-      const configured = providers[platform]?.isConfigured?.() ?? false;
-      let status = 'NOT_CONFIGURED';
-      if (configured) {
-        if (!platformAccounts.length) status = 'DISCONNECTED';
-        else if (platformAccounts.some((a) => a.status === 'CONNECTED')) status = 'CONNECTED';
-        else status = platformAccounts[0].status;
-      }
-      return {
-        platform,
-        configured,
-        status,
-        accountCount: platformAccounts.length,
-        accounts: platformAccounts.map((a) => ({ id: a._id, name: a.name, status: a.status })),
-      };
-    });
-
-    res.json({ success: true, data: rows });
   } catch (error) {
     next(error);
   }

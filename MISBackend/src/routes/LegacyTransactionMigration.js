@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { requireAuth } = require('../middleware/auth');
 const { requireAdminOrOwner } = require('../middleware/authorize');
-const { auditLegacyTransactions, migrateLegacyTransactions, cleanupDuplicateLegacyImports, financialYearSummary, getLegacyTransactionDetail } = require('../services/legacyTransactionMigrationService');
+const { auditLegacyTransactions, migrateLegacyTransactions, cleanupDuplicateLegacyImports, getLegacyTransactionDetail } = require('../services/legacyTransactionMigrationService');
 
 router.use(requireAuth);
 router.use(requireAdminOrOwner);
@@ -13,14 +13,6 @@ router.get('/audit', async (_req, res) => {
     return res.json({ success: true, result: await auditLegacyTransactions() });
   } catch (error) {
     return res.status(error.statusCode || 500).json({ success: false, message: error.message || 'Could not audit legacy transactions', result: error.audit || null });
-  }
-});
-
-router.get('/financial-years', async (_req, res) => {
-  try {
-    return res.json({ success: true, result: await financialYearSummary() });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message || 'Could not load financial-year summary' });
   }
 });
 

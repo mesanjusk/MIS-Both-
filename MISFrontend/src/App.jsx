@@ -166,7 +166,7 @@ export default function App() {
 
             <Route path={ROUTES.ATTENDANCE} element={withSuspense(<AllAttandance />)} />
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
-            <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={adminOnly(<AttendanceReport />)} />
+            <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={<Navigate to={ROUTES.ATTENDANCE_REPORT} replace />} />
             <Route path={ROUTES.PENDING_TASKS} element={adminOnly(<PendingTasks />)} />
             <Route path={ROUTES.MY_TASKS} element={withSuspense(<UserTask />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
@@ -237,7 +237,7 @@ export default function App() {
             <Route path={ROUTES.REPORTS_ORDERS_LIST} element={adminOnly(<AllOrdersList />)} />
             <Route path={ROUTES.WEBSITE_ORDERS} element={adminOnly(<WebsiteOrders />)} />
             <Route path="/reports/delivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
-            <Route path="/allDelivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
+            <Route path="/allDelivery" element={<Navigate to="/reports/delivery" replace />} />
             <Route path={ROUTES.LEDGER} element={accountsOnly(<Ledger />)} />
             <Route path={ROUTES.ALL_TRANSACTION} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
             <Route path={ROUTES.REPORTS_TRANSACTIONS} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
@@ -251,14 +251,14 @@ export default function App() {
             <Route path={ROUTES.AGING_REPORT} element={accountsOnly(<AgingReport />)} />
             <Route path={ROUTES.OUTSTANDING_REPORT} element={accountsOnly(<OutstandingReport />)} />
             <Route path="/reports/customers" element={adminOnly(<CustomerReport />)} />
-            <Route path="/customerReport" element={adminOnly(<CustomerReport />)} />
+            <Route path="/customerReport" element={<Navigate to="/reports/customers" replace />} />
             <Route path={ROUTES.PAYMENT_REPORT} element={accountsOnly(<PaymentReport />)} />
             <Route path="/reports/items" element={adminOnly(<ItemReport />)} />
-            <Route path="/itemReport" element={adminOnly(<ItemReport />)} />
+            <Route path="/itemReport" element={<Navigate to="/reports/items" replace />} />
             <Route path="/reports/tasks" element={adminOnly(<TaskReport />)} />
-            <Route path="/taskReport" element={adminOnly(<TaskReport />)} />
+            <Route path="/taskReport" element={<Navigate to="/reports/tasks" replace />} />
             <Route path="/reports/users" element={adminOnly(<UserReport />)} />
-            <Route path="/userReport" element={adminOnly(<UserReport />)} />
+            <Route path="/userReport" element={<Navigate to="/reports/users" replace />} />
             <Route path={ROUTES.REPORTS_TEAM} element={adminOnly(<TeamReport />)} />
             <Route path={ROUTES.REPORTS_BUSINESS} element={adminOnly(<BusinessReports />)} />
             <Route path={ROUTES.REPORTS_API_PERFORMANCE} element={adminOnly(<ApiPerformance />)} />

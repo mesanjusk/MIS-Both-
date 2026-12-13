@@ -1,0 +1,3073 @@
+{
+  "generated": "2026-12-13",
+  "branch": "refactor/mis-core-cleanup",
+  "baseCommit": "011ed37f1ce87f31cec50ec5372e54ea8f0ecd9d",
+  "features": [
+    {
+      "feature": "Social media publishing (posts, calendar, library, approvals, queue, analytics, campaigns)",
+      "status": "removed",
+      "notes": "Historical social_* collections kept."
+    },
+    {
+      "feature": "LinkedIn, YouTube, TikTok providers and OAuth",
+      "status": "removed"
+    },
+    {
+      "feature": "Instagram connection (Leads DM sync)",
+      "status": "retained",
+      "notes": "Minimal Meta connection kept because Leads reads Instagram DMs."
+    },
+    {
+      "feature": "WhatsApp broadcast (bulk sender, CSV import)",
+      "status": "removed",
+      "notes": "Moved to MetaBSP."
+    },
+    {
+      "feature": "WhatsApp general scheduled messages",
+      "status": "removed",
+      "notes": "Nothing in MIS created them; scripts/report-pending-scheduled-messages.js lists leftovers."
+    },
+    {
+      "feature": "WhatsApp auto replies, catalog chatbot sessions",
+      "status": "removed",
+      "notes": "Includes the generic acknowledgement reply."
+    },
+    {
+      "feature": "WhatsApp Flow Builder and Flow sending",
+      "status": "removed"
+    },
+    {
+      "feature": "WhatsApp analytics",
+      "status": "removed"
+    },
+    {
+      "feature": "WhatsApp inbox, templates, transactional sends, order/customer commands, webhooks, action log, health",
+      "status": "retained"
+    },
+    {
+      "feature": "Task digest, owner summary, proof follow-up, attendance reminders, payment reminders",
+      "status": "retained"
+    },
+    {
+      "feature": "Office AI assistant",
+      "status": "removed"
+    },
+    {
+      "feature": "Customer AI insights panel",
+      "status": "removed",
+      "notes": "Enquiry parse and quote moved to Leads."
+    },
+    {
+      "feature": "Order intake AI, bank entry recognition, lead processing, diary upload/OCR, ChatGPT diary",
+      "status": "retained",
+      "notes": "Shared Gemini call now in services/aiAssistService.js."
+    },
+    {
+      "feature": "Legacy report paths (/customerReport, /itemReport, /taskReport, /userReport, /allDelivery, /Attendance-Report)",
+      "status": "consolidated",
+      "notes": "Redirect to canonical pages."
+    },
+    {
+      "feature": "One-time migrations over HTTP",
+      "status": "consolidated",
+      "notes": "Moved to scripts/one-time/."
+    },
+    {
+      "feature": "Orders workflow, accounting, products/website, employees/admin, PWA, Android workflow app",
+      "status": "retained"
+    }
+  ],
+  "endpointSummary": {
+    "before": 493,
+    "after": 417,
+    "removedOrMoved": 78,
+    "added": [
+      "POST /api/leads/ai/parse-enquiry",
+      "POST /api/leads/ai/prepare-quote"
+    ],
+    "retainedByClassification": {
+      "KEEP": 366,
+      "PROTECTED MAINTENANCE": 19,
+      "REQUIRES REVIEW": 9,
+      "EXTERNAL DEPENDENCY": 23
+    },
+    "removedByClassification": {
+      "CONSOLIDATE": 6,
+      "REMOVE": 72
+    }
+  },
+  "removedEndpoints": [
+    {
+      "method": "GET",
+      "endpoint": "/api/accounts/fix-opening-balance-uuid",
+      "classification": "CONSOLIDATE",
+      "reason": "One-time migration; now scripts/one-time/fix-opening-balance-uuid.js (dry run by default)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/admin/legacy-transactions/financial-years",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/chatlist",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/GetLinkedCustomerIds",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/bank-book-summary",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/cash-book-summary",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/daily-cash-position",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/stuck-orders",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/auto-intake/coverage",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/rename-print-file",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/unmatched",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/flows",
+      "classification": "REMOVE",
+      "reason": "Flow Builder removed (automation moved to MetaBSP)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/flows",
+      "classification": "REMOVE",
+      "reason": "Flow Builder removed (automation moved to MetaBSP)."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/flows/:id",
+      "classification": "REMOVE",
+      "reason": "Flow Builder removed (automation moved to MetaBSP)."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/flows/:id",
+      "classification": "REMOVE",
+      "reason": "Flow Builder removed (automation moved to MetaBSP)."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/flows/toggle/:id",
+      "classification": "REMOVE",
+      "reason": "Flow Builder removed (automation moved to MetaBSP)."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/note/addNote",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/office-ai/ask",
+      "classification": "REMOVE",
+      "reason": "Office AI assistant removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/office-ai/brief",
+      "classification": "REMOVE",
+      "reason": "Office AI assistant removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/office-ai/customer/parse",
+      "classification": "CONSOLIDATE",
+      "reason": "Moved unchanged to POST /api/leads/ai/parse-enquiry (lead processing)."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/office-ai/customer/quote",
+      "classification": "CONSOLIDATE",
+      "reason": "Moved unchanged to POST /api/leads/ai/prepare-quote (lead processing)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/office-ai/status",
+      "classification": "REMOVE",
+      "reason": "Office AI assistant removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/CheckCustomer/:customerUuid",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/CheckMultipleCustomers",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/all-data",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/allvendors",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/allvendors-raw",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/design-unassigned",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/orders/:orderId/steps/:stepId/assign-vendor",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/reports/planning",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/reports/vendor-missing",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/public-invoices/migrate",
+      "classification": "CONSOLIDATE",
+      "reason": "One-time migration; now scripts/one-time/create-public-invoices.js."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/purchaseorder/backfill-dates",
+      "classification": "CONSOLIDATE",
+      "reason": "One-time migration; now scripts/one-time/backfill-po-dates.js."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/reports/admin-options",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/accounts/platform-status",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/analytics",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/analytics/refresh",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/assets",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/assets",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/assets/:id",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/social/assets/:id",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/calendar",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/campaigns",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/campaigns",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/overview",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/posts",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/social/posts/:id",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/social/posts/:id",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/posts/:id",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/approve",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/cancel",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/publish",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/reject",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/retry",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/schedule",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/posts/:id/submit",
+      "classification": "REMOVE",
+      "reason": "Social media publishing module removed."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/sop/completions",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sop/seed",
+      "classification": "CONSOLIDATE",
+      "reason": "Initial setup; now scripts/one-time/seed-sop-tasks.js."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/transaction/distinctPaymentModes",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/transaction/duplicate-events",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/usergroup/getGroup/:userGroup",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/users/GetLoggedInUser",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/users/getUserByName/:username",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/GetVendorList",
+      "classification": "REMOVE",
+      "reason": "No caller in MIS, the Android workflow app (WebView of MIS) or the Windows file opener; superseded by current screens."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/accounts",
+      "classification": "REMOVE",
+      "reason": "Stub account-management endpoints with no implementation or caller."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/whatsapp/accounts/:id",
+      "classification": "REMOVE",
+      "reason": "Stub account-management endpoints with no implementation or caller."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/analytics",
+      "classification": "REMOVE",
+      "reason": "WhatsApp analytics removed (moved to MetaBSP)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/auto-replies",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/auto-reply",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/auto-reply",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/auto-reply-rules",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/whatsapp/auto-reply/:id",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/whatsapp/auto-reply/:id",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/whatsapp/auto-reply/:id/toggle",
+      "classification": "REMOVE",
+      "reason": "Auto replies removed (moved to MetaBSP)."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/embedded-signup/exchange-code",
+      "classification": "REMOVE",
+      "reason": "Stub account-management endpoints with no implementation or caller."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/manual-connect",
+      "classification": "REMOVE",
+      "reason": "Stub account-management endpoints with no implementation or caller."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-flow",
+      "classification": "REMOVE",
+      "reason": "WhatsApp Flow sending removed (moved to MetaBSP)."
+    }
+  ],
+  "retainedEndpoints": [
+    {
+      "method": "GET",
+      "endpoint": "/api/accounts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/accounts/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/accounts/opening-balance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/accounts/opening-balance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/accounts/opening-balance/:accountUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/accounts/opening-balance/bulk",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/activity-log",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/activity-log/logout",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/activity-log/page",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/admin/legacy-transactions/audit",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/admin/legacy-transactions/cleanup-duplicates",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/admin/legacy-transactions/inspect/:sourceKey/:legacyId",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/admin/legacy-transactions/migrate",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/audit",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/history",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/review/:category",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/api-usage/database-integrity/review/:category/resolve",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/review/accounting-ledger-options",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/review/item-options",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/review/ledger-options",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/database-integrity/review/party-ledger-options",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/api-usage/database-integrity/safe-fix",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/report",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/api-usage/toggle",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/api-usage/toggles",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/assignees",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/assignees/:type/:id/report",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/attendance/addAttendance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/attendance/GetAttendanceList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/attendance/getLastIn/:userName",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; may be used by an attendance device or MetaBSP."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/attendance/getTodayAttendance/:userName",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/attendance/setAttendanceState",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; may be used by an attendance device or MetaBSP."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/bank-statement",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/bank-statement/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/bank-statement/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/:uuid/ai-suggestions",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/bank-statement/:uuid/entry/:entryUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/:uuid/entry/:entryUuid/confirm",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/bank-statement/:uuid/ledger-account",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/:uuid/repair-import-directions",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/:uuid/sync-ledger",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/ai-review-existing",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/bank-statement/by-date",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/bank-statement/ledger-accounts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/bank-statement/reconciliation-status",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Integrity check or recovery tooling."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/upload-csv",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/bank-statement/upload-pdf",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/:orderUuid/delivered",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/:orderUuid/payment",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/:orderUuid/ready",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/:orderUuid/stage",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/:orderUuid/vendor",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/intake-draft",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/orders/quick",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/business-control/summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/business-control/vendors/:vendorId/payment",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/business-profile",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/business-profile",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/calllogs/addCallLog",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/contacts",
+      "classification": "REQUIRES REVIEW",
+      "reason": "May be used by the public website."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/contacts/:phone",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/contacts/:phone",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customer/by-number/:number",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; may be used by MetaBSP or another WhatsApp tool."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/customergroup/addCustomergroup",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customergroup/GetCustomergroupList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/:id/timeline",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/customers/:uuid/email",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/customers/addCustomer",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/checkDuplicateName",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/customers/DeleteCustomer/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/GetCustomerList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/GetCustomerReport",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/customers/GetCustomersList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/customers/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/:period",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/customer-aging",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/outstanding-summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dashboard/trial-balance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/assign",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/auto-intake",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/design-files/auto-intake",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/auto-intake/customer",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/auto-scan-link",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/auto-temp-orders",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/cleanup-print-folders",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Repeatable repair or setup tool; switched off by default, admin only."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/config-check",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/confirm-final",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/confirm-stage-shortcuts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/confirm-stage-shortcuts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/create-file",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/create-print-job",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/customer-account",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/draft-customer-account",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/link-order",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/move-to-print",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/order/:orderUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/orders/search",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/pending",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/proof-response",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/rename-file",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/renumber",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Repeatable repair or setup tool; switched off by default, admin only."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/scan",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/design-files/scan-archive",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/send-proof",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/temp-orders",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Repeatable repair or setup tool; switched off by default, admin only."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/update-print-job",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/design-files/validate-print-jobs",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/diary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/diary/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/diary/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/diary/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/:uuid/confirm",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/:uuid/entry",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/diary/:uuid/entry/:entryUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/:uuid/reopen",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/chatgpt-draft",
+      "classification": "REQUIRES REVIEW",
+      "reason": "ChatGPT diary helper; no direct caller found, kept because ChatGPT diary is retained."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/create",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/diary/ledger",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/diary/ledger-dates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/upload-csv",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/diary/upload-image",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/drive-folder-report/browse",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/drive-folder-report/scan",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/drive-folder-report/scan/:jobId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/enquiry/:id/review",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/enquiry/addEnquiry",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; the public website may post enquiries here."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/enquiry/quick-log",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/enquiry/unreviewed",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/accounts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/gmail/accounts/:accountId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/auth-url",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/callback",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/history",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent/accounts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/gmail/print-sent/accounts/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/gmail/print-sent/accounts/:id/sync",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/gmail/print-sent/accounts/connect",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/gmail/print-sent/bulk-receive",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent/folders",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent/messages",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/gmail/print-sent/messages/:id/attachments/:index",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent/recipients",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/gmail/print-sent/recipients",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/print-sent/whatsapp-vendors",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/gmail/print-sent/whatsapp-vendors",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/gmail/print-sent/whatsapp-vendors/:phone",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/gmail/send",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/gmail/stats",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/google-drive/auth-url",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/google-drive/callback",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/google-drive/connect",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/google-drive/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/itemgroup/addItemgroup",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/itemgroup/GetItemgroupList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/itemgroup/rate-categories",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/itemgroup/rate-categories",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/itemgroup/rate-categories/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/itemgroup/rate-categories/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/items/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/items/addItem",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/items/Delete/:itemId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/items/GetItemList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/items/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/leads",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/ai/parse-enquiry",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/ai/prepare-quote",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/classify",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/classify-batch",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/import-calls",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/import-vcf",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/leads/link-instagram",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/leads/link-instagram/:instagramId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/manual",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/leads/name",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/leads/sync-instagram",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/messages/:number",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/mobile-visibility",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/mobile-visibility",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/network-files/printing-preview/:orderNumber",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/network-files/resolve",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/network-files/settings",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/network-files/settings",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/note/:Order_uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/audit",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/daily-report",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/operations/daily-tasks/generate",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/escalations",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/me",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/my-tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/responsibilities",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/operations/responsibilities",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/operations/responsibilities/:responsibilityUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/responsibilities/:responsibilityUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/operations/seed",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Repeatable repair or setup tool; switched off by default, admin only."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/settings",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/settings/departments",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/settings/priority-levels",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/settings/stage-responsibilities",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/settings/store",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/settings/virtual-operators",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/operations/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/operations/tasks/:taskUuid/handover",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/operations/tasks/:taskUuid/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/team-status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/users",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/users/:userUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/users/:userUuid/operations",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/operations/users/:userUuid/state",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/operations/validate",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/:id/assign",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/:id/lifecycle",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/:id/stage",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/:id/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/addOrder",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/addStatus",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/orders/bills/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/bills/:id/manual-confirmation",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/bills/:id/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/GetBillList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/GetBillListPaged",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/GetDeliveredList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/GetOrderList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/GetPendingBills",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/orders/:orderId/steps",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/orders/:orderId/steps/:stepId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/orders/orders/:orderId/workrows/:workRowId/consume",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/reports/order-ledger",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/steps/toggle",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/tasks/bulk-stage",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/tasks/mine",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/tasks/overview",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/orders/tasks/queue",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/orders/updateDelivery/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/orders/updateOrder/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/orders/updateStatus",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/orders/updateStatus/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/payment_mode/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/payment_mode/addPayment",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/payment_mode/DeletePayment/:paymentUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/payment_mode/GetPaymentList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/payment_mode/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/paymentfollowup/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/paymentfollowup/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/paymentfollowup/:id/call",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/paymentfollowup/:id/send-reminder",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/paymentfollowup/:id/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/paymentfollowup/add",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/paymentfollowup/balance/:customerUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/paymentfollowup/list",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/paymentfollowup/send-overdue-reminders",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; may be triggered by an external scheduler."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/priority/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/priority/addPriority",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/priority/DeletePriority/:priorityUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/priority/GetPriorityList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/priority/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/public-invoices",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/public-invoices",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/public-invoices/:shareToken/pdf",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/public-invoices/by-order/:orderNumber",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/public-invoices/by-transaction/:transactionUuid",
+      "classification": "REQUIRES REVIEW",
+      "reason": "No MIS caller; may be used by shared invoice links."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/public-invoices/p/:shareToken",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/public-invoices/receipt",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/public-invoices/statement",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/purchaseorder/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/purchaseorder/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/purchaseorder/:id/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/purchaseorder/backfill-postings",
+      "classification": "PROTECTED MAINTENANCE",
+      "reason": "Repeatable repair or setup tool; switched off by default, admin only."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/purchaseorder/create",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/purchaseorder/list",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/purchaseorder/printing-invoice",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rate-cards",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/rate-cards",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/rate-cards/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rate-cards/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/rate-cards/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rate-cards/wedding-cards",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/rate-cards/wedding-cards",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/rate-cards/wedding-cards/:brand/:code",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/rate-cards/wedding-cards/:brand/:code",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/rate-cards/wedding-cards/:brand/:code/images",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/rate-cards/wedding-cards/:brand/:code/images/:index",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/rate-cards/wedding-cards/bulk",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/rate-cards/wedding-cards/bulk-rows",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rate-cards/wedding-cards/quote",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rate-cards/wedding-cards/subcategories",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/rate-cards/wedding-cards/subcategories",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/rate-cards/wedding-cards/subcategories/:code",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/rate-cards/wedding-cards/subcategories/:code",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/reports/admin/:report",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sanjusk/config",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/sanjusk/config",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/sanjusk/config/key",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/sanjusk/config/webhook-secret",
+      "classification": "REQUIRES REVIEW",
+      "reason": "Configuration endpoint; may be used during SanjuSK setup."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sanjusk/messages",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sanjusk/send-test",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sanjusk/templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sanjusk/test",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/scheduler/send-digest",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/accounts",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/accounts/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/accounts/:id/disconnect",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/social/accounts/:id/validate",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/providers/:provider/callback",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/providers/:provider/connect",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/social/providers/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sop/complete",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sop/daily",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sop/daily/me",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sop/handover",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sop/handovers",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/sop/handovers/:id/review",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sop/skip",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/sop/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/sop/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/sop/tasks/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/sop/tasks/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/stock/summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/taskgroup/addTaskgroup",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/taskgroup/GetTaskgroupList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/tasks",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/tasks/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/tasks/addTask",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/tasks/Delete/:taskId",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/tasks/GetTaskList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/tasks/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/transaction",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/transaction/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/transaction/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/transaction/:uuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/transaction/:uuid/description",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/transaction/addTransaction",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/transaction/outstanding-summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/transaction/statement-invoice-details",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/upi/payments",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/upi/payments/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/upi/payments/:id/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/upi/payments/attempt",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/upi/payments/tx/:transactionRef",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/upi/public/:transactionRef",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/usergroup/addUsergroup",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/usergroup/GetUsergroupList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/usergroup/updateUsergroupPermissions/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/users/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/users/addUser",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/users/DeleteUser/:userUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/users/GetUserList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/users/link-account/:userUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/users/login",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/users/my-whatsapp-send-permission",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/users/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/users/updateUser/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/users/updateUserPermissions/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/usertasks/addUsertask",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/usertasks/GetUsertaskList",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/usertasks/send-message",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/usertasks/update/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/vendors/addVendor",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/vendors/ledger",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/ledger/:vendorUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/masters",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/vendors/masters",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/vendors/masters/:vendorUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/masters/:vendorUuid/order-ledger",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/masters/summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/orders/list",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/payable-ledger-transactions",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/payable-parties",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/post-print/order-summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/post-print/payables",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/printing-payables",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/production-jobs",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/vendors/production-jobs",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/vendors/production-jobs/:jobUuid/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/production-jobs/by-order/:orderUuid",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/reports/summary",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/settings/whatsapp-attendance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/vendors/settings/whatsapp-attendance",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/settings/whatsapp-templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/vendors/settings/whatsapp-templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/vendors/stock-movements",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/web-orders",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/web-orders/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/web-orders/webhook",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp-action-log",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/messages",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/sanjusk/messages",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/sanjusk/send-media",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/sanjusk/send-text",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/sanjusk/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-admin-alert",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-media",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-message",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-template",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/send-text",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/status",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/test",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/whatsapp/webhook",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/whatsapp/webhook",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/workflow-audit",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/workflow-templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/workflow-templates",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/workflow-templates/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/workflow-templates/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/workflow-templates/:id",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/workflow-templates/apply",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/workflow-templates/orders/:orderUuid/steps/:stepId/done",
+      "classification": "KEEP",
+      "reason": "Used by a retained MIS screen."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/webhook",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/webhook",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "GET",
+      "endpoint": "/webhook/metabsp",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    },
+    {
+      "method": "POST",
+      "endpoint": "/webhook/metabsp",
+      "classification": "EXTERNAL DEPENDENCY",
+      "reason": "Called by Meta, SanjuSK, OAuth providers, the public site or an external trigger."
+    }
+  ]
+}

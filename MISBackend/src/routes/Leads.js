@@ -2,7 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
-const { requireAdminOrOwner } = require('../middleware/authorize');
+const { requireAdmin, requireAdminOrOwner } = require('../middleware/authorize');
 const { requirePermission } = require('../middleware/requirePermission');
 const { AppSetting } = require('../repositories/appSetting');
 const { normalizePhone } = require('../services/leadIdentityService');
@@ -12,6 +12,8 @@ const AppError = require('../utils/AppError');
 const multer = require('multer');
 const { importVcf, updatePhoneLeadName, updateInstagramLeadName } = require('../services/leadContactDirectoryService');
 const { classifyLeadConversation, classifyLeadConversations } = require('../services/leadAiService');
+const { parseCustomerEnquiry, prepareQuote } = require('../services/customerAiService');
+const logger = require('../utils/logger');
 const vcfUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 1 },
@@ -147,5 +149,35 @@ router.post('/import-calls', asyncHandler(async (req, res) => {
   const result = await importCallLogs(req.body.logs, day);
   return res.json({ success: true, ...result });
 }));
+
+// Lead enquiry helper: read a customer's message and prepare a quote from a
+// rate card. Prepare-only — it never sends WhatsApp or creates an order; the
+// operator reviews first. Moved here from /api/office-ai/customer/* when the
+// Office AI assistant was removed (Dec 2026); still admin-only as before.
+router.post('/ai/parse-enquiry', requireAdmin, async (req, res) => {
+  const message = String(req.body?.message || '').trim();
+  if (!message) return res.status(400).json({ success: false, message: 'Customer message is required' });
+  if (message.length > 3000) return res.status(400).json({ success: false, message: 'Customer message is too long' });
+  try {
+    const result = await parseCustomerEnquiry(message);
+    return res.json({ success: true, result });
+  } catch (error) {
+    logger.error({ err: error?.message }, '[lead-ai] enquiry parse failed');
+    return res.status(500).json({ success: false, message: 'Could not read this enquiry' });
+  }
+});
+
+router.post('/ai/prepare-quote', requireAdmin, async (req, res) => {
+  const requirement = req.body?.requirement || {};
+  const rateCardUuid = String(req.body?.rateCardUuid || '').trim();
+  if (!rateCardUuid) return res.status(400).json({ success: false, message: 'rateCardUuid is required' });
+  try {
+    const result = await prepareQuote(requirement, rateCardUuid);
+    return res.json({ success: true, result: { ...result, mode: 'prepare_only', canSend: false, canCreateOrder: false } });
+  } catch (error) {
+    logger.error({ err: error?.message }, '[lead-ai] quote preparation failed');
+    return res.status(500).json({ success: false, message: 'Could not prepare quote' });
+  }
+});
 
 module.exports = router;

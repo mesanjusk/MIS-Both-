@@ -72,7 +72,6 @@ const ApiPerformance = lazy(() => import('./Reports/business/ApiPerformance'));
 const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
 const AddPayment = lazy(() => import('./Pages/addPayment'));
 const CallLogs = lazy(() => import('./Pages/callLogs'));
-const FlowBuilderPage = lazy(() => import('./Pages/FlowBuilderPage'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
 const PublicInvoice = lazy(() => import('./Pages/PublicInvoice'));
 const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
@@ -107,14 +106,7 @@ const OperationsResponsibilities = lazy(() => import('./Pages/OperationsResponsi
 const OperationsSettings = lazy(() => import('./Pages/OperationsSettings'));
 const OperationsDailyReport = lazy(() => import('./Pages/OperationsDailyReport'));
 const UserOperationsProfile = lazy(() => import('./Pages/UserOperationsProfile'));
-const SocialOverview = lazy(() => import('./Pages/SocialOverview'));
-const SocialCreatePost = lazy(() => import('./Pages/SocialCreatePost'));
-const SocialCalendar = lazy(() => import('./Pages/SocialCalendar'));
-const SocialContentLibrary = lazy(() => import('./Pages/SocialContentLibrary'));
-const SocialApproval = lazy(() => import('./Pages/SocialApproval'));
-const SocialPublishingQueue = lazy(() => import('./Pages/SocialPublishingQueue'));
 const SocialAccounts = lazy(() => import('./Pages/SocialAccounts'));
-const SocialAnalytics = lazy(() => import('./Pages/SocialAnalytics'));
 
 function RouteLoader() {
   return (
@@ -174,7 +166,7 @@ export default function App() {
 
             <Route path={ROUTES.ATTENDANCE} element={withSuspense(<AllAttandance />)} />
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
-            <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={adminOnly(<AttendanceReport />)} />
+            <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={<Navigate to={ROUTES.ATTENDANCE_REPORT} replace />} />
             <Route path={ROUTES.PENDING_TASKS} element={adminOnly(<PendingTasks />)} />
             <Route path={ROUTES.MY_TASKS} element={withSuspense(<UserTask />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
@@ -234,7 +226,7 @@ export default function App() {
             <Route path={ROUTES.WHATSAPP_CLOUD} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_API} element={adminOnly(<ApiIntegration />)} />
             <Route path={ROUTES.WHATSAPP_SEND} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
-            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=campaigns`} replace />} />
+            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.WHATSAPP_LEGACY_HOME} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
                         <Route path={ROUTE_ALIASES.WHATSAPP_BROADCAST_PAGE} element={<Navigate to={ROUTES.WHATSAPP_BROADCAST} replace />} />
             <Route path={ROUTE_ALIASES.WHATSAPP_SEND_PAGE} element={<Navigate to={ROUTES.WHATSAPP_SEND} replace />} />
@@ -245,7 +237,7 @@ export default function App() {
             <Route path={ROUTES.REPORTS_ORDERS_LIST} element={adminOnly(<AllOrdersList />)} />
             <Route path={ROUTES.WEBSITE_ORDERS} element={adminOnly(<WebsiteOrders />)} />
             <Route path="/reports/delivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
-            <Route path="/allDelivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
+            <Route path="/allDelivery" element={<Navigate to="/reports/delivery" replace />} />
             <Route path={ROUTES.LEDGER} element={accountsOnly(<Ledger />)} />
             <Route path={ROUTES.ALL_TRANSACTION} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
             <Route path={ROUTES.REPORTS_TRANSACTIONS} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
@@ -259,14 +251,14 @@ export default function App() {
             <Route path={ROUTES.AGING_REPORT} element={accountsOnly(<AgingReport />)} />
             <Route path={ROUTES.OUTSTANDING_REPORT} element={accountsOnly(<OutstandingReport />)} />
             <Route path="/reports/customers" element={adminOnly(<CustomerReport />)} />
-            <Route path="/customerReport" element={adminOnly(<CustomerReport />)} />
+            <Route path="/customerReport" element={<Navigate to="/reports/customers" replace />} />
             <Route path={ROUTES.PAYMENT_REPORT} element={accountsOnly(<PaymentReport />)} />
             <Route path="/reports/items" element={adminOnly(<ItemReport />)} />
-            <Route path="/itemReport" element={adminOnly(<ItemReport />)} />
+            <Route path="/itemReport" element={<Navigate to="/reports/items" replace />} />
             <Route path="/reports/tasks" element={adminOnly(<TaskReport />)} />
-            <Route path="/taskReport" element={adminOnly(<TaskReport />)} />
+            <Route path="/taskReport" element={<Navigate to="/reports/tasks" replace />} />
             <Route path="/reports/users" element={adminOnly(<UserReport />)} />
-            <Route path="/userReport" element={adminOnly(<UserReport />)} />
+            <Route path="/userReport" element={<Navigate to="/reports/users" replace />} />
             <Route path={ROUTES.REPORTS_TEAM} element={adminOnly(<TeamReport />)} />
             <Route path={ROUTES.REPORTS_BUSINESS} element={adminOnly(<BusinessReports />)} />
             <Route path={ROUTES.REPORTS_API_PERFORMANCE} element={adminOnly(<ApiPerformance />)} />
@@ -279,7 +271,7 @@ export default function App() {
             <Route path={ROUTES.EMAIL_HISTORY} element={rolesOnly(EMAIL_ROLES, <EmailHistory />)} />
 
             <Route path={ROUTES.CALL_LOGS} element={rolesOnly(OFFICE_ROLES, <CallLogs />)} />
-            <Route path={ROUTES.FLOW_BUILDER} element={adminOnly(<FlowBuilderPage />)} />
+            <Route path={ROUTES.FLOW_BUILDER} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />
@@ -297,15 +289,8 @@ export default function App() {
             <Route path={ROUTES.OPERATIONS_DAILY_REPORT} element={adminOnly(<OperationsDailyReport />)} />
             <Route path={`${ROUTES.OPERATIONS_USERS}/:userUuid`} element={adminOnly(<UserOperationsProfile />)} />
 
-            <Route path={ROUTES.SOCIAL_OVERVIEW} element={rolesOnly(OFFICE_ROLES, <SocialOverview />)} />
-            <Route path={ROUTES.SOCIAL_CREATE_POST} element={rolesOnly(OFFICE_ROLES, <SocialCreatePost />)} />
-            <Route path={`${ROUTES.SOCIAL_CREATE_POST}/:id`} element={rolesOnly(OFFICE_ROLES, <SocialCreatePost />)} />
-            <Route path={ROUTES.SOCIAL_CALENDAR} element={rolesOnly(OFFICE_ROLES, <SocialCalendar />)} />
-            <Route path={ROUTES.SOCIAL_CONTENT_LIBRARY} element={rolesOnly(OFFICE_ROLES, <SocialContentLibrary />)} />
-            <Route path={ROUTES.SOCIAL_APPROVAL} element={rolesOnly(OFFICE_ROLES, <SocialApproval />)} />
-            <Route path={ROUTES.SOCIAL_PUBLISHING_QUEUE} element={rolesOnly(OFFICE_ROLES, <SocialPublishingQueue />)} />
+            <Route path="/social/*" element={<Navigate to={ROUTES.SOCIAL_ACCOUNTS} replace />} />
             <Route path={ROUTES.SOCIAL_ACCOUNTS} element={adminOnly(<SocialAccounts />)} />
-            <Route path={ROUTES.SOCIAL_ANALYTICS} element={rolesOnly(OFFICE_ROLES, <SocialAnalytics />)} />
 
             <Route path={ROUTE_ALIASES.HOME_ADMIN} element={<Navigate to={ROUTES.HOME} replace />} />
             <Route path={ROUTE_ALIASES.HOME_OLD} element={<Navigate to={ROUTES.HOME} replace />} />

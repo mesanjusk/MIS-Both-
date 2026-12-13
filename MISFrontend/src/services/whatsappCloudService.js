@@ -46,27 +46,6 @@ const getCloudinaryResourceType = ({ type, fileType }) => {
   return 'raw';
 };
 
-const AUTO_REPLY_ENDPOINTS = [
-  '/api/whatsapp/auto-reply',
-  '/api/whatsapp/auto-replies',
-  '/api/whatsapp/auto-reply-rules',
-];
-
-const tryAutoReplyEndpoints = async (requestFactory) => {
-  let lastError = null;
-
-  for (const endpoint of AUTO_REPLY_ENDPOINTS) {
-    try {
-      const response = await requestFactory(endpoint);
-      return response;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-
-  throw lastError;
-};
-
 export const fetchWhatsAppStatus = () => apiClient.get('/api/whatsapp/status');
 
 export const fetchWhatsAppMessages = () => apiClient.get('/api/whatsapp/messages');
@@ -78,9 +57,6 @@ export const sendWhatsAppTextMessage = (payload) =>
 
 export const sendWhatsAppTemplateMessage = (payload) =>
   apiClient.post('/api/whatsapp/send-template', payload);
-
-export const sendWhatsAppFlowMessage = (payload) =>
-  apiClient.post('/api/whatsapp/send-flow', payload);
 
 export const sendWhatsAppMediaMessage = (payload) => {
   const isFormData =
@@ -98,31 +74,6 @@ export const sendWhatsAppMediaMessage = (payload) => {
       : undefined
   );
 };
-
-export const getAutoReplyRules = () =>
-  tryAutoReplyEndpoints((endpoint) => apiClient.get(endpoint));
-
-export const createAutoReplyRule = (payload) =>
-  tryAutoReplyEndpoints((endpoint) =>
-    apiClient.post(endpoint, payload, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-  );
-
-export const updateAutoReplyRule = (id, payload) =>
-  apiClient.put(`/api/whatsapp/auto-reply/${id}`, payload, {
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-
-export const deleteAutoReplyRule = (id) =>
-  apiClient.delete(`/api/whatsapp/auto-reply/${id}`);
-
-export const toggleAutoReplyRule = (id) =>
-  apiClient.patch(`/api/whatsapp/auto-reply/${id}/toggle`);
 
 export const uploadToCloudinary = async ({ file, type, cloudName, uploadPreset }) => {
   const resolvedCloudName =
@@ -175,16 +126,10 @@ export const uploadToCloudinary = async ({ file, type, cloudName, uploadPreset }
 export const whatsappCloudService = {
   sendTextMessage: sendWhatsAppTextMessage,
   sendTemplateMessage: sendWhatsAppTemplateMessage,
-  sendFlowMessage: sendWhatsAppFlowMessage,
   sendMediaMessage: sendWhatsAppMediaMessage,
   getMessages: fetchWhatsAppMessages,
   getTemplates: fetchWhatsAppTemplates,
   getStatus: fetchWhatsAppStatus,
-  getAutoReplyRules,
-  createAutoReplyRule,
-  updateAutoReplyRule,
-  deleteAutoReplyRule,
-  toggleAutoReplyRule,
   uploadToCloudinary,
 };
 

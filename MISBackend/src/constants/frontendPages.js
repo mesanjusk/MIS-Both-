@@ -40,8 +40,8 @@ const PAGES = [
   },
   {
     "path": "/WhatsAppHome",
-    "label": "WhatsApp Home",
-    "linked": true,
+    "label": "Whats App Home",
+    "linked": false,
     "locked": false
   },
   {
@@ -60,6 +60,12 @@ const PAGES = [
     "path": "/accounts/bank-reconciliation/:uuid",
     "label": "Bank Reconciliation",
     "linked": true,
+    "locked": false
+  },
+  {
+    "path": "/accounts/chatgpt-connect",
+    "label": "Chatgpt connect",
+    "linked": false,
     "locked": false
   },
   {
@@ -83,6 +89,12 @@ const PAGES = [
   {
     "path": "/accounts/followups",
     "label": "Payment Reminders",
+    "linked": true,
+    "locked": false
+  },
+  {
+    "path": "/accounts/ledger",
+    "label": "Ledger",
     "linked": true,
     "locked": false
   },
@@ -219,8 +231,20 @@ const PAGES = [
     "locked": true
   },
   {
+    "path": "/admin/api",
+    "label": "WhatsApp API",
+    "linked": true,
+    "locked": false
+  },
+  {
     "path": "/admin/business-profile",
     "label": "Business Profile",
+    "linked": true,
+    "locked": false
+  },
+  {
+    "path": "/admin/database-integrity",
+    "label": "Database Integrity",
     "linked": true,
     "locked": false
   },
@@ -237,6 +261,18 @@ const PAGES = [
     "locked": false
   },
   {
+    "path": "/admin/legacy-transaction-migration",
+    "label": "Transaction Migration",
+    "linked": true,
+    "locked": false
+  },
+  {
+    "path": "/admin/network-files",
+    "label": "Network Files",
+    "linked": true,
+    "locked": false
+  },
+  {
     "path": "/admin/user-permissions",
     "label": "User Permissions",
     "linked": true,
@@ -245,6 +281,12 @@ const PAGES = [
   {
     "path": "/admin/whatsapp-action-log",
     "label": "WhatsApp Action Log",
+    "linked": true,
+    "locked": false
+  },
+  {
+    "path": "/admin/workflow-audit",
+    "label": "Workflow Audit",
     "linked": true,
     "locked": false
   },
@@ -286,32 +328,32 @@ const PAGES = [
   },
   {
     "path": "/allTransaction1",
-    "label": "Transactions 1",
-    "linked": true,
+    "label": "All Transaction1",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/allTransaction2",
-    "label": "Transactions 2",
-    "linked": true,
+    "label": "All Transaction2",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/allTransaction3",
-    "label": "Customer Ledger",
-    "linked": true,
+    "label": "All Transaction3",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/allTransaction4D",
-    "label": "Daily Cash & Bank",
-    "linked": true,
+    "label": "All Transaction4D",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/allTransaction5",
-    "label": "Transaction Register",
-    "linked": true,
+    "label": "All Transaction5",
+    "linked": false,
     "locked": false
   },
   {
@@ -370,8 +412,8 @@ const PAGES = [
   },
   {
     "path": "/flow-builder",
-    "label": "Flow Builder",
-    "linked": true,
+    "label": "Flow builder",
+    "linked": false,
     "locked": false
   },
   {
@@ -592,8 +634,8 @@ const PAGES = [
   },
   {
     "path": "/reports/transactions",
-    "label": "Account Book",
-    "linked": true,
+    "label": "Transactions",
+    "linked": false,
     "locked": false
   },
   {
@@ -603,56 +645,14 @@ const PAGES = [
     "locked": false
   },
   {
-    "path": "/social",
-    "label": "Overview",
-    "linked": true,
+    "path": "/social/*",
+    "label": "*",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/social/accounts",
-    "label": "Social Accounts",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/analytics",
-    "label": "Social Analytics",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/approval",
-    "label": "Approval",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/calendar",
-    "label": "Calendar",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/create",
-    "label": "Create Post",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/create/:id",
-    "label": "Create Post",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/library",
-    "label": "Content Library",
-    "linked": true,
-    "locked": false
-  },
-  {
-    "path": "/social/queue",
-    "label": "Publishing Queue",
+    "label": "Instagram connection",
     "linked": true,
     "locked": false
   },
@@ -729,6 +729,24 @@ const PAGES = [
     "locked": false
   },
   {
+    "path": "/website-designs",
+    "label": "Website designs",
+    "linked": false,
+    "locked": false
+  },
+  {
+    "path": "/website-items",
+    "label": "Website items",
+    "linked": false,
+    "locked": false
+  },
+  {
+    "path": "/website-orders",
+    "label": "Website Orders",
+    "linked": true,
+    "locked": false
+  },
+  {
     "path": "/whatsapp",
     "label": "WhatsApp Cloud",
     "linked": true,
@@ -742,14 +760,20 @@ const PAGES = [
   },
   {
     "path": "/whatsapp/broadcast",
-    "label": "Broadcast Page",
-    "linked": true,
+    "label": "Broadcast",
+    "linked": false,
     "locked": false
   },
   {
     "path": "/whatsapp/send",
-    "label": "Send Message",
-    "linked": true,
+    "label": "Send",
+    "linked": false,
+    "locked": false
+  },
+  {
+    "path": "/workflow-app",
+    "label": "Workflow app",
+    "linked": false,
     "locked": false
   },
   {

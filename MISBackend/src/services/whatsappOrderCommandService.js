@@ -543,7 +543,8 @@ async function executeOrderAction({ action, orderUuid, phone, user, permissions 
 // Wired into the WhatsApp inbound pipeline. Only intercepts traffic that
 // looks like an order command/reply, or continues an in-progress
 // payment/order-creation conversation; anything else is left untouched
-// (handled: false) so attendance/flow/auto-reply behave exactly as before.
+// (handled: false) so the rest of the inbound pipeline (attendance, proofs,
+// payments) handles it as before.
 async function handleWhatsAppOrderCommand({ payload, sendText, sendButtons, sendList }) {
   const rawText = String(payload?.message || payload?.text || '').trim();
   const replyId = String(payload?.replyId || '');

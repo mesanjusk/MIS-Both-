@@ -5,7 +5,7 @@ import client from '../apiClient';
 /**
  * Which optional modules this deployment has actually configured.
  *
- * Gmail, the social platforms and the WhatsApp flow builder all depend on
+ * Gmail and the Instagram connection depend on
  * third-party credentials that many deployments never set. Without this the
  * menus advertise them anyway, and every link leads to a screen that can only
  * report a missing environment variable — which reads as a broken product
@@ -23,7 +23,7 @@ import client from '../apiClient';
 let cache = null;
 let inFlight = null;
 
-const EMPTY = { social: {}, socialAny: false, gmail: false, flowBuilder: false };
+const EMPTY = { social: {}, socialAny: false, gmail: false };
 
 async function fetchModuleConfig() {
   if (cache) return cache;

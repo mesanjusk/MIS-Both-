@@ -444,18 +444,6 @@ router.post('/addVendor', async (req, res) => {
   }
 });
 
-router.get('/GetVendorList', async (_req, res) => {
-  try {
-    const masters = await VendorMaster.find({}).sort({ Vendor_name: 1 }).lean();
-    res.json({ success: true, result: [], masters });
-  } catch (err) {
-    logger.error('Error fetching vendors:', err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-
-
 router.get('/masters/summary', async (_req, res) => {
   try {
     const [vendors, orders, ledgerEntries, printJobs] = await Promise.all([

@@ -276,7 +276,7 @@ export default function HomeLeads() {
     setQuoteError('');
     setQuoteDraft(null);
     try {
-      const { data } = await apiClient.post('/api/office-ai/customer/parse', { message: quoteMessage.trim() }, { timeout: 45000 });
+      const { data } = await apiClient.post('/api/leads/ai/parse-enquiry', { message: quoteMessage.trim() }, { timeout: 45000 });
       const result = data.result;
       setQuoteAnalysis(result);
       setQuoteRequirement(result.requirement);
@@ -295,7 +295,7 @@ export default function HomeLeads() {
     setQuoteError('');
     setQuoteDraft(null);
     try {
-      const { data } = await apiClient.post('/api/office-ai/customer/quote', {
+      const { data } = await apiClient.post('/api/leads/ai/prepare-quote', {
         requirement: quoteRequirement,
         rateCardUuid: quoteCardUuid,
       });

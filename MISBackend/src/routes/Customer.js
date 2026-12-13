@@ -293,19 +293,6 @@ router.get("/checkDuplicateName", async (req, res) => {
 /* ----------------------------------------------------------------
    Get UUIDs that are linked (orders or transactions)
 ----------------------------------------------------------------- */
-router.get("/GetLinkedCustomerIds", async (req, res) => {
-  try {
-    const linkedSet = await getUsedCustomerIds();
-
-    const linkedCustomerIds = Array.from(linkedSet);
-    return res.json({ success: true, linkedCustomerIds });
-  } catch (err) {
-    logger.error("Error fetching linked customer UUIDs:", err);
-    return res
-      .status(500)
-      .json({ success: false, message: "Server Error" });
-  }
-});
 
 /* ----------------------------------------------------------------
    Get customer report — masked, display-only view for the Customers

@@ -1,5 +1,5 @@
-jest.mock('../../src/services/officeAiService', () => ({ aiConfigured: jest.fn(), callGemini: jest.fn() }));
-const { aiConfigured, callGemini } = require('../../src/services/officeAiService');
+jest.mock('../../src/services/aiAssistService', () => ({ aiConfigured: jest.fn(), callGemini: jest.fn() }));
+const { aiConfigured, callGemini } = require('../../src/services/aiAssistService');
 const { draftOrderFromNote, normalizeIntakeDraft } = require('../../src/services/orderIntakeAiService');
 
 beforeEach(() => { jest.clearAllMocks(); aiConfigured.mockReturnValue(true); });

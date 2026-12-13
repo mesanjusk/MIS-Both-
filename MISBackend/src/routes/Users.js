@@ -241,18 +241,6 @@ router.put("/updateUser/:id", requireAuth, requireAdminOrOwner, async (req, res)
   }
 });
 
-// AUTH TOKEN CHECK (local middleware kept for backward compat with GetLoggedInUser)
-const authenticateToken = (req, res, next) => {
-  const token = req.headers['authorization']?.split(' ')[1];
-  if (!token) return res.sendStatus(401);
-
-  jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (err, user) => {
-    if (err) return res.sendStatus(403);
-    req.user = user;
-    next();
-  });
-};
-
 // UPDATE USER PERMISSIONS — admin only
 router.put('/updateUserPermissions/:id', requireAuth, requireAdminOrOwner, async (req, res) => {
   const { id } = req.params;
@@ -289,19 +277,6 @@ router.put('/updateUserPermissions/:id', requireAuth, requireAdminOrOwner, async
 router.get('/my-whatsapp-send-permission', requireAuth, (req, res) => {
   const canSendWhatsapp = tierFor(req.user.userGroup) >= 4 || req._permissions?.canSendWhatsapp === true;
   res.json({ success: true, canSendWhatsapp });
-});
-
-// GET LOGGED IN USER GROUP
-router.get('/GetLoggedInUser', authenticateToken, async (req, res) => {
-  try {
-    const user = await Users.findById(req.user.id).select('User_group');
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    res.json({ success: true, result: { group: user.User_group } });
-  } catch (error) {
-    logger.error('Error fetching user group:', error);
-    res.status(500).json({ success: false, message: 'Internal server error' });
-  }
 });
 
 // GET SINGLE USER BY ID — protected, strips Password
@@ -412,33 +387,6 @@ router.patch('/link-account/:userUuid', requireAuth, requireAdminOrOwner, valida
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || 'Could not link ledger account',
-    });
-  }
-});
-
-// GET USER BY NAME — protected, strips Password
-router.get('/getUserByName/:username', requireAuth, async (req, res) => {
-  const { username } = req.params;
-
-  try {
-    const user = await Users.findOne({ User_name: username }).select('-Password');
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found',
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      result: user,
-    });
-  } catch (error) {
-    logger.error('Error fetching user:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching user',
-      error: error.message,
     });
   }
 });

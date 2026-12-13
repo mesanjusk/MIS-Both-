@@ -4,7 +4,7 @@ const Customer = require('../repositories/customer');
 const Orders = require('../repositories/order');
 const AiInsight = require('../repositories/aiInsight');
 const { normalizePhone } = require('./leadIdentityService');
-const { aiConfigured, providerInfo, callGemini } = require('./officeAiService');
+const { aiConfigured, providerInfo, callGemini } = require('./aiAssistService');
 const sanjuskConversation = require('./sanjuskConversationService');
 const logger = require('../utils/logger');
 

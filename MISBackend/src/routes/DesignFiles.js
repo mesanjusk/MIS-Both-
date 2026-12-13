@@ -95,9 +95,6 @@ router.post('/draft-customer-account', canManageDesignFiles, requirePermission('
 router.get('/auto-intake', async (_req, res, next) => {
   try { res.json({ success: true, ...await DesignIntake.status() }); } catch (e) { next(e); }
 });
-router.get('/auto-intake/coverage', requireAdmin, async (_req, res, next) => {
-  try { res.json({ success: true, report: await AppSetting.getSetting('design_order_coverage') }); } catch (e) { next(e); }
-});
 router.patch('/auto-intake', requireAdmin, async (req, res, next) => {
   try {
     if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ success: false, message: 'enabled must be boolean' });
@@ -586,59 +583,6 @@ router.get('/scan', async (_req, res) => {
     if (err?.reconnectRequired) {
       return res.status(401).json({ success: false, message: 'Google Drive disconnected. Please reconnect.', reconnectRequired: true });
     }
-    return res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// ─── GET /api/design-files/unmatched ─────────────────────────────────────────
-router.get('/unmatched', async (_req, res) => {
-  try {
-    const dailyFolderId = process.env.DRIVE_DAILY_FOLDER_ID;
-    if (!dailyFolderId) {
-      return res.status(400).json({ success: false, message: 'DRIVE_DAILY_FOLDER_ID not configured' });
-    }
-    const drive = await getAuthorizedDriveClient();
-    const allFolders = await listChildren(drive, dailyFolderId, 'application/vnd.google-apps.folder');
-    const numbered = allFolders
-      .map((f) => ({ ...f, stageNumber: folderStageNumber(f.name) }))
-      .filter((f) => f.stageNumber !== null);
-
-    const folderScans = await Promise.all(
-      numbered.map(async (folder) => {
-        const files = await listChildren(drive, folder.id);
-        return files.map((file) => ({
-          fileId: file.id,
-          fileName: file.name,
-          modifiedTime: file.modifiedTime,
-          createdTime: file.createdTime,
-          stageNumber: folder.stageNumber,
-          stageLabel: stageLabel(folder.stageNumber),
-          stageColor: stageColor(folder.stageNumber),
-          extractedOrderNumber: extractOrderNumber(file.name),
-        }));
-      })
-    );
-
-    const allFiles = folderScans.flat();
-    const orderNumbers = [...new Set(allFiles.map((f) => f.extractedOrderNumber).filter(Boolean))];
-    const found = orderNumbers.length
-      ? await Orders.find({ Order_Number: { $in: orderNumbers } }, { Order_Number: 1 }).lean()
-      : [];
-    const foundSet = new Set(found.map((o) => o.Order_Number));
-
-    // Also check DesignFileLink for any manually linked files
-    const allFileIds = allFiles.map((f) => f.fileId);
-    const manualLinks = allFileIds.length
-      ? await DesignFileLink.find({ driveFileId: { $in: allFileIds } }, { driveFileId: 1 }).lean()
-      : [];
-    const manuallyLinkedIds = new Set(manualLinks.map((l) => l.driveFileId));
-
-    const unmatched = allFiles.filter(
-      (f) => !manuallyLinkedIds.has(f.fileId) && (!f.extractedOrderNumber || !foundSet.has(f.extractedOrderNumber))
-    );
-    return res.json({ success: true, files: unmatched, count: unmatched.length });
-  } catch (err) {
-    logger.error({ err }, 'design-files/unmatched error');
     return res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -1811,63 +1755,6 @@ router.post('/update-print-job', canManageDesignFiles, async (req, res) => {
     return res.json({ success: true });
   } catch (err) {
     logger.error({ err }, 'design-files/update-print-job error');
-    return res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// ─── POST /api/design-files/rename-print-file ────────────────────────────────
-/**
- * Renames a Printing file to "{orderNumber} - {vendorName} - PJ{jobNumber:03d} - {originalName}".
- *
- * Body: { fileId, orderNumber, vendorName, printJobNumber, originalFileName }
- */
-router.post('/rename-print-file', canManageDesignFiles, async (req, res) => {
-  try {
-    const { fileId, orderNumber, vendorName, printJobNumber, originalFileName } = req.body || {};
-
-    if (!fileId) return res.status(400).json({ success: false, message: 'fileId required' });
-    if (!orderNumber) return res.status(400).json({ success: false, message: 'orderNumber required' });
-    if (!vendorName) return res.status(400).json({ success: false, message: 'vendorName required' });
-    if (printJobNumber == null) return res.status(400).json({ success: false, message: 'printJobNumber required' });
-    if (!originalFileName) return res.status(400).json({ success: false, message: 'originalFileName required' });
-
-    const newName = `${orderNumber} - ${sanitize(vendorName)} - PJ${String(printJobNumber).padStart(3, '0')} - ${sanitize(originalFileName)}`;
-
-    let renamed = false;
-    let status = 'failed';
-    let message = 'Drive rename not attempted';
-
-    const renameResults = {};
-    try {
-      let drive = null;
-      try { drive = await getAuthorizedDriveClient(); } catch (_) {}
-      if (drive) {
-        try {
-          await drive.files.update({
-            fileId,
-            supportsAllDrives: true,
-            requestBody: { name: newName },
-            fields: 'id,name',
-          });
-          await DesignFileLink.updateOne({ driveFileId: fileId }, { $set: { fileName: newName } });
-          renamed = true;
-          status = 'renamed';
-          message = 'File renamed successfully';
-          renameResults[fileId] = { status: 'renamed', newName };
-        } catch (renameErr) {
-          logger.warn('design-files/rename-print-file: Drive rename failed for %s — %s', fileId, renameErr?.message);
-          status = 'failed';
-          message = renameErr?.message || 'Rename failed';
-          renameResults[fileId] = { status: 'failed', error: renameErr?.message };
-        }
-      }
-    } catch (renameBlockErr) {
-      logger.warn('rename block error — %s', renameBlockErr?.message);
-    }
-
-    return res.json({ success: renamed, newName, status, message });
-  } catch (err) {
-    logger.error({ err }, 'design-files/rename-print-file error');
     return res.status(500).json({ success: false, message: err.message });
   }
 });

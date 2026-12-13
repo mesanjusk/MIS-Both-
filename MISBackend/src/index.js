@@ -75,7 +75,6 @@ const Chat = require("./routes/chat");
 const webhookRouter = require("./routes/webhook");
 const googleDriveOAuthRoutes = require("./routes/googleDriveOAuth");
 // Legacy googleDriveToken route removed — use /api/google-drive instead
-const FlowRouter = require("./routes/Flow");
 const DesignFiles = require("./routes/DesignFiles");
 const DriveFolderReport = require("./routes/driveFolderReport");
 const BusinessReports = require("./routes/Reports");
@@ -86,7 +85,7 @@ const WorkflowTemplate = require("./routes/workflowTemplate");
 const PurchaseOrder = require("./routes/PurchaseOrder");
 const Scheduler = require("./routes/Scheduler");
 const Stock = require("./routes/Stock");
-const { initScheduler, initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
+const { initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
 const { initAttendanceReminderScheduler } = require("./services/attendanceReminderScheduler");
 const { getAnalytics, dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
 const { initSocket } = require("./socket");
@@ -99,7 +98,6 @@ const { initPrintSentWhatsAppSync } = require('./services/printSentWhatsAppServi
 const AccountsRouter = require("./routes/Accounts");
 const SopRouter = require("./routes/sop");
 const OperationsRouter = require("./routes/Operations");
-const OfficeAiRouter = require("./routes/OfficeAI");
 const { seedUserGroups } = require("./services/sopService");
 const { ensureDefaultFeatureToggles } = require("./services/defaultFeatureToggleService");
 const BusinessProfile = require("./routes/BusinessProfile");
@@ -110,14 +108,7 @@ const PublicInvoiceRouter = require("./routes/PublicInvoice");
 const WorkflowAudit = require("./routes/WorkflowAudit");
 const LegacyTransactionMigration = require("./routes/LegacyTransactionMigration");
 const SocialAccountsRouter = require("./routes/SocialAccounts");
-const SocialPostsRouter = require("./routes/SocialPosts");
-const SocialCalendarRouter = require("./routes/SocialCalendar");
-const SocialAssetsRouter = require("./routes/SocialAssets");
-const SocialAnalyticsRouter = require("./routes/SocialAnalytics");
-const SocialCampaignsRouter = require("./routes/SocialCampaigns");
-const SocialOverviewRouter = require("./routes/SocialOverview");
 const SocialProvidersRouter = require("./routes/SocialProviders");
-const { initSocialPublishingScheduler } = require("./services/social/socialPublishingScheduler");
 const { repairShadowPartyJournalLines } = require('./services/partyLedgerIntegrityService');
 const { repairDuplicateCustomerOpeningBalances } = require('./services/openingBalanceIntegrityService');
 const { auditStaffOutstandingMappings } = require('./services/staffLedgerAuditService');
@@ -262,22 +253,16 @@ app.use("/api/bank-statement", BankStatement);
 app.use("/api/accounts", AccountsRouter);
 app.use("/api/sop", SopRouter);
 app.use("/api/operations", OperationsRouter);
-app.use("/api/office-ai", OfficeAiRouter);
 app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
-app.use("/api", FlowRouter);
 app.use("/api/design-files", DesignFiles);
 app.use("/api/drive-folder-report", DriveFolderReport);
 app.use("/api/reports", BusinessReports);
 app.use("/api/api-usage", ApiUsageRouter);
 app.use("/api/activity-log", DashboardActivity);
+// Instagram connection for Leads (Instagram DMs). The rest of the social
+// media module was removed in the Dec 2026 core cleanup.
 app.use("/api/social/accounts", SocialAccountsRouter);
-app.use("/api/social/posts", SocialPostsRouter);
-app.use("/api/social/calendar", SocialCalendarRouter);
-app.use("/api/social/assets", SocialAssetsRouter);
-app.use("/api/social/analytics", SocialAnalyticsRouter);
-app.use("/api/social/campaigns", SocialCampaignsRouter);
-app.use("/api/social/overview", SocialOverviewRouter);
 app.use("/api/social/providers", SocialProvidersRouter);
 app.use("/api", Chat);
 
@@ -446,7 +431,6 @@ async function runLedgerIntegrityStartupTask() {
     // Toggle seeding must never prevent the MIS from starting.
     logger.error({ err: toggleError }, 'Default-off feature toggle setup failed');
   }
-  initScheduler();
   initPrintSentSync();
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
@@ -454,7 +438,6 @@ async function runLedgerIntegrityStartupTask() {
   initTaskDigestScheduler();
   initProofFollowupScheduler();
   initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });
-  initSocialPublishingScheduler();
   initInboundWebhookRetry();
 
   // Legacy one-time migration is also explicit maintenance, never a deploy side effect.

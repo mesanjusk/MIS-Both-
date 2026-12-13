@@ -10,12 +10,12 @@
 const DEFAULT_DISABLED_PAGES = [
   ['/Attendance-Report', 'Legacy attendance report alias; use /attendance/report.'],
   ['/WhatsAppHome', 'Legacy WhatsApp landing page; use /whatsapp.'],
-  ['/WhatsAppBroadcastPage', 'Legacy broadcast alias; use the Broadcast tab in /whatsapp.'],
+  ['/WhatsAppBroadcastPage', 'Legacy broadcast alias; broadcasts moved to MetaBSP.'],
   ['/WhatsAppSendPage', 'Legacy message alias; use the Templates tab in /whatsapp.'],
   ['/SendMessage', 'Legacy message screen; use the Templates tab in /whatsapp.'],
   ['/whatsapp-cloud', 'Duplicate WhatsApp route; use /whatsapp.'],
   ['/whatsapp/send', 'Standalone composer duplicated by /whatsapp.'],
-  ['/whatsapp/broadcast', 'Standalone broadcast screen duplicated by /whatsapp.'],
+  ['/whatsapp/broadcast', 'Legacy broadcast screen; broadcasts moved to MetaBSP.'],
   ['/allOrder', 'Duplicate order board route; use /reports/orders.'],
   ['/allDelivery', 'Duplicate delivery report route; use /reports/delivery.'],
   ['/allTransaction', 'Duplicate account book route; use /reports/transactions.'],
@@ -28,15 +28,14 @@ const DEFAULT_DISABLED_PAGES = [
   ['/userReport', 'Duplicate user report route; use /reports/users.'],
 ].map(([key, note]) => ({ key, kind: 'page', note }));
 
+// Maintenance tools that stay available but switched off until an admin
+// needs them. The one-time migrations that used to be listed here now live
+// in scripts/one-time/ and are no longer reachable over HTTP.
 const DEFAULT_DISABLED_APIS = [
-  ['POST /api/public-invoices/migrate', 'One-time public invoice backfill.'],
-  ['POST /api/purchaseorder/backfill-dates', 'One-time purchase-order date backfill.'],
   ['POST /api/purchaseorder/backfill-postings', 'One-time vendor-ledger posting backfill.'],
-  ['GET /api/accounts/fix-opening-balance-uuid', 'One-time opening-balance repair.'],
   ['POST /api/design-files/renumber', 'One-time Drive archive renumbering tool.'],
   ['POST /api/design-files/cleanup-print-folders', 'One-time duplicate-folder cleanup tool.'],
   ['POST /api/design-files/temp-orders', 'One-time temporary-order cleanup tool.'],
-  ['POST /api/sop/seed', 'Initial SOP seed; normal SOP editing remains available.'],
   ['POST /api/operations/seed', 'Initial Operations seed; normal settings remain available.'],
 ].map(([key, note]) => ({ key, kind: 'api', note }));
 

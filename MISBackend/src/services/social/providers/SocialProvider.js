@@ -45,31 +45,6 @@ class SocialProvider {
   async validateConnection(_account) {
     throw new AppError(`${this.platform}: connection validation is not implemented`, 501);
   }
-
-  async publishPost(_account, _post, _assets) {
-    throw new AppError(`${this.platform} does not support text-only posts`, 400);
-  }
-
-  async publishPhoto(_account, _post, _assets) {
-    throw new AppError(`${this.platform} does not support photo posts`, 400);
-  }
-
-  async publishVideo(_account, _post, _assets) {
-    throw new AppError(`${this.platform} does not support video posts`, 400);
-  }
-
-  /** Poll processing/publish status for an async platform upload (e.g. IG container, YouTube processing). */
-  async getPublishStatus(_account, _platformPostId) {
-    throw new AppError(`${this.platform}: publish status polling is not implemented`, 501);
-  }
-
-  async getAnalytics(_account, _platformPostId) {
-    throw new AppError(`${this.platform}: analytics are not implemented`, 501);
-  }
-
-  async deletePost(_account, _platformPostId) {
-    throw new AppError(`${this.platform} does not support deleting a published post via API`, 400);
-  }
 }
 
 module.exports = SocialProvider;

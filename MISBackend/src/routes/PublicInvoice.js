@@ -3,10 +3,7 @@ const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/requirePermission');
 const Transaction = require('../repositories/transaction');
-const { requireAdmin } = require('../middleware/authorize');
 const PublicInvoice = require('../repositories/publicInvoice');
-const Orders = require('../repositories/order');
-const Customers = require('../repositories/customer');
 const { AppSetting } = require('../repositories/appSetting');
 
 // Business profile snapshot stored on every shared document, so a link keeps
@@ -51,91 +48,6 @@ router.get('/', requireAuth, async (req, res) => {
 
     res.json({ success: true, result: docs, total, page, limit });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// One-time migration: create public_invoices for all existing orders that have billable items
-router.post('/migrate', requireAuth, requireAdmin, async (req, res) => {
-  try {
-    // Fetch business profile snapshot
-    const { storeName, addressLines, phone, email, gst, upiId, upiName } = await loadProfileSnapshot();
-
-    // Find orders that have at least one item with Amount > 0 (invoiced orders)
-    const orders = await Orders.find({
-      'Items.0': { $exists: true },
-      Items: { $elemMatch: { Amount: { $gt: 0 } } },
-    })
-      .sort({ createdAt: -1 })
-      .lean();
-
-    if (!orders.length) {
-      return res.json({ success: true, result: { migrated: 0, skipped: 0, total: 0 } });
-    }
-
-    // Build customer map for name lookup
-    const uuids = [...new Set(orders.map((o) => o.Customer_uuid).filter(Boolean))];
-    const customers = await Customers.find({ Customer_uuid: { $in: uuids } })
-      .select('Customer_uuid Customer_name Mobile_number')
-      .lean();
-    const customerMap = {};
-    for (const c of customers) customerMap[c.Customer_uuid] = c;
-
-    // Get already-migrated order numbers to avoid duplicates
-    const existingNums = new Set(
-      (await PublicInvoice.find({ docType: { $ne: 'receipt' } }, { orderNumber: 1 }).lean())
-        .map((d) => String(d.orderNumber))
-    );
-
-    let migrated = 0;
-    let skipped  = 0;
-    const BATCH = 50;
-    const docs   = [];
-
-    for (const order of orders) {
-      const num = String(order.Order_Number || '');
-      if (existingNums.has(num)) { skipped++; continue; }
-
-      const cust   = customerMap[order.Customer_uuid] || {};
-      const items  = (order.Items || []).filter((i) => Number(i.Amount) > 0).map((i) => ({
-        Item:     i.Item     || '',
-        Quantity: i.Quantity || 0,
-        Rate:     i.Rate     || 0,
-        Amount:   i.Amount   || 0,
-        Remark:   i.Remark   || '',
-      }));
-      const grandTotal = items.reduce((s, i) => s + Number(i.Amount), 0);
-      const dateStr = order.createdAt
-        ? new Date(order.createdAt).toLocaleDateString('en-GB')
-        : new Date().toLocaleDateString('en-GB');
-
-      docs.push({
-        docType:       'invoice',
-        orderNumber:   num,
-        partyName:     cust.Customer_name || order.Customer_uuid || 'Customer',
-        dateStr,
-        storeName, addressLines, phone, email, gst, upiId, upiName,
-        items,
-        extraCharges:  Array.isArray(order.extraCharges) ? order.extraCharges : [],
-        grandTotal,
-        cloudinaryUrl: '',
-      });
-
-      migrated++;
-
-      // Insert in batches
-      if (docs.length >= BATCH) {
-        await PublicInvoice.insertMany(docs.splice(0, BATCH), { ordered: false });
-      }
-    }
-
-    if (docs.length) {
-      await PublicInvoice.insertMany(docs, { ordered: false });
-    }
-
-    res.json({ success: true, result: { migrated, skipped, total: orders.length } });
-  } catch (err) {
-    console.error('Invoice migration error:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -415,3 +327,5 @@ router.get('/p/:shareToken', async (req, res) => {
 });
 
 module.exports = router;
+// Used by scripts/one-time/create-public-invoices.js.
+module.exports.loadProfileSnapshot = loadProfileSnapshot;

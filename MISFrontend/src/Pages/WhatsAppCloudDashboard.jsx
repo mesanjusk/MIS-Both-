@@ -25,18 +25,12 @@ import { useAuth } from '../context/AuthContext';
 
 const MessagesPanel = lazy(() => import('../Components/whatsappCloud/MessagesPanel'));
 const SendMessagePanel = lazy(() => import('../Components/whatsappCloud/SendMessagePanel'));
-const BulkSender = lazy(() => import('../Components/whatsappCloud/BulkSender'));
-const AutoReplyManagementPanel = lazy(() => import('../Components/whatsappCloud/AutoReplyManagementPanel'));
-const AnalyticsDashboard = lazy(() => import('../Components/whatsappCloud/AnalyticsDashboard'));
 const WhatsAppAttendanceSettings = lazy(() => import('../Components/whatsappCloud/WhatsAppAttendanceSettings'));
 const WhatsAppMessageTemplates = lazy(() => import('../Components/whatsappCloud/WhatsAppMessageTemplates'));
 
 const navItems = [
   { key: 'inbox',            label: 'Chats' },
   { key: 'templates',        label: 'Templates' },
-  { key: 'campaigns',        label: 'Broadcast' },
-  { key: 'autoReply',        label: 'Auto Reply' },
-  { key: 'analytics',        label: 'Analytics' },
   { key: 'messageTemplates', label: 'Message Text' },
   { key: 'settings',         label: 'Settings' },
 ];
@@ -60,10 +54,10 @@ export default function WhatsAppCloudDashboard() {
     () => (isSuperAdmin ? [...navItems, ...adminNavItems] : navItems),
     [isSuperAdmin],
   );
-  // ?tab=templates / ?tab=campaigns lets the retired standalone send and
-  // broadcast routes redirect straight to the matching tab here.
+  // ?tab=templates lets the retired standalone send page redirect
+  // straight to the Templates tab here.
   const [searchParams] = useSearchParams();
-  const initialTab = ['inbox', 'templates', 'campaigns', 'autoReply', 'analytics', 'messageTemplates'].includes(searchParams.get('tab'))
+  const initialTab = ['inbox', 'templates', 'messageTemplates', 'settings'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'inbox';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -124,9 +118,6 @@ export default function WhatsAppCloudDashboard() {
   const renderPanel = (tabKey) => {
     if (tabKey === 'inbox') return <MessagesPanel search={search} />;
     if (tabKey === 'templates') return <SendMessagePanel />;
-    if (tabKey === 'campaigns') return <BulkSender />;
-    if (tabKey === 'autoReply') return <AutoReplyManagementPanel />;
-    if (tabKey === 'analytics') return <AnalyticsDashboard />;
     if (tabKey === 'messageTemplates') return <WhatsAppMessageTemplates />;
     if (tabKey === 'projectHub' && isSuperAdmin) return <WhatsAppProjectHub />;
     return <WhatsAppAttendanceSettings />;

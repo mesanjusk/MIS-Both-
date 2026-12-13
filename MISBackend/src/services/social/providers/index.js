@@ -1,16 +1,14 @@
 const AppError = require('../../../utils/AppError');
 const MetaFacebookProvider = require('./MetaFacebookProvider');
 const MetaInstagramProvider = require('./MetaInstagramProvider');
-const YouTubeProvider = require('./YouTubeProvider');
-const LinkedInProvider = require('./LinkedInProvider');
-const TikTokProvider = require('./TikTokProvider');
 
+// Only the Meta accounts remain: Leads reads Instagram DMs through the
+// Instagram professional account, which Meta connects together with its
+// Facebook page. Publishing providers (YouTube, LinkedIn, TikTok) and all
+// publishing methods were removed in the Dec 2026 core cleanup.
 const providers = {
   facebook: new MetaFacebookProvider(),
   instagram: new MetaInstagramProvider(),
-  youtube: new YouTubeProvider(),
-  linkedin: new LinkedInProvider(),
-  tiktok: new TikTokProvider(),
 };
 
 function getProvider(platform) {

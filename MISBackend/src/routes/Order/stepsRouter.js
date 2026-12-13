@@ -183,54 +183,6 @@ router.patch("/orders/:orderId/steps/:stepId", async (req, res) => {
   }
 });
 
-/* --------- ASSIGN VENDOR & POST (unified accounting journal) --------- */
-router.post("/orders/:orderId/steps/:stepId/assign-vendor", async (req, res) => {
-  const { orderId, stepId } = req.params;
-  const { vendorId, vendorName, vendorCustomerUuid, costAmount, plannedDate, createdBy } = req.body;
-  const resolvedVendor = vendorCustomerUuid || vendorId || vendorName;
-  if (!resolvedVendor) {
-    return res.status(400).json({ ok: false, error: "Provide vendorId, vendorCustomerUuid or vendorName" });
-  }
-
-  const amount = Number(costAmount ?? 0);
-  if (!Number.isFinite(amount) || amount < 0) {
-    return res.status(400).json({ ok: false, error: "Invalid costAmount" });
-  }
-
-  try {
-    const order = await Orders.findById(orderId);
-    if (!order) return res.status(404).json({ ok: false, error: "Order not found" });
-    const step = order.Steps.id(stepId);
-    if (!step) return res.status(404).json({ ok: false, error: "Step not found" });
-
-    step.vendorId = vendorCustomerUuid ?? vendorId ?? step.vendorId ?? null;
-    step.vendorName = vendorName ?? step.vendorName ?? null;
-    step.costAmount = amount;
-    if (plannedDate) step.plannedDate = new Date(plannedDate);
-
-    const posting = await syncStepAccounting(order, step, {
-      createdBy: createdBy || req.user?.userName || req.user?.User_name || "system",
-      txnDate: plannedDate ? new Date(plannedDate) : new Date(),
-    });
-
-    await order.save();
-
-    if (!posting) {
-      return res.json({ ok: true, message: "Vendor saved; zero amount has no financial posting." });
-    }
-
-    return res.json({
-      ok: true,
-      txnId: posting.transaction?._id,
-      transactionId: posting.transaction?.Transaction_id,
-      transactionUuid: posting.transaction?.Transaction_uuid,
-    });
-  } catch (e) {
-    logger.error("assign-vendor error:", e);
-    res.status(e.statusCode || 500).json({ ok: false, error: e.message });
-  }
-});
-
 /* ------------------ TOGGLE STEP (add/remove) ------------------ */
 router.post("/steps/toggle", async (req, res) => {
   try {

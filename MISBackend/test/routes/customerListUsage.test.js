@@ -42,14 +42,6 @@ describe('customer list "in use" flags (distinct queries)', () => {
     expect(used).toEqual({ [ids.order]: true, [ids.txCustomer]: true, [ids.journal]: true, [ids.unused]: false });
   });
 
-  test('GetLinkedCustomerIds returns the same set', async () => {
-    const ids = await seed();
-    const res = await request(app()).get('/api/customers/GetLinkedCustomerIds');
-    expect(res.status).toBe(200);
-    expect(res.body.linkedCustomerIds).toEqual(expect.arrayContaining([ids.order, ids.txCustomer, ids.journal]));
-    expect(res.body.linkedCustomerIds).not.toContain(ids.unused);
-  });
-
   test('GetCustomerReport keeps isUsed', async () => {
     const ids = await seed();
     const res = await request(app()).get('/api/customers/GetCustomerReport');

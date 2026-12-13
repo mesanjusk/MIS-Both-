@@ -1,5 +1,9 @@
 /**
- * SocialProviders.js — /api/social/providers/{meta,youtube,linkedin,tiktok}/{connect,callback}
+ * SocialProviders.js — /api/social/providers/meta/{connect,callback} and /status
+ *
+ * Kept for the Instagram connection that Leads uses to read Instagram DMs.
+ * YouTube, LinkedIn and TikTok were removed with social publishing (Dec 2026).
+ * The callback path is registered in the Meta app, so it must not move.
  *
  * OAuth connect/callback for each platform. Follows the same state-encoding
  * pattern already used by routes/Gmail.js (`/auth-url` -> base64 JSON state
@@ -18,15 +22,9 @@ const { recordAuditEvent } = require('../services/social/socialAuditLogService')
 const logger = require('../utils/logger');
 
 const metaOAuthService = require('../services/social/providers/metaOAuthService');
-const youtubeOAuthService = require('../services/social/providers/youtubeOAuthService');
-const linkedinOAuthService = require('../services/social/providers/linkedinOAuthService');
-const tiktokOAuthService = require('../services/social/providers/tiktokOAuthService');
 
 const PROVIDERS = {
   meta: metaOAuthService,
-  youtube: youtubeOAuthService,
-  linkedin: linkedinOAuthService,
-  tiktok: tiktokOAuthService,
 };
 
 const escapeHtml = (s) =>
@@ -88,17 +86,12 @@ router.get('/status', requireAuth, (_req, res) => {
     process.env.GMAIL_REDIRECT_URI
   );
 
-  // The flow builder drives WhatsApp Cloud conversations; without the Cloud
-  // API credentials a flow has nothing to run on.
-  const flowBuilder = Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET);
-
   res.json({
     success: true,
     result: {
       social,
       socialAny: Object.values(social).some(Boolean),
       gmail,
-      flowBuilder,
     },
   });
 });

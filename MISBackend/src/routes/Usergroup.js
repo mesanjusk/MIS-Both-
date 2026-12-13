@@ -42,21 +42,6 @@ router.get(
   })
 );
 
-router.get(
-  "/getGroup/:userGroup",
-  asyncHandler(async (req, res) => {
-    const userGroup = req.params.userGroup;
-
-    const group = await Usergroup.findOne({ User_group: userGroup });
-
-    if (!group) {
-      throw new AppError("User Group not found!", 404);
-    }
-
-    res.status(200).json({ success: true, group });
-  })
-);
-
 // Sets the whole business's default WhatsApp-order-command permissions for
 // everyone in this group — the group-level control the per-user permission
 // screen couldn't offer (until now, granting a right meant ticking a box on

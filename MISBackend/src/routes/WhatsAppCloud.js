@@ -12,27 +12,16 @@ const { processWhatsAppAttendanceCommand } = require('../services/whatsappAttend
 const logger = require('../utils/logger');
 
 const {
-  exchangeMetaToken,
-  manualConnect,
-  listAccounts,
-  deleteAccount,
   getStatus,
   sendText,
   sendTemplate,
   sendAdminAlert,
-  sendFlow,
   sendMedia,
   sendMessage,
-  createAutoReplyRule,
-  updateAutoReplyRule,
-  deleteAutoReplyRule,
-  toggleAutoReplyRule,
   getTemplates,
   verifyWebhook,
-  getAutoReplyRules,
   receiveWebhook,
   getMessages,
-  getAnalytics,
 } = require('../controllers/whatsappController');
 
 const { createUpload, limitRequestSize, MB } = require('../middleware/uploadLimits');
@@ -62,22 +51,15 @@ const MAX_MEDIA_BYTES = 100 * MB;
 const upload = createUpload({ maxFileBytes: MAX_MEDIA_BYTES });
 const boundRequest = limitRequestSize(MAX_MEDIA_BYTES + MB);
 
-// ---------- Embedded Signup ----------
-router.post('/embedded-signup/exchange-code', requireAuth, exchangeMetaToken);
-
-// ---------- Manual connect (for SaaS clients) ----------
-router.post('/manual-connect', requireAuth, manualConnect);
-
-// ---------- Account routes ----------
-router.get('/accounts', listAccounts);
+// ---------- Health ----------
+// Embedded signup, manual connect and account list/delete were stubs from the
+// Meta-direct era (all traffic now runs through SanjuSK); removed Dec 2026.
 router.get('/status', getStatus);
-router.delete('/accounts/:id', requireAuth, deleteAccount);
 
 // ---------- Messaging routes ----------
 router.post('/send-text', requireAuth, requireManualWhatsAppSend, messagingLimiter, enforceWhatsApp24hWindow, sendText);
 router.post('/send-template', requireAuth, requireManualWhatsAppSend, messagingLimiter, enforceWhatsApp24hWindow, sendTemplate);
 router.post('/send-admin-alert', requireAuth, requireManualWhatsAppSend, messagingLimiter, sendAdminAlert);
-router.post('/send-flow', requireAuth, requireManualWhatsAppSend, messagingLimiter, enforceWhatsApp24hWindow, sendFlow);
 
 router.post(
   '/send-media',
@@ -92,23 +74,14 @@ router.post(
 
 router.post('/send-message', requireAuth, requireManualWhatsAppSend, messagingLimiter, enforceWhatsApp24hWindow, sendMessage);
 
-// ---------- Auto Reply ----------
-router.post('/auto-reply', requireAuth, createAutoReplyRule);
-router.get('/auto-reply', requireAuth, getAutoReplyRules);
-router.put('/auto-reply/:id', requireAuth, updateAutoReplyRule);
-router.delete('/auto-reply/:id', requireAuth, deleteAutoReplyRule);
-router.patch('/auto-reply/:id/toggle', requireAuth, toggleAutoReplyRule);
-
-// Compatibility aliases
-router.get('/auto-replies', requireAuth, getAutoReplyRules);
-router.get('/auto-reply-rules', requireAuth, getAutoReplyRules);
+// Auto-replies, broadcast analytics and WhatsApp Flow sending moved to
+// MetaBSP in the Dec 2026 core cleanup.
 
 // ---------- Templates ----------
 router.get('/templates', requireAuth, getTemplates);
 
 // ---------- Messages API ----------
 router.get('/messages', requireAuth, getMessages);
-router.get('/analytics', requireAuth, getAnalytics);
 
 // ---------- SanjuSK inbox ----------
 // The Home → Inbox tab reads its WhatsApp account, conversations and send path

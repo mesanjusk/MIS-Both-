@@ -2,37 +2,8 @@ const { requireAuth } = require('../middleware/auth');
 const express = require("express");
 const router = express.Router();
 const Note = require("../repositories/note");
-const { v4: uuid } = require("uuid");
 
 router.use(requireAuth);
-
-router.post("/addNote", async (req, res) => {
-  const { Customer_uuid, Note_name, Order_uuid } = req.body;
-
-  if (!Note_name || !Customer_uuid) {
-    return res.status(400).json({ success: false, message: "Note_name and Customer_uuid are required" });
-  }
-
-  try {
-      const check = await Note.findOne({ Note_name }).lean();
-      if (check) {
-          return res.status(409).json({ success: false, message: "Note already exists" });
-      }
-
-      const newNote = new Note({
-          Note_name,
-          Order_uuid,
-          Customer_uuid,
-          Note_uuid: uuid(),
-      });
-      await newNote.save();
-      res.status(201).json({ success: true, message: "Note added successfully" });
-  } catch (e) {
-      res.status(500).json({ success: false, message: "Internal server error" });
-  }
-});
-
-
 
 router.get("/:Order_uuid", async (req, res) => {
   const { Order_uuid } = req.params;

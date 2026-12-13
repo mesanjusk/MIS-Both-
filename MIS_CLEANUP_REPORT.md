@@ -279,8 +279,9 @@ The whole diff: 137 files changed, about 11,400 lines removed.
   - `e6964c0` Consolidate legacy pages; move one-time migrations offline; drop unused APIs
   - `bc34ff9` Remove unused packages; refresh page registry and stale texts
   - `5d7a7c5` Add feature and endpoint inventory for the core cleanup (audit)
-  - (this report)
-- **PR:** opened with this branch (see the PR link in the PR description)
+  - `d1ef5ee` Add MIS core cleanup report
+  - this report
+- **PR:** https://github.com/mesanjusk/MIS-Both-/pull/414
 - **Staging:** none is available. Vercel builds a preview of the frontend for the PR. The backend has no staging service on Render.
 - **Before merging:**
   1. CI is green, including the MongoDB-backed suites.

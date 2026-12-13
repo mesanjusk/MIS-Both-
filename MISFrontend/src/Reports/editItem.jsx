@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import axios from '../apiClient.js';
+import WebsiteDetailsButton from '../Components/websiteDetails/WebsiteDetailsButton';
 
 export default function EditItem({ itemId, closeModal }) {
     const [groupOptions, setGroupOptions] = useState([]);
@@ -91,6 +92,7 @@ export default function EditItem({ itemId, closeModal }) {
                     ))}
                 </select>
                 <br></br>
+                <WebsiteDetailsButton itemId={itemId} />
                 <button type="submit" className="btn btn-primary">Save Changes</button>
                     <br></br>
                     <button type="button" className="btn btn-secondary" onClick={closeModal}>Cancel</button>

@@ -19,6 +19,7 @@ import AddIcon from '@mui/icons-material/Add';
 import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
+import WebsiteDetailsButton from '../Components/websiteDetails/WebsiteDetailsButton';
 
 const ITEM_TYPES = [
   { value: 'finished_item', label: 'Finished Item' },
@@ -180,6 +181,7 @@ export default function AddItem() {
             </TextField>
             <FormControlLabel control={<Checkbox checked={form.stockTracked} onChange={(e) => setField('stockTracked', e.target.checked)} />} label="Track stock / inventory for this item" />
             <TextField label="Description" value={form.description} onChange={(e) => setField('description', e.target.value)} size="small" fullWidth multiline minRows={2} sx={compactFieldSx} />
+            <WebsiteDetailsButton newItem={form} />
           </Stack>
         </Paper>
 

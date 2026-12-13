@@ -1,4 +1,5 @@
-// Social Media module authorization.
+// Authorization for the Instagram connection (used by Leads). Post, approval,
+// publishing and analytics permissions went with social publishing (Dec 2026).
 //
 // This codebase has no generic "permission string" ACL system (see
 // services/permissionService.js) — authorization is role-tier based
@@ -11,34 +12,17 @@ const Usergroup = require('../../repositories/usergroup');
 const { tierFor } = require('../../utils/roleHierarchy');
 
 // Role-tier defaults, used whenever a Usergroup has no modulePermissions
-// configured yet. Matches the workflow in the product spec: Designers (often
-// tier 0 — a role name not present in ROLE_HIERARCHY) can view/create/edit
-// their own drafts; approve/publish/manage-accounts need office-and-above
-// tiers; admins/owners get everything via requireAdmin at the route layer.
+// configured yet. Unchanged for the two keys that remain: anyone may see the
+// connection status; connecting/disconnecting needs tier 4 (admin/owner).
 function defaultSocialPermissions(userGroup) {
   const tier = tierFor(userGroup);
   return {
     socialView: true,
-    socialCreate: true,
-    socialEdit: true, // own posts only — enforced at the route layer
-    socialDelete: tier >= 2,
-    socialApprove: tier >= 3,
-    socialPublish: tier >= 3,
     socialAccountsManage: tier >= 4,
-    socialAnalyticsView: tier >= 2,
   };
 }
 
-const PERMISSION_KEYS = [
-  'socialView',
-  'socialCreate',
-  'socialEdit',
-  'socialDelete',
-  'socialApprove',
-  'socialPublish',
-  'socialAccountsManage',
-  'socialAnalyticsView',
-];
+const PERMISSION_KEYS = ['socialView', 'socialAccountsManage'];
 
 async function getSocialPermissionsForGroup(userGroup) {
   const fallback = defaultSocialPermissions(userGroup);

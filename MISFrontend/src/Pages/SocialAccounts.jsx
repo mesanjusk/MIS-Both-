@@ -4,19 +4,13 @@ import {
 } from '@mui/material';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import InstagramIcon from '@mui/icons-material/Instagram';
-import FacebookIcon from '@mui/icons-material/Facebook';
-import YouTubeIcon from '@mui/icons-material/YouTube';
-import LinkedInIcon from '@mui/icons-material/LinkedIn';
-import MusicNoteRoundedIcon from '@mui/icons-material/MusicNoteRounded';
 import toast from 'react-hot-toast';
 import { listAccounts, validateAccount, disconnectAccount, getConnectUrl } from '../services/socialMediaService';
 
+// Only Instagram remains: Leads reads Instagram DMs through this connection.
+// Social publishing (Facebook, YouTube, LinkedIn, TikTok) was removed.
 const PLATFORM_META = {
   instagram: { label: 'Instagram', icon: InstagramIcon, provider: 'meta', color: '#C13584' },
-  facebook: { label: 'Facebook', icon: FacebookIcon, provider: 'meta', color: '#1877F2' },
-  youtube: { label: 'YouTube', icon: YouTubeIcon, provider: 'youtube', color: '#FF0000' },
-  linkedin: { label: 'LinkedIn', icon: LinkedInIcon, provider: 'linkedin', color: '#0A66C2' },
-  tiktok: { label: 'TikTok', icon: MusicNoteRoundedIcon, provider: 'tiktok', color: '#000000' },
 };
 
 const STATUS_META = {
@@ -143,7 +137,7 @@ export default function SocialAccounts() {
       const data = await listAccounts();
       setAccounts(data);
     } catch {
-      toast.error('Failed to load social accounts');
+      toast.error('Failed to load Instagram connection');
     } finally {
       setLoading(false);
     }
@@ -164,9 +158,9 @@ export default function SocialAccounts() {
       <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
         <LinkRoundedIcon color="primary" sx={{ fontSize: 30 }} />
         <Box>
-          <Typography variant="h5" fontWeight={900}>Social Accounts</Typography>
+          <Typography variant="h5" fontWeight={900}>Instagram connection</Typography>
           <Typography variant="caption" color="text.secondary">
-            Connect via each platform's official OAuth. Test Connection always makes a real API call — no fake checkmarks.
+            Used by Leads to read Instagram DMs. Connect through Meta's official sign-in; Test Connection makes a real API call.
           </Typography>
         </Box>
       </Stack>

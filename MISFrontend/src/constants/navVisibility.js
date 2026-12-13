@@ -30,7 +30,6 @@ export function isNavItemVisible(item, { roleKey, allowedGroups = [], isPageDisa
   // Absent config is treated as not-configured, which is the safe direction —
   // a hidden link is recoverable, a broken one erodes trust in the whole menu.
   if (item.module) {
-    if (item.module === 'social' && !moduleConfig?.socialAny) return false;
     if (item.module === 'gmail' && !moduleConfig?.gmail) return false;
     if (item.module === 'flowBuilder' && !moduleConfig?.flowBuilder) return false;
   }

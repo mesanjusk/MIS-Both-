@@ -3,7 +3,7 @@ const { hasSocialPermission } = require('../services/social/socialPermissionServ
 
 /**
  * requireSocialPermission(key) — must be used AFTER requireAuth.
- * Usage: router.post('/posts/:id/approve', requireAuth, requireSocialPermission('socialApprove'), handler)
+ * Usage: router.post('/:id/disconnect', requireAuth, requireSocialPermission('socialAccountsManage'), handler)
  */
 const requireSocialPermission = (key) => async (req, _res, next) => {
   try {

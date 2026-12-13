@@ -7,7 +7,6 @@ const { isTrustedProjectDeploymentOrigin } = require('./config/trustedFrontendOr
 
 // Streams a socket may be subscribed to, each gated on a permission.
 const ROOM_WHATSAPP = 'stream:whatsapp';
-const ROOM_SOCIAL   = 'stream:social';
 
 // How often already-connected sockets are re-checked against their account.
 const SESSION_SWEEP_MS = 5 * 60 * 1000;
@@ -119,7 +118,6 @@ async function joinPermittedRooms(socket) {
     const may = (flag) => isTier4 || permissions[flag] !== false;
 
     if (may('canViewWhatsapp')) socket.join(ROOM_WHATSAPP);
-    if (may('canViewReports'))  socket.join(ROOM_SOCIAL);
   } catch (err) {
     // Fail closed: a socket whose permissions cannot be read joins nothing.
     logger.error(`[socket.io] Could not resolve rooms for ${socket.id}: ${err.message}`);
@@ -169,16 +167,7 @@ const emitNewMessage = (message) => {
   ioInstance.to(ROOM_WHATSAPP).emit("new_message", message);
 };
 
-// Used by the Social Media module (post submitted/approved/rejected/
-// scheduled/published/failed, account needs reconnect). Reaches the sockets
-// permitted the social stream, not every connected client.
-const emitSocialEvent = (event, payload) => {
-  if (!ioInstance) return;
-  ioInstance.to(ROOM_SOCIAL).emit(`social:${event}`, payload);
-};
-
 module.exports = {
   initSocket,
   emitNewMessage,
-  emitSocialEvent,
 };

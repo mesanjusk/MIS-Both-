@@ -24,7 +24,6 @@ const NAV_DROPDOWNS = {
   Accounts: ['Accounts & UPI', 'Account Reports', 'Collection Reports'],
   Reports: ['Dashboard Reports'],
   WhatsApp: ['WhatsApp', 'Email'],
-  Social: ['Social Media'],
   'Call Logs': ['Call Logs'],
   Operations: ['Operations'],
   SOP: ['SOP'],

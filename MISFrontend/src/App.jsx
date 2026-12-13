@@ -107,14 +107,7 @@ const OperationsResponsibilities = lazy(() => import('./Pages/OperationsResponsi
 const OperationsSettings = lazy(() => import('./Pages/OperationsSettings'));
 const OperationsDailyReport = lazy(() => import('./Pages/OperationsDailyReport'));
 const UserOperationsProfile = lazy(() => import('./Pages/UserOperationsProfile'));
-const SocialOverview = lazy(() => import('./Pages/SocialOverview'));
-const SocialCreatePost = lazy(() => import('./Pages/SocialCreatePost'));
-const SocialCalendar = lazy(() => import('./Pages/SocialCalendar'));
-const SocialContentLibrary = lazy(() => import('./Pages/SocialContentLibrary'));
-const SocialApproval = lazy(() => import('./Pages/SocialApproval'));
-const SocialPublishingQueue = lazy(() => import('./Pages/SocialPublishingQueue'));
 const SocialAccounts = lazy(() => import('./Pages/SocialAccounts'));
-const SocialAnalytics = lazy(() => import('./Pages/SocialAnalytics'));
 
 function RouteLoader() {
   return (
@@ -297,15 +290,8 @@ export default function App() {
             <Route path={ROUTES.OPERATIONS_DAILY_REPORT} element={adminOnly(<OperationsDailyReport />)} />
             <Route path={`${ROUTES.OPERATIONS_USERS}/:userUuid`} element={adminOnly(<UserOperationsProfile />)} />
 
-            <Route path={ROUTES.SOCIAL_OVERVIEW} element={rolesOnly(OFFICE_ROLES, <SocialOverview />)} />
-            <Route path={ROUTES.SOCIAL_CREATE_POST} element={rolesOnly(OFFICE_ROLES, <SocialCreatePost />)} />
-            <Route path={`${ROUTES.SOCIAL_CREATE_POST}/:id`} element={rolesOnly(OFFICE_ROLES, <SocialCreatePost />)} />
-            <Route path={ROUTES.SOCIAL_CALENDAR} element={rolesOnly(OFFICE_ROLES, <SocialCalendar />)} />
-            <Route path={ROUTES.SOCIAL_CONTENT_LIBRARY} element={rolesOnly(OFFICE_ROLES, <SocialContentLibrary />)} />
-            <Route path={ROUTES.SOCIAL_APPROVAL} element={rolesOnly(OFFICE_ROLES, <SocialApproval />)} />
-            <Route path={ROUTES.SOCIAL_PUBLISHING_QUEUE} element={rolesOnly(OFFICE_ROLES, <SocialPublishingQueue />)} />
+            <Route path="/social/*" element={<Navigate to={ROUTES.SOCIAL_ACCOUNTS} replace />} />
             <Route path={ROUTES.SOCIAL_ACCOUNTS} element={adminOnly(<SocialAccounts />)} />
-            <Route path={ROUTES.SOCIAL_ANALYTICS} element={rolesOnly(OFFICE_ROLES, <SocialAnalytics />)} />
 
             <Route path={ROUTE_ALIASES.HOME_ADMIN} element={<Navigate to={ROUTES.HOME} replace />} />
             <Route path={ROUTE_ALIASES.HOME_OLD} element={<Navigate to={ROUTES.HOME} replace />} />

@@ -11,7 +11,7 @@ import { isNavItemVisible, visibleSectionItems } from './navVisibility';
 import { ACCOUNT_ROLES, ADMIN_ROLES, OFFICE_ROLES, isRoleAllowed, normalizeRoleKey } from './roles';
 import { PRIMARY_NAV, SIDEBAR_GROUPS, itemsForSection } from './sidebarMenu';
 
-const allConfigured = { socialAny: true, gmail: true, flowBuilder: true };
+const allConfigured = { gmail: true, flowBuilder: true };
 const ctx = (over = {}) => ({
   roleKey: 'Admin',
   allowedGroups: [],
@@ -68,7 +68,6 @@ describe('pages switched off in Admin -> API Performance', () => {
 
 describe('optional modules', () => {
   test.each([
-    ['social', { socialAny: false }],
     ['gmail', { gmail: false }],
     ['flowBuilder', { flowBuilder: false }],
   ])('a %s entry is hidden when that module is not configured', (module, off) => {
@@ -76,7 +75,7 @@ describe('optional modules', () => {
     expect(isNavItemVisible(item({ module }), ctx({ moduleConfig }))).toBe(false);
   });
 
-  test.each(['social', 'gmail', 'flowBuilder'])(
+  test.each(['gmail', 'flowBuilder'])(
     'a %s entry is shown once configured',
     (module) => {
       expect(isNavItemVisible(item({ module }), ctx())).toBe(true);
@@ -86,7 +85,7 @@ describe('optional modules', () => {
   test('missing config hides optional modules rather than offering broken links', () => {
     // Fail closed: a hidden link is recoverable, a link that always errors
     // teaches people the menu cannot be trusted.
-    for (const module of ['social', 'gmail', 'flowBuilder']) {
+    for (const module of ['gmail', 'flowBuilder']) {
       expect(isNavItemVisible(item({ module }), ctx({ moduleConfig: undefined }))).toBe(false);
     }
   });

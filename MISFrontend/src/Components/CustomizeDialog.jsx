@@ -26,8 +26,7 @@ import { fetchMobileVisibilitySettings, saveMobileVisibilitySettings } from '../
 import { fetchCustomerGroups, fetchCustomers } from '../services/customerService';
 import axios from '../apiClient.js';
 
-const RIGHT_ACTIONS = ['Day Book', 'Send Email', 'UPI Payment', 'Cash & Bank', 'Attendance'];
-const RIGHT_LINKS = ['Orders', 'Business', 'Post Print', 'Workflows', 'WhatsApp', 'Reports', 'Attendance', 'Dispatch'];
+import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS } from '../constants/quickActions';
 const TOP_NAV_ITEMS = ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp', 'Call Logs', 'Operations', 'SOP', 'Admin'];
 
 const DEFAULT_MOBILE_SETTINGS = {
@@ -158,7 +157,7 @@ export default function CustomizeDialog({ open, onClose }) {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 3 }} variant="scrollable" scrollButtons="auto">
         <Tab label="Top Navbar" />
         <Tab label="Menu Items" />
-        <Tab label="Right Sidebar" />
+        <Tab label="Quick Menu" />
         <Tab label="Footer" />
         {isAdmin && <Tab label="Mobile Numbers" />}
       </Tabs>
@@ -211,16 +210,11 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Right Sidebar ── */}
+        {/* ── Quick menu (navbar) ── */}
         {tab === 2 && (
           <Box>
-            <FormControlLabel
-              control={<Switch checked={Boolean(draft.rightSidebarOn)} onChange={() => toggleFlag('rightSidebarOn')} />}
-              label={<Typography variant="body2" fontWeight={700}>Show right sidebar</Typography>}
-              sx={{ display: 'flex', mx: 0, mb: 1.5 }}
-            />
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Off by default. Turn this on to show the right sidebar rail, then pick which actions/links appear below.
+              Choose what appears in the navbar&apos;s Quick menu.
             </Typography>
             <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
               Quick Actions
@@ -236,7 +230,7 @@ export default function CustomizeDialog({ open, onClose }) {
               ))}
             </Box>
             <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-              Quick Links
+              Shortcuts
             </Typography>
             <Box sx={{ pl: 1, mt: 0.25 }}>
               {RIGHT_LINKS.map((label) => (

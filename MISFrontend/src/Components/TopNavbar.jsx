@@ -43,10 +43,14 @@ import PrecisionManufacturingRoundedIcon from '@mui/icons-material/PrecisionManu
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ForumRoundedIcon from '@mui/icons-material/ForumRounded';
 import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
+import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../constants/routes';
 import { useNavMenu, pathMatches } from '../hooks/useNavMenu';
+import { useNavCustomize } from '../hooks/useNavCustomize';
+import { usePageToggles } from '../hooks/usePageToggles';
+import { QUICK_ACTIONS, QUICK_LINKS, visibleQuickEntries } from '../constants/quickActions';
 import { useDashboardCustomize } from '../Pages/Layout';
 import AttendanceStatus from './dashboard/AttendanceStatus';
 import { LIVE_RELEASE } from '../utils/liveRelease';
@@ -472,6 +476,137 @@ MobileMenu.propTypes = {
   onSearch: PropTypes.func.isRequired,
 };
 
+/** Resolve the Quick menu (former right sidebar) for the signed-in user. */
+function useQuickMenu() {
+  const { permissions } = useAuth();
+  const { prefs } = useNavCustomize();
+  const { isPageDisabled } = usePageToggles();
+  return useMemo(() => ({
+    actions: visibleQuickEntries(QUICK_ACTIONS, {
+      adminHidden: permissions?.rightActionsHidden || [],
+      userHidden: prefs.rightActionsHidden || [],
+      isPageDisabled,
+    }),
+    links: visibleQuickEntries(QUICK_LINKS, {
+      adminHidden: permissions?.rightLinksHidden || [],
+      userHidden: prefs.rightLinksHidden || [],
+      isPageDisabled,
+    }),
+  }), [permissions, prefs, isPageDisabled]);
+}
+
+/** "Quick" button: one-click actions as tiles, plus shortcut links. */
+function QuickMenu({ actions, links, pathname, onNavigate }) {
+  const [anchorEl, setAnchorEl] = useState(null);
+  const open = Boolean(anchorEl);
+  if (!actions.length && !links.length) return null;
+
+  const close = () => setAnchorEl(null);
+  const run = (entry) => {
+    close();
+    onNavigate(entry.path);
+  };
+
+  return (
+    <>
+      <Tooltip title="Quick actions and shortcuts">
+        <Button
+          aria-label="Quick menu"
+          aria-haspopup="true"
+          aria-expanded={open ? 'true' : undefined}
+          onClick={(e) => setAnchorEl(e.currentTarget)}
+          startIcon={<BoltRoundedIcon fontSize="small" />}
+          sx={(t) => ({
+            textTransform: 'none',
+            fontWeight: 700,
+            fontSize: '0.78rem',
+            height: 34,
+            px: { xs: 0.75, md: 1.25 },
+            minWidth: 0,
+            borderRadius: 2,
+            color: t.palette.primary.main,
+            bgcolor: alpha(t.palette.primary.main, open ? 0.14 : 0.08),
+            '& .MuiButton-startIcon': { mr: { xs: 0, md: 0.5 } },
+            '&:hover': { bgcolor: alpha(t.palette.primary.main, 0.14) },
+          })}
+        >
+          <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Quick</Box>
+        </Button>
+      </Tooltip>
+      <Popover
+        open={open}
+        anchorEl={anchorEl}
+        onClose={close}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        PaperProps={{
+          sx: {
+            width: 340,
+            maxWidth: 'calc(100vw - 16px)',
+            borderRadius: 2.5,
+            border: '1px solid',
+            borderColor: 'divider',
+            boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)',
+            mt: 0.75,
+          },
+        }}
+      >
+        {!!actions.length && (
+          <Box sx={{ p: 1.25 }}>
+            <Typography sx={{ ...groupHeadingSx, px: 0.5, pt: 0 }}>Actions</Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 0.75 }}>
+              {actions.map((a) => (
+                <ButtonBase
+                  key={a.label}
+                  onClick={() => run(a)}
+                  sx={(t) => {
+                    const c = t.palette[a.color]?.main || t.palette.primary.main;
+                    return {
+                      flexDirection: 'column',
+                      gap: 0.5,
+                      py: 1.1,
+                      px: 0.5,
+                      borderRadius: 2,
+                      border: `1px solid ${alpha(c, 0.18)}`,
+                      bgcolor: alpha(c, 0.06),
+                      color: c,
+                      transition: 'background 0.15s, transform 0.15s',
+                      '&:hover': { bgcolor: alpha(c, 0.12), transform: 'translateY(-1px)' },
+                    };
+                  }}
+                >
+                  {a.icon}
+                  <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'text.primary', textAlign: 'center', lineHeight: 1.15 }}>
+                    {a.label}
+                  </Typography>
+                </ButtonBase>
+              ))}
+            </Box>
+          </Box>
+        )}
+        {!!actions.length && !!links.length && <Divider />}
+        {!!links.length && (
+          <Box sx={{ py: 0.75 }}>
+            <Typography sx={{ ...groupHeadingSx, pt: 0.25 }}>Shortcuts</Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+              {links.map((l) => (
+                <MenuLink key={l.label} item={l} selected={pathMatches(pathname, l.path)} onSelect={() => run(l)} />
+              ))}
+            </Box>
+          </Box>
+        )}
+      </Popover>
+    </>
+  );
+}
+
+QuickMenu.propTypes = {
+  actions: PropTypes.array.isRequired,
+  links: PropTypes.array.isRequired,
+  pathname: PropTypes.string.isRequired,
+  onNavigate: PropTypes.func.isRequired,
+};
+
 function Brand({ onClick, alwaysShowName = false }) {
   return (
     <ButtonBase onClick={onClick} aria-label="Go to home" sx={{ borderRadius: 1.5, gap: 1, px: 0.5, py: 0.25, flexShrink: 0 }}>
@@ -510,7 +645,11 @@ export default function TopNavbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
-  const quickFindEntries = useMemo(() => flattenMenu(sections), [sections]);
+  const quick = useQuickMenu();
+  const quickFindEntries = useMemo(() => [
+    ...flattenMenu(sections),
+    ...quick.actions.map((a) => ({ ...a, trail: 'Quick action' })),
+  ].filter((e, i, all) => all.findIndex((x) => x.path === e.path) === i), [sections, quick.actions]);
 
   useEffect(() => {
     if (!userName) navigate(ROUTES.LOGIN);
@@ -648,6 +787,14 @@ export default function TopNavbar() {
             <SearchRoundedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+
+        {/* Quick actions & shortcuts (formerly the right sidebar) */}
+        <QuickMenu
+          actions={quick.actions}
+          links={quick.links}
+          pathname={pathname}
+          onNavigate={navigate}
+        />
 
         {/* Attendance — start/end day, next to the user's name */}
         <Box sx={{ display: { xs: 'none', sm: 'flex' }, mx: 0.5 }}>

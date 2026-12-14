@@ -34,12 +34,6 @@ export function useNavCustomize() {
 export const isMenuItemVisible = (prefs, path) =>
   !(prefs.leftHidden || []).includes(path);
 
-export const isRightActionVisible = (prefs, label) =>
-  !(prefs.rightActionsHidden || []).includes(label);
-
-export const isRightLinkVisible = (prefs, label) =>
-  !(prefs.rightLinksHidden || []).includes(label);
-
 export const isTopNavItemVisible = (prefs, label) =>
   !(prefs.topNavHidden || []).includes(label);
 
@@ -47,7 +41,7 @@ export const isFooterLinkVisible = (prefs, label) =>
   !(prefs.footerHidden || []).includes(label);
 
 /**
- * Right sidebar & footer are opt-in: hidden by default until
+ * The footer is opt-in: hidden by default until
  * either an admin turns them on for a user, or the user turns them on for
  * themselves. Either source enabling it is enough to show it.
  */
@@ -56,7 +50,6 @@ export function useSidebarVisibility() {
   const { permissions } = useAuth();
 
   return {
-    rightSidebarEnabled: Boolean(permissions?.rightSidebarEnabled) || Boolean(prefs.rightSidebarOn),
     footerEnabled: Boolean(permissions?.footerEnabled) || Boolean(prefs.footerOn),
   };
 }

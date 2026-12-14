@@ -52,7 +52,7 @@ export default function FloatingButtons({ buttonsList = [] }) {
       sx={{
         position: 'fixed',
         bottom: { xs: 82, md: 24 },
-        right: { xs: 16, lg: 96 },
+        right: { xs: 16, md: 24 },
         zIndex: 1245,
       }}
     >

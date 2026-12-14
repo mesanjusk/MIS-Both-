@@ -25,12 +25,10 @@ import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import TopNavbar, { NAVBAR_HEIGHT } from '../Components/TopNavbar';
 import Footer from '../Components/Footer';
 import FloatingButtons from '../Components/FloatingButtons';
-import RightSidebar from '../Components/RightSidebar';
 import CustomizeDialog from '../Components/CustomizeDialog';
-import axios, { getApiBase } from '../apiClient';
+import axios from '../apiClient';
 import { startGoogleDriveConnect } from '../utils/googleDriveConnect';
 import { ROUTES } from '../constants/routes';
-import { useSidebarVisibility } from '../hooks/useNavCustomize';
 import { itemsForSection } from '../constants/sidebarMenu';
 import { visibleSectionItems } from '../constants/navVisibility';
 import { normalizeRoleKey } from '../constants/roles';
@@ -39,7 +37,6 @@ import { usePermission } from '../hooks/usePermission';
 import { usePageToggles } from '../hooks/usePageToggles';
 import { useModuleConfig } from '../hooks/useModuleConfig';
 
-const RIGHT_SIDEBAR_WIDTH = 66;
 
 export const DashboardCustomizeCtx = createContext(null);
 export const useDashboardCustomize = () => useContext(DashboardCustomizeCtx);
@@ -47,8 +44,6 @@ export const useDashboardCustomize = () => useContext(DashboardCustomizeCtx);
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { rightSidebarEnabled } = useSidebarVisibility();
-  const rightOffset = rightSidebarEnabled ? RIGHT_SIDEBAR_WIDTH : 0;
   const [driveChecking, setDriveChecking] = useState(false);
   const [driveDialogOpen, setDriveDialogOpen] = useState(false);
   const [driveStatus, setDriveStatus] = useState(null);
@@ -58,10 +53,6 @@ export default function Layout() {
   const openCustomize = useCallback(() => setCustomizeOpen(true), []);
   const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
 
-  /* UPI dialog — controlled here so SpeedDial can trigger it */
-  const [upiOpen, setUpiOpen] = useState(false);
-  const openUpi = useCallback(() => setUpiOpen(true), []);
-  const closeUpi = useCallback(() => setUpiOpen(false), []);
   const canCreateOrders = usePermission('canCreateOrders');
 
   const openGoogleDriveReconnect = () => {
@@ -106,9 +97,9 @@ export default function Layout() {
       { onClick: () => navigate(ROUTES.PAYMENT), label: 'Payment' },
       { onClick: () => navigate(ROUTES.FOLLOWUPS), label: 'Followup' },
       { onClick: () => navigate(ROUTES.TASKS_NEW), label: 'Task' },
-      { onClick: openUpi, label: 'Add UPI' },
+      { onClick: () => navigate(ROUTES.UPI_PAYMENT), label: 'Add UPI' },
     ],
-    [navigate, driveChecking, handleNewOrderClick, openUpi, canCreateOrders],
+    [navigate, driveChecking, handleNewOrderClick, canCreateOrders],
   );
 
   // ── Mobile bottom navigation ────────────────────────────────────────────
@@ -174,7 +165,6 @@ export default function Layout() {
     <DashboardCustomizeCtx.Provider
       value={{
         customizeOpen, openCustomize, closeCustomize,
-        upiOpen, openUpi, closeUpi,
       }}
     >
       <Box sx={{ height: '100dvh', bgcolor: 'background.default', display: 'flex', overflow: 'hidden' }}>
@@ -184,7 +174,6 @@ export default function Layout() {
           sx={{
             flexGrow: 1,
             minWidth: 0,
-            mr: { lg: `${rightOffset}px` },
             height: '100dvh',
             display: 'flex',
             flexDirection: 'column',
@@ -197,7 +186,7 @@ export default function Layout() {
               position: 'fixed',
               top: 0,
               left: 0,
-              right: { xs: 0, lg: `${rightOffset}px` },
+              right: 0,
               zIndex: 1200,
             }}
           >
@@ -235,12 +224,6 @@ export default function Layout() {
           {/* Floating speed-dial (repositioned left of right sidebar on desktop) */}
           <FloatingButtons buttonsList={buttonsList} />
         </Box>
-
-        {/* ── Right Sidebar (fixed 66px on lg+) ── */}
-        <RightSidebar
-          onNewOrderClick={handleNewOrderClick}
-          openUpi={openUpi}
-        />
 
         {/* ── Customize navigation dialog ── */}
         <CustomizeDialog open={customizeOpen} onClose={closeCustomize} />

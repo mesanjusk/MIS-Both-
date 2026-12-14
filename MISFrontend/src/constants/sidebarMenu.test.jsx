@@ -65,3 +65,15 @@ describe('Item master pages', () => {
     expect(paths).toEqual(expect.arrayContaining([ROUTES.ADD_ITEM, ROUTES.ADD_ITEM_GROUP, ROUTES.REPORTS_ITEMS]));
   });
 });
+
+describe('pages added to the menu', () => {
+  it('lists Order Board under Orders and Gmail Accounts under Admin', () => {
+    expect(itemsForSection('orders').map((i) => i.path)).toContain(ROUTES.ORDERS_BOARD);
+    expect(itemsForSection('admin').map((i) => i.path)).toContain(ROUTES.GMAIL_ACCOUNTS);
+  });
+
+  it('does not gate Gmail Accounts on the gmail module it configures', () => {
+    const entry = SIDEBAR_GROUPS.flatMap((g) => g.items).find((i) => i.path === ROUTES.GMAIL_ACCOUNTS);
+    expect(entry.module).toBeUndefined();
+  });
+});

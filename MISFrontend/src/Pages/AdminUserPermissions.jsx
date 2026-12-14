@@ -12,7 +12,7 @@ import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import WidgetsRoundedIcon from '@mui/icons-material/WidgetsRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
-import ViewSidebarRoundedIcon from '@mui/icons-material/ViewSidebarRounded';
+import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient';
 import { PRIMARY_NAV, SIDEBAR_GROUPS } from '../constants/sidebarMenu';
@@ -21,8 +21,7 @@ import { usePageToggles } from '../hooks/usePageToggles';
 
 const TOP_NAV_ITEMS = PRIMARY_NAV.map((entry) => entry.label);
 const FOOTER_LABELS = FOOTER_LINKS.map((l) => l.label);
-const RIGHT_ACTIONS = ['Day Book', 'Send Email', 'UPI Payment', 'Cash & Bank', 'Attendance'];
-const RIGHT_LINKS = ['Orders', 'Business', 'Post Print', 'Workflows', 'WhatsApp', 'Reports', 'Attendance', 'Dispatch'];
+import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS } from '../constants/quickActions';
 
 const DEFAULT_PERMISSIONS = {
   sidebarGroups: [],
@@ -47,7 +46,6 @@ const DEFAULT_PERMISSIONS = {
   leftHidden: [],
   rightActionsHidden: [],
   rightLinksHidden: [],
-  rightSidebarEnabled: false,
   footerEnabled: false,
 };
 
@@ -211,7 +209,7 @@ function UserPermissionPanel({ user, onSaved }) {
         <Tab label="Top Navbar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Footer" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Menu Items" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="Right Sidebar" icon={<ViewSidebarRoundedIcon sx={{ fontSize: 14, transform: 'scaleX(-1)' }} />} iconPosition="start" />
+        <Tab label="Quick Menu" icon={<BoltRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
       </Tabs>
 
       {tab === 0 && (
@@ -490,19 +488,9 @@ function UserPermissionPanel({ user, onSaved }) {
 
       {tab === 6 && (
         <Box>
-          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, mb: 2 }}>
-            <FormControlLabel
-              control={<Switch checked={Boolean(perms.rightSidebarEnabled)} onChange={() => toggleMasterFlag('rightSidebarEnabled')} color="primary" />}
-              label={
-                <Box>
-                  <Typography variant="body2" fontWeight={700}>Enable right sidebar for this user</Typography>
-                  <Typography variant="caption" color="text.secondary">Off by default — the right sidebar rail stays hidden until this is turned on (here or by the user themselves).</Typography>
-                </Box>
-              }
-              labelPlacement="start"
-              sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
-            />
-          </Paper>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+            Choose what this user sees in the navbar&apos;s Quick menu.
+          </Typography>
           <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
             Quick Actions
           </Typography>
@@ -535,7 +523,7 @@ function UserPermissionPanel({ user, onSaved }) {
           </Stack>
 
           <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-            Quick Links
+            Shortcuts
           </Typography>
           <Stack spacing={0.75} sx={{ mt: 0.5 }}>
             {RIGHT_LINKS.map((label) => {
@@ -567,7 +555,7 @@ function UserPermissionPanel({ user, onSaved }) {
           {(!!(perms.rightActionsHidden || []).length || !!(perms.rightLinksHidden || []).length) && (
             <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
               onClick={() => setPerms((p) => ({ ...p, rightActionsHidden: [], rightLinksHidden: [] }))}>
-              Show All Right Sidebar Items
+              Show All Quick Menu Items
             </Button>
           )}
         </Box>
@@ -681,7 +669,6 @@ export default function AdminUserPermissions() {
                       user.permissions?.leftHidden?.length > 0 ||
                       user.permissions?.rightActionsHidden?.length > 0 ||
                       user.permissions?.rightLinksHidden?.length > 0 ||
-                      user.permissions?.rightSidebarEnabled ||
                       user.permissions?.footerEnabled ||
                       user.permissions?.canMarkAttendanceWhatsapp === false
                     ) && (

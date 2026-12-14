@@ -29,7 +29,9 @@ export function useNavCustomize() {
   return { prefs, save };
 }
 
-export const isLeftItemVisible = (prefs, path) =>
+// Individual menu entries a user has hidden. Stored under `leftHidden` for
+// compatibility with preferences saved when these items lived in a left rail.
+export const isMenuItemVisible = (prefs, path) =>
   !(prefs.leftHidden || []).includes(path);
 
 export const isRightActionVisible = (prefs, label) =>
@@ -45,7 +47,7 @@ export const isFooterLinkVisible = (prefs, label) =>
   !(prefs.footerHidden || []).includes(label);
 
 /**
- * Left sidebar, right sidebar & footer are opt-in: hidden by default until
+ * Right sidebar & footer are opt-in: hidden by default until
  * either an admin turns them on for a user, or the user turns them on for
  * themselves. Either source enabling it is enough to show it.
  */
@@ -54,7 +56,6 @@ export function useSidebarVisibility() {
   const { permissions } = useAuth();
 
   return {
-    leftSidebarEnabled: Boolean(permissions?.leftSidebarEnabled) || Boolean(prefs.leftSidebarOn),
     rightSidebarEnabled: Boolean(permissions?.rightSidebarEnabled) || Boolean(prefs.rightSidebarOn),
     footerEnabled: Boolean(permissions?.footerEnabled) || Boolean(prefs.footerOn),
   };

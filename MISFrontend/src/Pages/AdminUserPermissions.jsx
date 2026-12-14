@@ -47,7 +47,6 @@ const DEFAULT_PERMISSIONS = {
   leftHidden: [],
   rightActionsHidden: [],
   rightLinksHidden: [],
-  leftSidebarEnabled: false,
   rightSidebarEnabled: false,
   footerEnabled: false,
 };
@@ -206,12 +205,12 @@ function UserPermissionPanel({ user, onSaved }) {
   return (
     <Box>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }} variant="scrollable" scrollButtons="auto">
-        <Tab label="Sidebar Access" />
+        <Tab label="Menu Access" />
         <Tab label="Feature Rights" />
         <Tab label="Home Tabs" icon={<WidgetsRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Top Navbar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Footer" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="Left Sidebar Items" icon={<ViewSidebarRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
+        <Tab label="Menu Items" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Right Sidebar" icon={<ViewSidebarRoundedIcon sx={{ fontSize: 14, transform: 'scaleX(-1)' }} />} iconPosition="start" />
       </Tabs>
 
@@ -441,19 +440,9 @@ function UserPermissionPanel({ user, onSaved }) {
 
       {tab === 5 && (
         <Box>
-          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, mb: 2 }}>
-            <FormControlLabel
-              control={<Switch checked={Boolean(perms.leftSidebarEnabled)} onChange={() => toggleMasterFlag('leftSidebarEnabled')} color="primary" />}
-              label={
-                <Box>
-                  <Typography variant="body2" fontWeight={700}>Enable left sidebar for this user</Typography>
-                  <Typography variant="caption" color="text.secondary">Off by default — the left sidebar rail stays hidden until this is turned on (here or by the user themselves).</Typography>
-                </Box>
-              }
-              labelPlacement="start"
-              sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
-            />
-          </Paper>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+            Choose which pages this user sees inside the top navigation menus.
+          </Typography>
           <Stack spacing={2}>
             {visibleSidebarGroups.map((group) => (
               <Box key={group.label}>
@@ -493,7 +482,7 @@ function UserPermissionPanel({ user, onSaved }) {
           {!!(perms.leftHidden || []).length && (
             <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
               onClick={() => setPerms((p) => ({ ...p, leftHidden: [] }))}>
-              Show All Left Sidebar Items
+              Show All Menu Items
             </Button>
           )}
         </Box>
@@ -692,7 +681,6 @@ export default function AdminUserPermissions() {
                       user.permissions?.leftHidden?.length > 0 ||
                       user.permissions?.rightActionsHidden?.length > 0 ||
                       user.permissions?.rightLinksHidden?.length > 0 ||
-                      user.permissions?.leftSidebarEnabled ||
                       user.permissions?.rightSidebarEnabled ||
                       user.permissions?.footerEnabled ||
                       user.permissions?.canMarkAttendanceWhatsapp === false

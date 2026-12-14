@@ -204,38 +204,7 @@ async function enrichOrderItemsAndBuildWorkRows(lineItems = [], inheritedDueDate
     };
     enriched.Amount = Number(row.Amount || qty * Number(enriched.Rate || 0));
 
-    if (itemDoc?.itemType === "finished_item" && Array.isArray(itemDoc?.bom) && itemDoc.bom.length) {
-      itemDoc.bom.forEach((component) => {
-        const compQtyBase = Number(component?.qty || 0);
-        const wasteFactor = 1 + Number(component?.wastePercent || 0) / 100;
-        const requiredQty = Number((qty * compQtyBase * wasteFactor).toFixed(4));
-        workRows.push({
-          sourceLineId: enriched.lineId,
-          sourceItemUuid: enriched.Item_uuid || "",
-          sourceItemName: enriched.Item,
-          sourceBomComponentId: String(component?._id || ""),
-          type: component?.componentType === "service" ? "service" : component?.componentType === "consumable" ? "consumable" : "raw_material",
-          itemUuid: component?.componentItemUuid || "",
-          itemName: component?.componentItemName,
-          itemGroup: component?.itemGroup || "",
-          unit: component?.unit || "Nos",
-          requiredQty,
-          reservedQty: 0,
-          consumedQty: 0,
-          executionMode: component?.executionMode || "stock",
-          assignedVendorCustomerUuid: null,
-          assignedVendorName: null,
-          assignedUserUuid: null,
-          assignedUserName: null,
-          assignLater: true,
-          status: "pending",
-          estimatedCost: Number(component?.defaultCost || 0),
-          actualCost: 0,
-          note: component?.note || "",
-          dueDate: inheritedDueDate || null,
-        });
-      });
-    } else if (
+    if (
       itemDoc?.itemType === "raw_material" ||
       itemDoc?.itemType === "service" ||
       itemDoc?.itemType === "consumable"
@@ -244,7 +213,6 @@ async function enrichOrderItemsAndBuildWorkRows(lineItems = [], inheritedDueDate
         sourceLineId: enriched.lineId,
         sourceItemUuid: enriched.Item_uuid || "",
         sourceItemName: enriched.Item,
-        sourceBomComponentId: "",
         type: itemDoc.itemType === "service" ? "service" : itemDoc.itemType === "consumable" ? "consumable" : "raw_material",
         itemUuid: enriched.Item_uuid || "",
         itemName: enriched.Item,

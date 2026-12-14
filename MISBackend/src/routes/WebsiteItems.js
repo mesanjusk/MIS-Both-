@@ -191,7 +191,7 @@ router.get("/", async (_req, res) => {
 router.get("/:itemUuid", async (req, res, next) => {
   if (req.params.itemUuid === "options") return next();
   try {
-    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select("-weddingCardVariants -bom").lean();
+    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select("-weddingCardVariants").lean();
     if (!item) return fail(res, 404, "Item not found.");
     if (isWeddingParent(item)) return fail(res, 409, "Wedding Card designs are managed in the Wedding Card catalogue.");
     const [profile, groups] = await Promise.all([ItemWebProfile.findOne({ itemUuid: item.Item_uuid }).lean(), loadGroups()]);
@@ -249,7 +249,7 @@ router.post("/", async (req, res) => {
 // ---- update -------------------------------------------------------------------
 router.put("/:itemUuid", async (req, res) => {
   try {
-    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select("-bom").lean();
+    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).lean();
     if (!item) return fail(res, 404, "Item not found.");
     if (isWeddingParent(item)) return fail(res, 409, "Wedding Card designs are managed in the Wedding Card catalogue.");
     const existing = await ItemWebProfile.findOne({ itemUuid: item.Item_uuid }).lean();
@@ -311,7 +311,7 @@ router.put("/:itemUuid", async (req, res) => {
     } else {
       saved = (await ItemWebProfile.create({ ...fields, itemUuid: item.Item_uuid, createdWithForm: false, revision: 1, createdBy: userName(req) })).toObject();
     }
-    const fresh = await Items.findOne({ _id: item._id }).select("-weddingCardVariants -bom").lean();
+    const fresh = await Items.findOne({ _id: item._id }).select("-weddingCardVariants").lean();
     const card = await findRateCard(fresh, saved);
     return res.json({ success: true, result: toView(fresh, card, saved, await loadGroups()) });
   } catch (err) {

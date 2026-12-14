@@ -1210,13 +1210,6 @@ export default function AddOrder1({ closeModal }) {
                         ))}
                       </TextField>
 
-                      {selectedItemCatalogMap.get(item.Item)?.itemType === 'finished_item' &&
-                      (selectedItemCatalogMap.get(item.Item)?.bomCount || 0) > 0 ? (
-                        <Typography variant="caption" color="text.secondary">
-                          This finished item has {(selectedItemCatalogMap.get(item.Item)?.bomCount || 0)} BOM rows. Raw material and service work will be created automatically after saving the order. Vendor or user can be decided later.
-                        </Typography>
-                      ) : null}
-
                       {selectedItemCatalogMap.get(item.Item)?.itemType ? (
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                           <TextField

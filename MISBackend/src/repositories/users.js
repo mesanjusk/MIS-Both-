@@ -152,11 +152,10 @@ const UsersSchema = new mongoose.Schema({
       allowedWidgets:      { type: [String], default: [] }, // empty = allow all home widgets
       topNavHidden:        { type: [String], default: [] }, // top navbar dropdown labels hidden by admin
       footerHidden:        { type: [String], default: [] }, // footer link labels hidden by admin
-      leftHidden:          { type: [String], default: [] }, // left sidebar item paths hidden by admin
+      leftHidden:          { type: [String], default: [] }, // top navbar menu item paths hidden by admin
       rightActionsHidden:  { type: [String], default: [] }, // right sidebar quick action labels hidden by admin
       rightLinksHidden:    { type: [String], default: [] }, // right sidebar quick link labels hidden by admin
-      // Left/right sidebar & footer are opt-in: off by default until admin or user turns them on.
-      leftSidebarEnabled:  { type: Boolean, default: false },
+      // Right sidebar & footer are opt-in: off by default until admin or user turns them on.
       rightSidebarEnabled: { type: Boolean, default: false },
       footerEnabled:       { type: Boolean, default: false },
     },
@@ -183,7 +182,6 @@ const UsersSchema = new mongoose.Schema({
       leftHidden: [],
       rightActionsHidden: [],
       rightLinksHidden: [],
-      leftSidebarEnabled: false,
       rightSidebarEnabled: false,
       footerEnabled: false,
     }),

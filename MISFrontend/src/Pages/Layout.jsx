@@ -12,20 +12,17 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Fab,
   Paper,
   Stack,
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import AddIcon from '@mui/icons-material/Add';
 import ChatRoundedIcon from '@mui/icons-material/ChatRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
-import Sidebar from '../Components/Sidebar';
-import TopNavbar from '../Components/TopNavbar';
+import TopNavbar, { NAVBAR_HEIGHT } from '../Components/TopNavbar';
 import Footer from '../Components/Footer';
 import FloatingButtons from '../Components/FloatingButtons';
 import RightSidebar from '../Components/RightSidebar';
@@ -42,9 +39,7 @@ import { usePermission } from '../hooks/usePermission';
 import { usePageToggles } from '../hooks/usePageToggles';
 import { useModuleConfig } from '../hooks/useModuleConfig';
 
-const LEFT_SIDEBAR_WIDTH = 66;
 const RIGHT_SIDEBAR_WIDTH = 66;
-const NAVBAR_HEIGHT = 52;
 
 export const DashboardCustomizeCtx = createContext(null);
 export const useDashboardCustomize = () => useContext(DashboardCustomizeCtx);
@@ -52,10 +47,8 @@ export const useDashboardCustomize = () => useContext(DashboardCustomizeCtx);
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { leftSidebarEnabled, rightSidebarEnabled } = useSidebarVisibility();
-  const leftOffset = leftSidebarEnabled ? LEFT_SIDEBAR_WIDTH : 0;
+  const { rightSidebarEnabled } = useSidebarVisibility();
   const rightOffset = rightSidebarEnabled ? RIGHT_SIDEBAR_WIDTH : 0;
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [driveChecking, setDriveChecking] = useState(false);
   const [driveDialogOpen, setDriveDialogOpen] = useState(false);
   const [driveStatus, setDriveStatus] = useState(null);
@@ -186,14 +179,7 @@ export default function Layout() {
     >
       <Box sx={{ height: '100dvh', bgcolor: 'background.default', display: 'flex', overflow: 'hidden' }}>
 
-        {/* ── Left Sidebar (fixed 66px on desktop) ── */}
-        <Sidebar
-          mobileOpen={mobileOpen}
-          onCloseMobile={() => setMobileOpen(false)}
-          onNewOrderClick={handleNewOrderClick}
-        />
-
-        {/* ── Middle column: Navbar + main content ── */}
+        {/* ── Main column: top navbar + content ── */}
         <Box
           sx={{
             flexGrow: 1,
@@ -210,14 +196,12 @@ export default function Layout() {
             sx={{
               position: 'fixed',
               top: 0,
-              left: { xs: 0, md: `${leftOffset}px` },
+              left: 0,
               right: { xs: 0, lg: `${rightOffset}px` },
               zIndex: 1200,
             }}
           >
-            <TopNavbar
-              onToggleSidebar={() => setMobileOpen((prev) => !prev)}
-            />
+            <TopNavbar />
           </Box>
 
           {/* Scrollable main content */}
@@ -297,31 +281,6 @@ export default function Layout() {
             </Button>
           </DialogActions>
         </Dialog>
-
-        {/* ── Mobile: FAB to open left sidebar ── */}
-        {leftSidebarEnabled && (
-          <Fab
-            aria-label="open menu"
-            onClick={() => setMobileOpen(true)}
-            size="small"
-            sx={(t) => ({
-              position: 'fixed',
-              left: 12,
-              bottom: 82,
-              display: { xs: 'flex', md: 'none' },
-              zIndex: 1199,
-              bgcolor: 'background.paper',
-              color: t.palette.primary.main,
-              border: `1.5px solid ${alpha(t.palette.primary.main, 0.3)}`,
-              boxShadow: `0 4px 14px ${alpha(t.palette.primary.main, 0.18)}`,
-              '&:hover': {
-                bgcolor: alpha(t.palette.primary.main, 0.06),
-              },
-            })}
-          >
-            <AddIcon fontSize="small" />
-          </Fab>
-        )}
 
         {/* ── Mobile: Bottom navigation ── */}
         <Paper

@@ -97,11 +97,9 @@ export const SIDEBAR_GROUPS = [
   {
     label: 'Dashboard Reports',
     items: [
-      // Profit and the item/order/vendor/employee splits. Lives here because
-      // this group is what the top navbar's "Reports" dropdown opens — the
-      // only nav always on screen, since the left sidebar is opt-in. Margins
-      // and per-person figures, so Admin and Owner only; the page checks again
-      // for itself and the API enforces it regardless.
+      // Profit and the item/order/vendor/employee splits, under Admin in the
+      // top navbar. Margins and per-person figures, so Admin and Owner only;
+      // the page checks again for itself and the API enforces it regardless.
       { label: 'Business Reports', path: ROUTES.REPORTS_BUSINESS, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Customers Report', path: ROUTES.REPORTS_CUSTOMERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Add Customer', path: ROUTES.ADD_CUSTOMER, icon: <PersonAddRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },

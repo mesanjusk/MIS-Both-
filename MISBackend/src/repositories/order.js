@@ -147,7 +147,6 @@ const orderWorkRowSchema = new mongoose.Schema(
     sourceLineId: { type: String, default: "" },
     sourceItemUuid: { type: String, default: "" },
     sourceItemName: { type: String, default: "" },
-    sourceBomComponentId: { type: String, default: "" },
     type: {
       type: String,
       enum: ["raw_material", "service", "consumable"],

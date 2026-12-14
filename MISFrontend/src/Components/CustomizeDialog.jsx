@@ -95,7 +95,7 @@ export default function CustomizeDialog({ open, onClose }) {
   }, [open, isAdmin]);
 
   /* ── nav toggles ── */
-  const toggleLeft = (path) =>
+  const toggleMenuItem = (path) =>
     setDraft((prev) => {
       const hidden = prev.leftHidden || [];
       return { ...prev, leftHidden: hidden.includes(path) ? hidden.filter((p) => p !== path) : [...hidden, path] };
@@ -157,7 +157,7 @@ export default function CustomizeDialog({ open, onClose }) {
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 3 }} variant="scrollable" scrollButtons="auto">
         <Tab label="Top Navbar" />
-        <Tab label="Left Sidebar" />
+        <Tab label="Menu Items" />
         <Tab label="Right Sidebar" />
         <Tab label="Footer" />
         {isAdmin && <Tab label="Mobile Numbers" />}
@@ -183,16 +183,11 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Left Sidebar ── */}
+        {/* ── Menu Items (top navbar entries) ── */}
         {tab === 1 && (
           <Box>
-            <FormControlLabel
-              control={<Switch checked={Boolean(draft.leftSidebarOn)} onChange={() => toggleFlag('leftSidebarOn')} />}
-              label={<Typography variant="body2" fontWeight={700}>Show left sidebar</Typography>}
-              sx={{ display: 'flex', mx: 0, mb: 1.5 }}
-            />
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Off by default. Turn this on to show the left sidebar rail, then pick which items appear on it below.
+              Choose which pages appear inside the top navigation menus.
             </Typography>
             {SIDEBAR_GROUPS.map((group) => (
               <Box key={group.label} sx={{ mb: 2 }}>
@@ -204,7 +199,7 @@ export default function CustomizeDialog({ open, onClose }) {
                     <FormControlLabel
                       key={item.path}
                       control={
-                        <Switch size="small" checked={!(draft.leftHidden || []).includes(item.path)} onChange={() => toggleLeft(item.path)} />
+                        <Switch size="small" checked={!(draft.leftHidden || []).includes(item.path)} onChange={() => toggleMenuItem(item.path)} />
                       }
                       label={<Typography variant="body2">{item.label}</Typography>}
                       sx={{ display: 'flex', mx: 0, my: 0.2 }}

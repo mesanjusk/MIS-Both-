@@ -1,34 +1,6 @@
 const mongoose = require("mongoose");
 const { weddingCardCatalogFields } = require("./weddingCardCatalogFields");
 
-const bomComponentschema = new mongoose.Schema(
-  {
-    componentItemUuid: { type: String, default: "" },
-    componentItemName: { type: String, required: true, trim: true },
-    componentType: {
-      type: String,
-      enum: ["raw_material", "service", "finished_item", "consumable"],
-      default: "raw_material",
-    },
-    itemGroup: { type: String, default: "" },
-    qty: { type: Number, default: 1, min: 0 },
-    unit: { type: String, default: "Nos" },
-    wastePercent: { type: Number, default: 0, min: 0 },
-    executionMode: {
-      type: String,
-      enum: ["stock", "purchase", "in_house", "vendor", "hybrid"],
-      default: "stock",
-    },
-    preferredVendorUuids: { type: [String], default: [] },
-    preferredUserGroups: { type: [String], default: [] },
-    preferredUserNames: { type: [String], default: [] },
-    defaultCost: { type: Number, default: 0, min: 0 },
-    note: { type: String, default: "" },
-  },
-  { _id: true }
-);
-
-
 const ItemsSchema = new mongoose.Schema(
   {
     Item_uuid: { type: String },
@@ -55,7 +27,6 @@ const ItemsSchema = new mongoose.Schema(
     preferredUserGroups: { type: [String], default: [] },
     preferredUserNames: { type: [String], default: [] },
     description: { type: String, default: "" },
-    bom: { type: [bomComponentschema], default: [] },
     isActive: { type: Boolean, default: true },
     ...weddingCardCatalogFields(),
   },

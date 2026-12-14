@@ -16,31 +16,6 @@ const normalizeArray = (value) => {
     .filter(Boolean);
 };
 
-const normalizeBom = (bom = []) => {
-  if (!Array.isArray(bom)) return [];
-  return bom
-    .map((row) => ({
-      componentItemUuid: String(row?.componentItemUuid || row?.Item_uuid || "").trim(),
-      componentItemName: String(row?.componentItemName || row?.componentName || row?.Item_name || "").trim(),
-      componentType: ["raw_material", "service", "finished_item", "consumable"].includes(String(row?.componentType || "").trim())
-        ? String(row.componentType).trim()
-        : "raw_material",
-      itemGroup: String(row?.itemGroup || row?.Item_group || "").trim(),
-      qty: Number(row?.qty ?? row?.Quantity ?? 0) || 0,
-      unit: String(row?.unit || "Nos").trim() || "Nos",
-      wastePercent: Number(row?.wastePercent ?? 0) || 0,
-      executionMode: ["stock", "purchase", "in_house", "vendor", "hybrid"].includes(String(row?.executionMode || "").trim())
-        ? String(row.executionMode).trim()
-        : "stock",
-      preferredVendorUuids: normalizeArray(row?.preferredVendorUuids),
-      preferredUserGroups: normalizeArray(row?.preferredUserGroups),
-      preferredUserNames: normalizeArray(row?.preferredUserNames),
-      defaultCost: Number(row?.defaultCost ?? 0) || 0,
-      note: String(row?.note || "").trim(),
-    }))
-    .filter((row) => row.componentItemName);
-};
-
 router.use(requireAuth);
 
 router.post("/addItem", async (req, res) => {
@@ -59,7 +34,6 @@ router.post("/addItem", async (req, res) => {
     preferredUserGroups = [],
     preferredUserNames = [],
     description = "",
-    bom = [],
   } = req.body;
 
   try {
@@ -82,7 +56,6 @@ router.post("/addItem", async (req, res) => {
       preferredUserGroups: normalizeArray(preferredUserGroups),
       preferredUserNames: normalizeArray(preferredUserNames),
       description: String(description || "").trim(),
-      bom: normalizeBom(bom),
     });
     await newItem.save();
     return res.status(201).json({ success: true, result: newItem });
@@ -112,7 +85,6 @@ router.get("/GetItemList", async (_req, res) => {
     const itemWithUsage = data.map((i) => ({
       ...(({ weddingCardVariants, ...safe }) => safe)(i.toObject()),
       isUsed: allUsed.has(i.Item_name),
-      bomCount: Array.isArray(i.bom) ? i.bom.length : 0,
     }));
 
     res.json({ success: true, result: itemWithUsage });
@@ -144,7 +116,6 @@ router.put('/update/:id', async (req, res) => {
     preferredVendorUuids: normalizeArray(req.body?.preferredVendorUuids),
     preferredUserGroups: normalizeArray(req.body?.preferredUserGroups),
     preferredUserNames: normalizeArray(req.body?.preferredUserNames),
-    bom: normalizeBom(req.body?.bom),
   };
   try {
     const existing = await Items.findById(id).select('Item_name weddingCardVariants').lean();

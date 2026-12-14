@@ -67,9 +67,16 @@ describe('Item master pages', () => {
 });
 
 describe('pages added to the menu', () => {
-  it('lists Order Board under Orders and Gmail Accounts under Admin', () => {
-    expect(itemsForSection('orders').map((i) => i.path)).toContain(ROUTES.ORDERS_BOARD);
+  it('lists Gmail Accounts under Admin', () => {
     expect(itemsForSection('admin').map((i) => i.path)).toContain(ROUTES.GMAIL_ACCOUNTS);
+  });
+
+  it('has no separate website, order board, task, email or call log pages', () => {
+    const paths = SIDEBAR_GROUPS.flatMap((g) => g.items).map((i) => i.path);
+    for (const gone of ['/website-orders', '/website-designs', '/website-items', '/orders/board',
+      '/tasks/pending', '/gmail/history', '/gmail/compose', '/calllogs']) {
+      expect(paths).not.toContain(gone);
+    }
   });
 
   it('does not gate Gmail Accounts on the gmail module it configures', () => {

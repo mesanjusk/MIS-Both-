@@ -6,41 +6,12 @@ const { patchOrderStage, listOrderTasks } = require("../../controllers/orderLife
 const { bulkMoveOrderStages } = require("../../services/bulkOrderStageService");
 const {
   assignOrderToUser,
-  getPendingOrdersForUser,
-  getUnassignedOrders,
   getPendingTasksOverview,
-  buildTaskSummaryMessage,
 } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { requireCancelPermission } = require("../../middleware/requirePermission");
 const { idToFilter, parseStatusPayload } = require("../../utils/orderHelpers");
 const { pushStatusOnly } = require("./_shared");
-
-router.get("/tasks/mine", async (req, res) => {
-  try {
-    const userName = String(req.query?.userName || req.user?.userName || "").trim();
-    if (!userName) return res.status(400).json({ success: false, message: "userName is required" });
-    const rows = await getPendingOrdersForUser(userName);
-    return res.json({
-      success: true,
-      orders: rows.orders,
-      summary: await buildTaskSummaryMessage({ employee: userName, orders: rows.orders }),
-    });
-  } catch (error) {
-    logger.error("tasks/mine error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Failed to fetch order tasks" });
-  }
-});
-
-router.get("/tasks/queue", async (_req, res) => {
-  try {
-    const rows = await getUnassignedOrders();
-    return res.json({ success: true, orders: rows });
-  } catch (error) {
-    logger.error("tasks/queue error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Failed to fetch order queue" });
-  }
-});
 
 // Read-only "who has what, at which stage" breakdown — open to every
 // authenticated user (not just admins) so the whole team can see stage-wise

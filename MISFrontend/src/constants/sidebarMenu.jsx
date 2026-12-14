@@ -1,5 +1,4 @@
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
-import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded';
@@ -19,14 +18,12 @@ import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
 import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded';
-import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
 import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
-import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
 import AlternateEmailRoundedIcon from '@mui/icons-material/AlternateEmailRounded';
 import { ROUTES } from './routes';
 // The audiences live in constants/roles so the route guards can name the same
@@ -46,7 +43,6 @@ export const SIDEBAR_GROUPS = [
     items: [
       { label: 'Attendance', path: ROUTES.ATTENDANCE, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'my-work' },
       { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Order Tasks', path: ROUTES.PENDING_TASKS, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'My Day', path: ROUTES.MY_TASKS, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ['all'], section: 'my-work' },
       { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
@@ -57,9 +53,7 @@ export const SIDEBAR_GROUPS = [
   {
     label: 'Orders Reports',
     items: [
-      { label: 'Order Board', path: ROUTES.ORDERS_BOARD, icon: <ViewKanbanRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'orders' },
       { label: 'All Orders', path: ROUTES.REPORTS_ORDERS_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
-      { label: 'Website Orders', path: ROUTES.WEBSITE_ORDERS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Purchase Orders', path: ROUTES.PURCHASE_ORDERS, icon: <RequestQuoteRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Post-Print Jobs', path: ROUTES.POST_PRINTING_JOBS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Vendors / Freelancers', path: ROUTES.VENDORS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
@@ -111,8 +105,6 @@ export const SIDEBAR_GROUPS = [
       { label: 'Add Item', path: ROUTES.ADD_ITEM, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Item Group / Sub-group', path: ROUTES.ADD_ITEM_GROUP, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       // Hidden: website details are now added from Add Item / Edit Item. Page still works at /website-items.
-      // { label: 'Website Items', path: '/website-items', icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Website Designs', path: '/website-designs', icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Rate Calculator', path: ROUTES.RATE_CALCULATOR, icon: <CalculateRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Tasks Report', path: ROUTES.REPORTS_TASKS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
@@ -123,21 +115,9 @@ export const SIDEBAR_GROUPS = [
     ],
   },
   {
-    label: 'Email',
-    items: [
-      { label: 'Email History', path: ROUTES.EMAIL_HISTORY, icon: <EmailRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff'], section: 'communicate', module: 'gmail' },
-    ],
-  },
-  {
     label: 'WhatsApp',
     items: [
       { label: 'WhatsApp Cloud', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" />, roles: ['all'], section: 'communicate' },
-    ],
-  },
-  {
-    label: 'Call Logs',
-    items: [
-      { label: 'Call Logs', path: ROUTES.CALL_LOGS, icon: <PhoneRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'communicate' },
     ],
   },
   {

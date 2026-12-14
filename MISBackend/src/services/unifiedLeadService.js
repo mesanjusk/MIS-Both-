@@ -1,5 +1,4 @@
 
-const crypto = require('crypto');
 const Message = require('../repositories/Message');
 const CallLogs = require('../repositories/callLogs');
 const SocialAccount = require('../repositories/SocialAccount');
@@ -183,30 +182,4 @@ async function syncInstagram() {
   return { status: errors.length ? (imported ? 'partial' : 'error') : (truncated ? 'partial' : 'ready'), imported, inspected, truncated, errors };
 }
 
-async function importCallLogs(logs, day) {
-  const list = Array.isArray(logs) ? logs.slice(0, 200) : [];
-  let imported = 0;
-  for (const [index, call] of list.entries()) {
-    const phone = normalizePhone(call.callerId || call.Mobile_number || call.phone);
-    if (!phone) continue;
-    const name = String(call.cachedName || call.Name || '').slice(0,120);
-    const type = String(call.type || call.Type || 'call').slice(0,30);
-    const duration = Number(call.duration || call.Duration || 0);
-    const timestamp = call.timestamp || call.callTime || call.startTime || call.date || day;
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) continue;
-    const providerId = String(call.id || call._id || call.uuid || '').slice(0,80);
-    const stableInput = JSON.stringify([day, providerId || index, phone, type, duration, date.toISOString()]);
-    const id = 'leadcall:' + crypto.createHash('sha256').update(stableInput).digest('hex');
-    await Message.findOneAndUpdate({ messageId: id }, { $setOnInsert: {
-      messageId: id, source: 'LEADS_CALL_IMPORT', from: phone,
-      contactName: name, fromMe: false, direction: 'incoming',
-      type: 'call', message: type + ' call · ' + (Number.isFinite(duration) ? duration : 0) + 's',
-      timestamp: date,
-    } }, { upsert: true, setDefaultsOnInsert: true });
-    imported += 1;
-  }
-  return { imported };
-}
-
-module.exports = { collectLeads, syncInstagram, importCallLogs, LINK_SETTING };
+module.exports = { collectLeads, syncInstagram, LINK_SETTING };

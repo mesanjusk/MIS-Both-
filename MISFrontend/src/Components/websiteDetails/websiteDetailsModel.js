@@ -6,7 +6,7 @@
 // collection item_web_profiles), so there is still only ONE item master: the
 // MIS Items record. Pure helpers, unit-tested.
 
-import { fromView, toPayload, withStandardValues } from '../../Pages/websiteItems/itemFormModel';
+import { fromView, toPayload, withStandardValues } from './itemFormModel';
 
 export const SHOW_OPTIONS = [
   ['published', 'Show on sanjusk.in'],

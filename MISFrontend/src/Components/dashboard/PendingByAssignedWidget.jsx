@@ -65,7 +65,7 @@ export default function PendingByAssignedWidget({ initialOwner = '', compact = f
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
         <Typography variant="subtitle1" fontWeight={700}>{compact ? 'Pending orders' : 'Pending by Assigned'}</Typography>
         <Stack direction="row" alignItems="center" spacing={0.5}>
-        {compact && <Button size="small" component={RouterLink} to={ROUTES.PENDING_TASKS}>Assign orders</Button>}
+        {compact && <Button size="small" component={RouterLink} to={ROUTES.HOME}>Assign orders</Button>}
         <Tooltip title="Refresh">
           <IconButton size="small" onClick={load} disabled={isLoading}>
             <RefreshRoundedIcon fontSize="small" />

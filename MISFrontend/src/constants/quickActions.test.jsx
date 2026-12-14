@@ -3,7 +3,7 @@ import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from './
 
 describe('navbar Quick menu', () => {
   it('keeps the labels stored in saved hide preferences', () => {
-    expect(QUICK_ACTIONS.map((a) => a.label)).toEqual(['Day Book', 'Send Email', 'UPI Payment', 'Cash & Bank', 'Attendance']);
+    expect(QUICK_ACTIONS.map((a) => a.label)).toEqual(['Day Book', 'UPI Payment', 'Cash & Bank', 'Attendance']);
     expect(QUICK_LINKS.map((l) => l.label)).toEqual(['Orders', 'Business', 'Post Print', 'Workflows', 'WhatsApp', 'Reports', 'Attendance', 'Dispatch']);
   });
 
@@ -14,17 +14,17 @@ describe('navbar Quick menu', () => {
   it('drops entries hidden by admin, by the user, or switched-off pages', () => {
     const shown = visibleQuickEntries(QUICK_ACTIONS, {
       adminHidden: ['Day Book'],
-      userHidden: ['Send Email'],
-      isPageDisabled: (path) => path === QUICK_ACTIONS[3].path,
+      userHidden: ['UPI Payment'],
+      isPageDisabled: (path) => path === QUICK_ACTIONS[2].path,
     }).map((a) => a.label);
-    expect(shown).toEqual(['UPI Payment', 'Attendance']);
+    expect(shown).toEqual(['Attendance']);
   });
 });
 
 describe('Quick menu "More pages" (former footer)', () => {
   it('keeps the labels stored in footerHidden preferences', () => {
     expect(QUICK_PAGES.map((p) => p.label)).toEqual([
-      'Home', 'Orders', 'Attendance', 'Tasks', 'WhatsApp', 'Day Book', 'Call Logs', 'SOP Tasks',
+      'Home', 'Orders', 'Attendance', 'WhatsApp', 'Day Book', 'SOP Tasks',
       'Account Book', 'Business', 'Post Print', 'Invoices', 'UPI Payment', 'Reports', 'Customers', 'Items',
     ]);
   });

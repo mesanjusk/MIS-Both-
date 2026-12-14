@@ -1,5 +1,4 @@
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
-import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
@@ -12,8 +11,6 @@ import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import AccountTreeRoundedIcon from '@mui/icons-material/AccountTreeRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
-import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded';
-import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
@@ -30,7 +27,6 @@ import { ROUTES } from './routes';
  */
 export const QUICK_ACTIONS = [
   { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, color: 'primary' },
-  { label: 'Send Email', path: ROUTES.EMAIL_COMPOSE, icon: <EmailRoundedIcon fontSize="small" />, color: 'success' },
   { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <PaymentsRoundedIcon fontSize="small" />, color: 'warning' },
   { label: 'Cash & Bank', path: ROUTES.REPORTS_TRANSACTION_4D, icon: <ReceiptLongRoundedIcon fontSize="small" />, color: 'error' },
   { label: 'Attendance', path: ROUTES.ATTENDANCE_REPORT, icon: <PeopleRoundedIcon fontSize="small" />, color: 'secondary' },
@@ -55,10 +51,8 @@ export const QUICK_PAGES = [
   { label: 'Home', path: ROUTES.HOME, icon: <HomeRoundedIcon fontSize="small" /> },
   { label: 'Orders', path: ROUTES.REPORTS_ORDERS_LIST, icon: <AssignmentRoundedIcon fontSize="small" /> },
   { label: 'Attendance', path: ROUTES.ATTENDANCE, icon: <EventAvailableRoundedIcon fontSize="small" /> },
-  { label: 'Tasks', path: ROUTES.PENDING_TASKS, icon: <TaskAltRoundedIcon fontSize="small" /> },
   { label: 'WhatsApp', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" /> },
   { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" /> },
-  { label: 'Call Logs', path: ROUTES.CALL_LOGS, icon: <PhoneRoundedIcon fontSize="small" /> },
   { label: 'SOP Tasks', path: ROUTES.SOP, icon: <ChecklistRoundedIcon fontSize="small" /> },
   { label: 'Account Book', path: ROUTES.REPORTS_TRANSACTIONS, icon: <AccountBalanceWalletRoundedIcon fontSize="small" /> },
   { label: 'Business', path: ROUTES.BUSINESS_CONTROL, icon: <StoreRoundedIcon fontSize="small" /> },

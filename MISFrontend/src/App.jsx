@@ -1,5 +1,6 @@
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import './apiClient.js';
 import DashboardPageTracker from './Components/DashboardPageTracker';
@@ -23,7 +24,6 @@ const Dashboard = lazy(() => import('./Pages/home'));
 const MobileWorkflow = lazy(() => import('./Components/dashboard/WorkflowWidget'));
 const AllAttandance = lazy(() => import('./Pages/AllAttandance'));
 const AttendanceReport = lazy(() => import('./Pages/AttendanceReport'));
-const PendingTasks = lazy(() => import('./Pages/PendingTasks'));
 const UserTask = lazy(() => import('./Pages/userTask'));
 const AddUsertask = lazy(() => import('./Pages/addUsertask'));
 const AddCustomer = lazy(() => import('./Pages/addCustomer'));
@@ -31,14 +31,11 @@ const AddUser = lazy(() => import('./Pages/addUser'));
 const AddUsergroup = lazy(() => import('./Pages/addUsergroup'));
 const AddItem = lazy(() => import('./Pages/addItem'));
 const AddItemgroup = lazy(() => import('./Pages/addItemgroup'));
-const WebsiteItems = lazy(() => import('./Pages/websiteItems/WebsiteItems'));
-const ItemDesigns = lazy(() => import('./Pages/itemDesigns/ItemDesigns'));
 const RateCalculator = lazy(() => import('./Pages/RateCalculator'));
 const RateCardMaster = lazy(() => import('./Pages/RateCardMaster'));
 const AddTask = lazy(() => import('./Pages/addTask'));
 const AddTaskgroup = lazy(() => import('./Pages/addTaskgroup'));
 const AddOrder1 = lazy(() => import('./Pages/addOrder1'));
-const OrderKanban = lazy(() => import('./Pages/OrderKanban'));
 const PostPrintingControl = lazy(() => import('./Pages/PostPrintingControl'));
 const WorkflowTemplates = lazy(() => import('./Pages/WorkflowTemplates'));
 const WorkflowAudit = lazy(() => import('./Pages/WorkflowAudit'));
@@ -55,7 +52,6 @@ const CustomerDetails = lazy(() => import('./Pages/CustomerDetails'));
 const WhatsAppCloudDashboard = lazy(() => import('./Pages/WhatsAppCloudDashboard'));
 const AllOrder = lazy(() => import('./Reports/allOrder'));
 const AllOrdersList = lazy(() => import('./Reports/allOrdersList'));
-const WebsiteOrders = lazy(() => import('./Pages/WebsiteOrders'));
 const AllDelivery = lazy(() => import('./Reports/allDelivery'));
 const AgingReport = lazy(() => import('./Reports/agingReport'));
 const OutstandingReport = lazy(() => import('./Reports/outstandingReport'));
@@ -71,7 +67,6 @@ const BusinessReports = lazy(() => import('./Reports/business/BusinessReports'))
 const ApiPerformance = lazy(() => import('./Reports/business/ApiPerformance'));
 const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
 const AddPayment = lazy(() => import('./Pages/addPayment'));
-const CallLogs = lazy(() => import('./Pages/callLogs'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
 const PublicInvoice = lazy(() => import('./Pages/PublicInvoice'));
 const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
@@ -87,8 +82,6 @@ const Ledger = lazy(() => import('./Pages/Ledger'));
 const DayBook = lazy(() => import('./Pages/DayBook'));
 const BankReconciliation = lazy(() => import('./Pages/BankReconciliation'));
 const GmailAccounts = lazy(() => import('./Pages/GmailAccounts'));
-const EmailCompose  = lazy(() => import('./Pages/EmailCompose'));
-const EmailHistory  = lazy(() => import('./Pages/EmailHistory'));
 const OpeningBalance = lazy(() => import('./Pages/OpeningBalance'));
 const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
 const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettings'));
@@ -107,6 +100,17 @@ const OperationsSettings = lazy(() => import('./Pages/OperationsSettings'));
 const OperationsDailyReport = lazy(() => import('./Pages/OperationsDailyReport'));
 const UserOperationsProfile = lazy(() => import('./Pages/UserOperationsProfile'));
 const SocialAccounts = lazy(() => import('./Pages/SocialAccounts'));
+
+// Old /website-orders and /website-designs links open the matching tab of
+// the Workflow Design area on the dashboard (keeping ?item=… for designs).
+function WebsiteTabRedirect({ tab }) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const next = new URLSearchParams({ designTab: tab });
+  if (params.get('item')) next.set('item', params.get('item'));
+  return <Navigate to={`${ROUTES.HOME}?${next}`} replace />;
+}
+WebsiteTabRedirect.propTypes = { tab: PropTypes.string.isRequired };
 
 function RouteLoader() {
   return (
@@ -167,7 +171,6 @@ export default function App() {
             <Route path={ROUTES.ATTENDANCE} element={withSuspense(<AllAttandance />)} />
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
             <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={<Navigate to={ROUTES.ATTENDANCE_REPORT} replace />} />
-            <Route path={ROUTES.PENDING_TASKS} element={adminOnly(<PendingTasks />)} />
             <Route path={ROUTES.MY_TASKS} element={withSuspense(<UserTask />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly(OFFICE_ROLES, <AddCustomer />)} />
@@ -176,8 +179,11 @@ export default function App() {
             <Route path={ROUTES.ADD_USER_GROUP} element={adminOnly(<AddUsergroup />)} />
             <Route path={ROUTES.ADD_ITEM} element={adminOnly(<AddItem />)} />
             <Route path={ROUTES.ADD_ITEM_GROUP} element={adminOnly(<AddItemgroup />)} />
-            <Route path="/website-items" element={adminOnly(<WebsiteItems />)} />
-            <Route path="/website-designs" element={adminOnly(<ItemDesigns />)} />
+            {/* Website orders and designs are tabs of the Workflow Design area;
+                product website details are edited from the item screens. */}
+            <Route path="/website-orders" element={<WebsiteTabRedirect tab="webOrders" />} />
+            <Route path="/website-designs" element={<WebsiteTabRedirect tab="webDesigns" />} />
+            <Route path="/website-items" element={<Navigate to={ROUTES.REPORTS_ITEMS} replace />} />
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
             <Route path={ROUTES.ADD_TASK} element={adminOnly(<AddTask />)} />
@@ -187,7 +193,6 @@ export default function App() {
             <Route path={ROUTES.ORDERS_NEW} element={withSuspense(<AddOrder1 />)} />
             <Route path={ROUTES.ADD_ORDER} element={<Navigate to={ROUTES.ORDERS_NEW} replace />} />
             <Route path={ROUTES.ADD_ORDER_V2} element={<Navigate to={ROUTES.ORDERS_NEW} replace />} />
-            <Route path={ROUTES.ORDERS_BOARD} element={withSuspense(<OrderKanban />)} />
             <Route path={ROUTES.BUSINESS_CONTROL} element={<Navigate to={ROUTES.HOME} replace />} />
             <Route path={ROUTES.POST_PRINTING_CONTROL} element={rolesOnly(OFFICE_ROLES, <PostPrintingControl />)} />
             <Route path={ROUTES.WORKFLOW_TEMPLATES} element={adminOnly(<WorkflowTemplates />)} />
@@ -235,7 +240,6 @@ export default function App() {
             <Route path="/reports/orders" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />
             <Route path="/allOrder" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />
             <Route path={ROUTES.REPORTS_ORDERS_LIST} element={adminOnly(<AllOrdersList />)} />
-            <Route path={ROUTES.WEBSITE_ORDERS} element={adminOnly(<WebsiteOrders />)} />
             <Route path="/reports/delivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
             <Route path="/allDelivery" element={<Navigate to="/reports/delivery" replace />} />
             <Route path={ROUTES.LEDGER} element={accountsOnly(<Ledger />)} />
@@ -267,10 +271,7 @@ export default function App() {
             <Route path={ROUTES.REPORTS_PRIORITY} element={adminOnly(<PriorityReport />)} />
 
             <Route path={ROUTES.GMAIL_ACCOUNTS} element={adminOnly(<GmailAccounts />)} />
-            <Route path={ROUTES.EMAIL_COMPOSE} element={rolesOnly(EMAIL_ROLES, <EmailCompose />)} />
-            <Route path={ROUTES.EMAIL_HISTORY} element={rolesOnly(EMAIL_ROLES, <EmailHistory />)} />
 
-            <Route path={ROUTES.CALL_LOGS} element={rolesOnly(OFFICE_ROLES, <CallLogs />)} />
             <Route path={ROUTES.FLOW_BUILDER} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />

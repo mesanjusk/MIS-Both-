@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -11,6 +11,10 @@ import StarBorderRoundedIcon from '@mui/icons-material/StarBorderRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import AddPhotoAlternateRoundedIcon from '@mui/icons-material/AddPhotoAlternateRounded';
 import { errorText, uploadWebsiteImage } from './websiteDetailsApi';
+
+// All website fields (SEO, print size, delivery…) for the same item, opened
+// over this window so website work stays inside the item screens.
+const WebsiteItemForm = lazy(() => import('./WebsiteItemForm'));
 import {
   BADGE_OPTIONS, MAX_PHOTOS, MAX_TEMPLATES, SHOW_OPTIONS, SIMPLE_TEMPLATE_ROLES,
   addPhotos, addTemplates, makeMainPhoto, removeAt,
@@ -75,6 +79,7 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
   const [d, setD] = useState(initial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [fullForm, setFullForm] = useState(false);
 
   useEffect(() => { if (open) { setD(initial); setError(''); } }, [open, initial]);
 
@@ -186,8 +191,8 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
             <Typography variant="caption" color="text.secondary">
               The price on the website comes from Rate Card Master.
               {itemUuid ? (
-                <> More options (SEO, print size, delivery): <Link component={RouterLink} to={`/website-items?item=${encodeURIComponent(itemUuid)}`}>full website form</Link>
-                  {' · '}<Link component={RouterLink} to={`/website-designs?item=${encodeURIComponent(itemUuid)}`}>customer designs for this item</Link>.</>
+                <> More options (SEO, print size, delivery): <Link component="button" type="button" sx={{ verticalAlign: 'baseline' }} onClick={() => setFullForm(true)}>all website fields</Link>
+                  {' · '}<Link component={RouterLink} to={`/home?designTab=webDesigns&item=${encodeURIComponent(itemUuid)}`}>customer designs for this item</Link> (Workflow › Design › Website Designs).</>
               ) : null}
             </Typography>
           </Stack>
@@ -198,6 +203,17 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
         <Button type="button" onClick={onClose} disabled={saving}>Cancel</Button>
         <Button type="button" variant="contained" onClick={save} disabled={saving || loading || !!loadError || !d}>{saving ? 'Saving…' : saveLabel}</Button>
       </DialogActions>
+      {itemUuid && (
+        <Dialog open={fullForm} onClose={() => setFullForm(false)} fullScreen aria-label="All website fields">
+          <DialogContent sx={{ bgcolor: 'grey.50' }}>
+            <Suspense fallback={<Typography role="status" color="text.secondary">Opening the website form…</Typography>}>
+              {/* Closing the full form also closes this window, so its older
+                  copy of the details cannot overwrite what was just saved. */}
+              {fullForm && <WebsiteItemForm itemUuid={itemUuid} onDone={() => { setFullForm(false); onClose(); }} />}
+            </Suspense>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   );
 }

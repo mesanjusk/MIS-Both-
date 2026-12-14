@@ -61,8 +61,6 @@ export const updateBillStatus = (orderId, billStatus, meta = {}) => {
 };
 
 
-export const fetchMyOrderTasks = (userName) => axios.get('/api/orders/tasks/mine', { params: { userName } });
-export const fetchOrderQueue = () => axios.get('/api/orders/tasks/queue');
 export const fetchPendingTasksOverview = (options = {}) => axios.get('/api/orders/tasks/overview', options);
 // Backend route reads `assignedTo` (either a Mongo user id or the "Customer"
 // sentinel) off the body — accept either shape here so existing callers that

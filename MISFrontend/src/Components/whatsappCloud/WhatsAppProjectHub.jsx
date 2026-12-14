@@ -18,10 +18,10 @@ const hubCards = [
     actionPath: ROUTES.DASHBOARD,
   },
   {
-    title: 'Orders Board',
+    title: 'Workflow Board',
     description: 'Track and advance order stages across the workflow.',
     icon: <Inventory2RoundedIcon color="primary" />,
-    actionPath: ROUTES.ORDERS_BOARD,
+    actionPath: ROUTES.HOME,
   },
   {
     title: 'Attendance',

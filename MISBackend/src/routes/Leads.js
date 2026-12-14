@@ -6,7 +6,7 @@ const { requireAdmin, requireAdminOrOwner } = require('../middleware/authorize')
 const { requirePermission } = require('../middleware/requirePermission');
 const { AppSetting } = require('../repositories/appSetting');
 const { normalizePhone } = require('../services/leadIdentityService');
-const { collectLeads, syncInstagram, importCallLogs, LINK_SETTING } = require('../services/unifiedLeadService');
+const { collectLeads, syncInstagram, LINK_SETTING } = require('../services/unifiedLeadService');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const multer = require('multer');
@@ -134,20 +134,6 @@ router.delete('/link-instagram/:instagramId', requireAdminOrOwner, asyncHandler(
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new AppError('Invalid Instagram ID', 400);
   await AppSetting.updateOne({ key: LINK_SETTING }, { $unset: { ['value.' + id]: 1 } });
   return res.json({ success: true });
-}));
-
-// Import call events when existing Call Logs screen fetches a selected date.
-// Idempotent by provider identity/date, so repeated imports do not duplicate.
-router.post('/import-calls', asyncHandler(async (req, res) => {
-  if (!Array.isArray(req.body?.logs) || req.body.logs.length > 200) {
-    throw new AppError('Supply up to 200 call records per request', 400);
-  }
-  const day = String(req.body?.day || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(new Date(day).getTime())) {
-    throw new AppError('A valid call log date (YYYY-MM-DD) is required', 400);
-  }
-  const result = await importCallLogs(req.body.logs, day);
-  return res.json({ success: true, ...result });
 }));
 
 // Lead enquiry helper: read a customer's message and prepare a quote from a

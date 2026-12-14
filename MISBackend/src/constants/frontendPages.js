@@ -148,7 +148,7 @@ const PAGES = [
   },
   {
     "path": "/addItemgroup",
-    "label": "Add Item Group",
+    "label": "Item Group / Sub-group",
     "linked": true,
     "locked": false
   },
@@ -387,12 +387,6 @@ const PAGES = [
     "locked": false
   },
   {
-    "path": "/calllogs",
-    "label": "Call Logs",
-    "linked": true,
-    "locked": false
-  },
-  {
     "path": "/customerReport",
     "label": "Customer Report",
     "linked": false,
@@ -418,19 +412,7 @@ const PAGES = [
   },
   {
     "path": "/gmail/accounts",
-    "label": "Accounts",
-    "linked": false,
-    "locked": false
-  },
-  {
-    "path": "/gmail/compose",
-    "label": "Compose",
-    "linked": false,
-    "locked": false
-  },
-  {
-    "path": "/gmail/history",
-    "label": "Email History",
+    "label": "Gmail Accounts",
     "linked": true,
     "locked": false
   },
@@ -503,12 +485,6 @@ const PAGES = [
   {
     "path": "/orderUpdate/:id",
     "label": "Order Update",
-    "linked": false,
-    "locked": false
-  },
-  {
-    "path": "/orders/board",
-    "label": "Board",
     "linked": false,
     "locked": false
   },
@@ -681,12 +657,6 @@ const PAGES = [
     "locked": false
   },
   {
-    "path": "/tasks/pending",
-    "label": "Order Tasks",
-    "linked": true,
-    "locked": false
-  },
-  {
     "path": "/updateDelivery/:id",
     "label": "Update Delivery",
     "linked": false,
@@ -742,8 +712,8 @@ const PAGES = [
   },
   {
     "path": "/website-orders",
-    "label": "Website Orders",
-    "linked": true,
+    "label": "Website orders",
+    "linked": false,
     "locked": false
   },
   {

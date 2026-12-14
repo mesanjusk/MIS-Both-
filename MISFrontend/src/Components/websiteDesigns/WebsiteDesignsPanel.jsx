@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 
-// "Website Designs": many designs under one MIS product. A design is not a new
-// item: it keeps its own photos, editable templates and print files, and
-// orders still use the product item.
+// "Website Designs" tab of the Workflow Design area: many designs under one
+// MIS product. A design is not a new item: it keeps its own photos, editable
+// templates and print files, and orders still use the product item.
+// Navigation (product / design / options) is local state, not the URL.
 
 const DesignEditor = lazy(() => import('./DesignEditor'));
 const OptionsPanel = lazy(() => import('./OptionsPanel'));
@@ -23,12 +23,11 @@ function Badge({ status }) {
 }
 Badge.propTypes = { status: PropTypes.string };
 
-export default function ItemDesigns() {
-  const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const itemUuid = params.get('item') || '';
-  const open = params.get('design') || ''; // designUuid, 'new', or 'card:BRAND:CODE'
-  const tab = params.get('tab') === 'options' ? 'options' : 'designs';
+export default function WebsiteDesignsPanel({ initialItem = '' }) {
+  const [nav, setNav] = useState({ item: initialItem, design: '', tab: 'designs' });
+  const itemUuid = nav.item;
+  const open = nav.design; // designUuid, 'new', or 'card:BRAND:CODE'
+  const tab = nav.tab;
   const [products, setProducts] = useState([]);
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading');
@@ -37,12 +36,7 @@ export default function ItemDesigns() {
   const [filter, setFilter] = useState('all');
   const [limit, setLimit] = useState(PAGE);
 
-  const go = (next) => {
-    const p = new URLSearchParams();
-    if (next.item) p.set('item', next.item);
-    if (next.design) p.set('design', next.design);
-    navigate('/website-designs' + (p.toString() ? '?' + p : ''));
-  };
+  const go = (next) => setNav({ item: next.item || '', design: next.design || '', tab: 'designs' });
 
   const loadProducts = useCallback(async () => {
     setState('loading');
@@ -84,11 +78,11 @@ export default function ItemDesigns() {
   if (open && itemUuid) {
     const card = open.startsWith('card:') ? open.split(':') : null;
     return (
-      <div className="mx-auto max-w-5xl p-3 md:p-5">
+      <div className="p-3">
         <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening the design…</p>}>
           <DesignEditor key={open} itemUuid={itemUuid} designUuid={card || open === 'new' ? '' : open}
             wedding={card ? { brand: card[1], code: card[2] } : null}
-            onSaved={(d) => setParams({ item: itemUuid, design: d.designUuid }, { replace: true })}
+            onSaved={(d) => setNav({ item: itemUuid, design: d.designUuid, tab: 'designs' })}
             onDone={() => go({ item: itemUuid })} />
         </Suspense>
       </div>
@@ -98,7 +92,7 @@ export default function ItemDesigns() {
   const tabs = (
     <div role="tablist" aria-label="Designs or options" className="mb-4 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
       {[['designs', 'Designs'], ['options', 'Add-on options']].map(([k, t]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => navigate('/website-designs' + (k === 'options' ? '?tab=options' : ''))}
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setNav({ item: '', design: '', tab: k })}
           className={'rounded-lg px-4 py-2 text-sm font-semibold ' + (tab === k ? 'bg-white text-violet-800 shadow-sm' : 'text-gray-600 hover:text-gray-900')}>{t}</button>
       ))}
     </div>
@@ -106,8 +100,8 @@ export default function ItemDesigns() {
 
   if (!itemUuid && tab === 'options') {
     return (
-      <div className="mx-auto max-w-5xl p-3 md:p-5">
-        <h2 className="text-2xl font-bold text-gray-900">Website Designs</h2>
+      <div className="p-3">
+        <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
         {tabs}
         <Suspense fallback={<p role="status" className="p-4 text-gray-600">Loading options…</p>}><OptionsPanel /></Suspense>
       </div>
@@ -116,8 +110,8 @@ export default function ItemDesigns() {
 
   if (!itemUuid) {
     return (
-      <div className="mx-auto max-w-5xl p-3 md:p-5">
-        <h2 className="text-2xl font-bold text-gray-900">Website Designs</h2>
+      <div className="p-3">
+        <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
         {tabs}
         <p className="mb-4 text-sm text-gray-500">Pick a product, then add its designs. A new design does not create a new item: orders still use the product, and the design is written on the order line.</p>
         <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => setQ(e.target.value)} className={field + ' mb-3 w-full'} />
@@ -147,11 +141,11 @@ export default function ItemDesigns() {
 
   const wedding = Boolean(data?.item?.wedding);
   return (
-    <div className="mx-auto max-w-5xl p-3 md:p-5">
+    <div className="p-3">
       <button type="button" className="mb-2 text-sm font-semibold text-violet-700 hover:underline" onClick={() => go({})}>← All products</button>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">{data?.item?.title || 'Designs'}</h2>
+          <h2 className="text-lg font-bold text-gray-900">{data?.item?.title || 'Designs'}</h2>
           <p className="text-sm text-gray-500">
             {rows.length} design{rows.length === 1 ? '' : 's'}{needs ? ` · ${needs} need photos` : ''}
             {wedding && ' · Card codes and prices are managed in the Wedding Card catalogue.'}
@@ -195,3 +189,5 @@ export default function ItemDesigns() {
     </div>
   );
 }
+
+WebsiteDesignsPanel.propTypes = { initialItem: PropTypes.string };

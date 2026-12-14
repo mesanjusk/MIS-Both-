@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
 
 const STORAGE_KEY = 'nav_customize';
 const EVENT = 'nav-customize-changed';
@@ -36,20 +35,3 @@ export const isMenuItemVisible = (prefs, path) =>
 
 export const isTopNavItemVisible = (prefs, label) =>
   !(prefs.topNavHidden || []).includes(label);
-
-export const isFooterLinkVisible = (prefs, label) =>
-  !(prefs.footerHidden || []).includes(label);
-
-/**
- * The footer is opt-in: hidden by default until
- * either an admin turns them on for a user, or the user turns them on for
- * themselves. Either source enabling it is enough to show it.
- */
-export function useSidebarVisibility() {
-  const { prefs } = useNavCustomize();
-  const { permissions } = useAuth();
-
-  return {
-    footerEnabled: Boolean(permissions?.footerEnabled) || Boolean(prefs.footerOn),
-  };
-}

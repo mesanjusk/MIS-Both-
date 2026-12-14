@@ -16,12 +16,10 @@ import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient';
 import { PRIMARY_NAV, SIDEBAR_GROUPS } from '../constants/sidebarMenu';
-import { FOOTER_LINKS } from '../Components/Footer';
 import { usePageToggles } from '../hooks/usePageToggles';
 
 const TOP_NAV_ITEMS = PRIMARY_NAV.map((entry) => entry.label);
-const FOOTER_LABELS = FOOTER_LINKS.map((l) => l.label);
-import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS } from '../constants/quickActions';
+import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGE_LABELS as FOOTER_LABELS } from '../constants/quickActions';
 
 const DEFAULT_PERMISSIONS = {
   sidebarGroups: [],
@@ -46,7 +44,6 @@ const DEFAULT_PERMISSIONS = {
   leftHidden: [],
   rightActionsHidden: [],
   rightLinksHidden: [],
-  footerEnabled: false,
 };
 
 const HOME_WIDGETS = [
@@ -190,7 +187,6 @@ function UserPermissionPanel({ user, onSaved }) {
     });
   };
 
-  const toggleMasterFlag = (key) => setPerms((p) => ({ ...p, [key]: !p[key] }));
 
   const allGroupsChecked = perms.sidebarGroups.length === 0;
   const groupsRestricted = !allGroupsChecked;
@@ -207,7 +203,7 @@ function UserPermissionPanel({ user, onSaved }) {
         <Tab label="Feature Rights" />
         <Tab label="Home Tabs" icon={<WidgetsRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Top Navbar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="Footer" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
+        <Tab label="More Pages" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Menu Items" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Quick Menu" icon={<BoltRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
       </Tabs>
@@ -384,19 +380,9 @@ function UserPermissionPanel({ user, onSaved }) {
 
       {tab === 4 && (
         <Box>
-          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, mb: 2 }}>
-            <FormControlLabel
-              control={<Switch checked={Boolean(perms.footerEnabled)} onChange={() => toggleMasterFlag('footerEnabled')} color="primary" />}
-              label={
-                <Box>
-                  <Typography variant="body2" fontWeight={700}>Enable footer for this user</Typography>
-                  <Typography variant="caption" color="text.secondary">Off by default — the footer bar stays hidden until this is turned on (here or by the user themselves).</Typography>
-                </Box>
-              }
-              labelPlacement="start"
-              sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
-            />
-          </Paper>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+            Choose which links this user sees under &quot;More pages&quot; in the navbar&apos;s Quick menu.
+          </Typography>
           <Stack spacing={0.75}>
             {FOOTER_LABELS.map((label) => {
               const isHidden = (perms.footerHidden || []).includes(label);
@@ -430,7 +416,7 @@ function UserPermissionPanel({ user, onSaved }) {
           {!!(perms.footerHidden || []).length && (
             <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
               onClick={() => setPerms((p) => ({ ...p, footerHidden: [] }))}>
-              Show All Footer Links
+              Show All More Pages Links
             </Button>
           )}
         </Box>
@@ -669,7 +655,6 @@ export default function AdminUserPermissions() {
                       user.permissions?.leftHidden?.length > 0 ||
                       user.permissions?.rightActionsHidden?.length > 0 ||
                       user.permissions?.rightLinksHidden?.length > 0 ||
-                      user.permissions?.footerEnabled ||
                       user.permissions?.canMarkAttendanceWhatsapp === false
                     ) && (
                       <Chip size="small" label="Custom" color="primary" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />

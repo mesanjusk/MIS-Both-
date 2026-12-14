@@ -50,7 +50,8 @@ import { ROUTES } from '../constants/routes';
 import { useNavMenu, pathMatches } from '../hooks/useNavMenu';
 import { useNavCustomize } from '../hooks/useNavCustomize';
 import { usePageToggles } from '../hooks/usePageToggles';
-import { QUICK_ACTIONS, QUICK_LINKS, visibleQuickEntries } from '../constants/quickActions';
+import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from '../constants/quickActions';
+import { SIDEBAR_GROUPS } from '../constants/sidebarMenu';
 import { useDashboardCustomize } from '../Pages/Layout';
 import AttendanceStatus from './dashboard/AttendanceStatus';
 import { LIVE_RELEASE } from '../utils/liveRelease';
@@ -476,30 +477,47 @@ MobileMenu.propTypes = {
   onSearch: PropTypes.func.isRequired,
 };
 
-/** Resolve the Quick menu (former right sidebar) for the signed-in user. */
-function useQuickMenu() {
+const ALL_MENU_PATHS = new Set(SIDEBAR_GROUPS.flatMap((g) => g.items.map((i) => i.path)));
+
+/**
+ * Resolve the Quick menu (former right sidebar and footer) for the signed-in
+ * user. A page that is in the main menu but hidden from this user there (role,
+ * group or hidden-item rules) is hidden here too.
+ */
+function useQuickMenu(sections) {
   const { permissions } = useAuth();
   const { prefs } = useNavCustomize();
   const { isPageDisabled } = usePageToggles();
-  return useMemo(() => ({
-    actions: visibleQuickEntries(QUICK_ACTIONS, {
+  return useMemo(() => {
+    const visibleMenuPaths = new Set(sections.flatMap((s) => [s.directPath, ...s.items.map((i) => i.path)]));
+    const isPathBlocked = (path) => ALL_MENU_PATHS.has(path) && !visibleMenuPaths.has(path);
+    const base = { isPageDisabled, isPathBlocked };
+    const actions = visibleQuickEntries(QUICK_ACTIONS, {
+      ...base,
       adminHidden: permissions?.rightActionsHidden || [],
       userHidden: prefs.rightActionsHidden || [],
-      isPageDisabled,
-    }),
-    links: visibleQuickEntries(QUICK_LINKS, {
+    });
+    const links = visibleQuickEntries(QUICK_LINKS, {
+      ...base,
       adminHidden: permissions?.rightLinksHidden || [],
       userHidden: prefs.rightLinksHidden || [],
-      isPageDisabled,
-    }),
-  }), [permissions, prefs, isPageDisabled]);
+    });
+    const shown = new Set([...actions, ...links].map((e) => e.path));
+    const pages = visibleQuickEntries(QUICK_PAGES, {
+      ...base,
+      adminHidden: permissions?.footerHidden || [],
+      userHidden: prefs.footerHidden || [],
+      excludePaths: shown,
+    });
+    return { actions, links, pages };
+  }, [sections, permissions, prefs, isPageDisabled]);
 }
 
-/** "Quick" button: one-click actions as tiles, plus shortcut links. */
-function QuickMenu({ actions, links, pathname, onNavigate }) {
+/** "Quick" button: one-click actions as tiles, shortcuts and more pages. */
+function QuickMenu({ actions, links, pages, pathname, onNavigate }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
-  if (!actions.length && !links.length) return null;
+  if (!actions.length && !links.length && !pages.length) return null;
 
   const close = () => setAnchorEl(null);
   const run = (entry) => {
@@ -595,6 +613,17 @@ function QuickMenu({ actions, links, pathname, onNavigate }) {
             </Box>
           </Box>
         )}
+        {(!!actions.length || !!links.length) && !!pages.length && <Divider />}
+        {!!pages.length && (
+          <Box sx={{ py: 0.75 }}>
+            <Typography sx={{ ...groupHeadingSx, pt: 0.25 }}>More pages</Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+              {pages.map((l) => (
+                <MenuLink key={l.label} item={l} selected={pathMatches(pathname, l.path)} onSelect={() => run(l)} />
+              ))}
+            </Box>
+          </Box>
+        )}
       </Popover>
     </>
   );
@@ -603,6 +632,7 @@ function QuickMenu({ actions, links, pathname, onNavigate }) {
 QuickMenu.propTypes = {
   actions: PropTypes.array.isRequired,
   links: PropTypes.array.isRequired,
+  pages: PropTypes.array.isRequired,
   pathname: PropTypes.string.isRequired,
   onNavigate: PropTypes.func.isRequired,
 };
@@ -645,11 +675,12 @@ export default function TopNavbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
-  const quick = useQuickMenu();
+  const quick = useQuickMenu(sections);
   const quickFindEntries = useMemo(() => [
     ...flattenMenu(sections),
     ...quick.actions.map((a) => ({ ...a, trail: 'Quick action' })),
-  ].filter((e, i, all) => all.findIndex((x) => x.path === e.path) === i), [sections, quick.actions]);
+    ...quick.pages.map((p) => ({ ...p, trail: 'More pages' })),
+  ].filter((e, i, all) => all.findIndex((x) => x.path === e.path) === i), [sections, quick.actions, quick.pages]);
 
   useEffect(() => {
     if (!userName) navigate(ROUTES.LOGIN);
@@ -792,6 +823,7 @@ export default function TopNavbar() {
         <QuickMenu
           actions={quick.actions}
           links={quick.links}
+          pages={quick.pages}
           pathname={pathname}
           onNavigate={navigate}
         />

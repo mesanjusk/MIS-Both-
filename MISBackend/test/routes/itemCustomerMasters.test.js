@@ -38,6 +38,22 @@ describe('item master without BOM', () => {
     expect(saved).not.toHaveProperty('bom');
   });
 
+  test('a name differing only in case or spaces counts as a duplicate, and name-check reports it', async () => {
+    await request(app()).post('/api/items/addItem').send({ Item_name: 'Letter Pad', Item_group: 'Print' });
+    const dup = await request(app()).post('/api/items/addItem').send({ Item_name: '  letter pad ', Item_group: 'Print' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.item.Item_name).toBe('Letter Pad');
+
+    const check = await request(app()).get('/api/items/name-check').query({ name: 'LETTER PAD' });
+    expect(check.body).toMatchObject({ exists: true, item: { Item_name: 'Letter Pad', Item_group: 'Print' } });
+    const free = await request(app()).get('/api/items/name-check').query({ name: 'Letter Pad (A4)' });
+    expect(free.body.exists).toBe(false);
+
+    const trimmed = await request(app()).post('/api/items/addItem').send({ Item_name: '  Envelope  ', Item_group: 'Print' });
+    expect(trimmed.status).toBe(201);
+    expect(trimmed.body.result.Item_name).toBe('Envelope');
+  });
+
   test('duplicate item names are refused', async () => {
     await request(app()).post('/api/items/addItem').send({ Item_name: 'Flex', Item_group: 'Banners' });
     const res = await request(app()).post('/api/items/addItem').send({ Item_name: 'Flex', Item_group: 'Banners' });

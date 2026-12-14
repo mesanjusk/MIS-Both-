@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
+  Button,
   Checkbox,
   FormControlLabel,
   MenuItem,
@@ -61,6 +62,27 @@ export default function AddItem() {
     load();
   }, []);
 
+  // Warn about an existing item with the same name (ignoring case and
+  // spaces) while it is typed, instead of failing on Save.
+  const [duplicate, setDuplicate] = useState(null);
+  useEffect(() => {
+    const name = form.Item_name.trim();
+    setDuplicate(null);
+    if (!name) return undefined;
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const { data } = await axios.get('/api/items/name-check', { params: { name }, cache: false });
+        if (live && data?.exists) setDuplicate(data.item || { Item_name: name });
+      } catch {
+        // The server still refuses duplicates on Save.
+      }
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [form.Item_name]);
+
+  const openExisting = () => navigate(`/reports/items?q=${encodeURIComponent(duplicate?.Item_name || form.Item_name.trim())}`);
+
   const setField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
@@ -77,6 +99,10 @@ export default function AddItem() {
 
   async function submit(e) {
     e.preventDefault();
+    if (duplicate) {
+      toast.error(`An item named "${duplicate.Item_name}" already exists. Change the name or open the existing item.`);
+      return;
+    }
     setSubmitting(true);
     try {
       await axios.post('/api/items/addItem', {
@@ -90,7 +116,8 @@ export default function AddItem() {
       navigate('/home');
     } catch (err) {
       if (err.response?.status === 409) {
-        toast.error('Item already exists');
+        if (err.response?.data?.item) setDuplicate(err.response.data.item);
+        toast.error(err.response?.data?.message || 'An item with this name already exists');
       } else {
         toast.error(err.response?.data?.message || 'Unable to save item');
         console.error(err);
@@ -113,7 +140,9 @@ export default function AddItem() {
         <Paper variant="outlined" sx={{ ...compactCardSx, p: 1.5 }}>
           <Stack spacing={1.25}>
             <Typography variant="subtitle2">Item Master</Typography>
-            <TextField label="Item Name" value={form.Item_name} onChange={(e) => setField('Item_name', e.target.value)} size="small" fullWidth sx={compactFieldSx} />
+            <TextField label="Item Name" value={form.Item_name} onChange={(e) => setField('Item_name', e.target.value)} size="small" fullWidth sx={compactFieldSx}
+              error={Boolean(duplicate)}
+              helperText={duplicate ? <>An item named &quot;{duplicate.Item_name}&quot;{duplicate.Item_group ? ` (${duplicate.Item_group})` : ''} already exists. <Button size="small" onClick={openExisting} sx={{ p: 0, minWidth: 0, verticalAlign: 'baseline', textTransform: 'none' }}>Open it</Button></> : undefined} />
             <TextField select label="Item Group" value={form.Item_group} onChange={(e) => onSelectGroup(e.target.value)} size="small" fullWidth sx={compactFieldSx}>
               <MenuItem value="">Select Group</MenuItem>
               {groupOptions.map((group) => (

@@ -18,6 +18,23 @@ const normalizeArray = (value) => {
 
 router.use(requireAuth);
 
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Same name ignoring case and surrounding spaces ("Visiting card " = "Visiting Card").
+const sameNameFilter = (name) => ({ Item_name: { $regex: `^\\s*${escapeRegex(String(name).trim())}\\s*$`, $options: "i" } });
+
+// Add Item asks this while the name is typed, so a duplicate is caught before saving.
+router.get("/name-check", async (req, res) => {
+  const name = String(req.query?.name || "").trim().slice(0, 200);
+  if (!name) return res.json({ success: true, exists: false });
+  try {
+    const found = await Items.findOne(sameNameFilter(name)).select("_id Item_name Item_group").lean();
+    return res.json({ success: true, exists: Boolean(found), item: found || null });
+  } catch (err) {
+    logger.error({ err: err?.message }, "Item name check failed");
+    return res.status(500).json({ success: false, message: "Could not check the item name" });
+  }
+});
+
 router.post("/addItem", async (req, res) => {
   const {
     Item_name,
@@ -37,11 +54,15 @@ router.post("/addItem", async (req, res) => {
   } = req.body;
 
   try {
-    const check = await Items.findOne({ Item_name: Item_name });
-    if (check) return res.status(409).json({ success: false, message: "Item already exists" });
+    const name = String(Item_name || "").trim();
+    if (!name) return res.status(400).json({ success: false, message: "Item name is required" });
+    const check = await Items.findOne(sameNameFilter(name)).select("_id Item_name").lean();
+    if (check) {
+      return res.status(409).json({ success: false, message: `An item named "${check.Item_name}" already exists`, item: check });
+    }
 
     const newItem = new Items({
-      Item_name,
+      Item_name: name,
       Item_group,
       Item_uuid: uuid(),
       itemType,
@@ -65,7 +86,6 @@ router.post("/addItem", async (req, res) => {
   }
 });
 
-const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MAX_PAGE_SIZE = 100;
 
 // Paged list for screens that load more as the user scrolls:

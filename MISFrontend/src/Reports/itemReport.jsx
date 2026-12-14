@@ -34,7 +34,8 @@ const PAGE_SIZE = 40;
 
 export default function ItemReport() {
   const [items, setItems] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
+  // ?q= pre-fills the search (Add Item's "Open it" link for a duplicate name).
+  const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -48,7 +49,7 @@ export default function ItemReport() {
   const [hasMore, setHasMore] = useState(false);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchTerm.trim());
   const request = useRef(0);
 
   useEffect(() => { setUserGroup(localStorage.getItem('User_group') || ''); }, []);

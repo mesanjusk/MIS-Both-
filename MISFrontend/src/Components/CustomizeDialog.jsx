@@ -95,8 +95,8 @@ export default function CustomizeDialog({ open, onClose }) {
   /* ── nav toggles ── */
   const toggleMenuItem = (path) =>
     setDraft((prev) => {
-      const hidden = prev.leftHidden || [];
-      return { ...prev, leftHidden: hidden.includes(path) ? hidden.filter((p) => p !== path) : [...hidden, path] };
+      const hidden = prev.menuHidden || [];
+      return { ...prev, menuHidden: hidden.includes(path) ? hidden.filter((p) => p !== path) : [...hidden, path] };
     });
 
   const toggleRightAction = (label) =>
@@ -196,7 +196,7 @@ export default function CustomizeDialog({ open, onClose }) {
                     <FormControlLabel
                       key={item.path}
                       control={
-                        <Switch size="small" checked={!(draft.leftHidden || []).includes(item.path)} onChange={() => toggleMenuItem(item.path)} />
+                        <Switch size="small" checked={!(draft.menuHidden || []).includes(item.path)} onChange={() => toggleMenuItem(item.path)} />
                       }
                       label={<Typography variant="body2">{item.label}</Typography>}
                       sx={{ display: 'flex', mx: 0, my: 0.2 }}

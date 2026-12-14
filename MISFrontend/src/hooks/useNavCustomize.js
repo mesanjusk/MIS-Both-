@@ -28,10 +28,11 @@ export function useNavCustomize() {
   return { prefs, save };
 }
 
-// Individual menu entries a user has hidden. Stored under `leftHidden` for
-// compatibility with preferences saved when these items lived in a left rail.
+// Individual top-navbar menu entries a user has hidden. A fresh key on purpose:
+// the old `leftHidden` list belonged to the retired, off-by-default left rail,
+// and reusing it hid pages (e.g. Items, Item Groups) from the navbar.
 export const isMenuItemVisible = (prefs, path) =>
-  !(prefs.leftHidden || []).includes(path);
+  !(prefs.menuHidden || []).includes(path);
 
 export const isTopNavItemVisible = (prefs, label) =>
   !(prefs.topNavHidden || []).includes(label);

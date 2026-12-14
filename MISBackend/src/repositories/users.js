@@ -152,7 +152,7 @@ const UsersSchema = new mongoose.Schema({
       allowedWidgets:      { type: [String], default: [] }, // empty = allow all home widgets
       topNavHidden:        { type: [String], default: [] }, // top navbar dropdown labels hidden by admin
       footerHidden:        { type: [String], default: [] }, // navbar Quick menu 'More pages' labels hidden by admin
-      leftHidden:          { type: [String], default: [] }, // top navbar menu item paths hidden by admin
+      menuHidden:          { type: [String], default: [] }, // top navbar menu item paths hidden by admin
       rightActionsHidden:  { type: [String], default: [] }, // navbar Quick menu action labels hidden by admin
       rightLinksHidden:    { type: [String], default: [] }, // navbar Quick menu shortcut labels hidden by admin
     },
@@ -176,7 +176,7 @@ const UsersSchema = new mongoose.Schema({
       allowedWidgets: [],
       topNavHidden: [],
       footerHidden: [],
-      leftHidden: [],
+      menuHidden: [],
       rightActionsHidden: [],
       rightLinksHidden: [],
     }),

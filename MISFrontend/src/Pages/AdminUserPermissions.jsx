@@ -41,7 +41,7 @@ const DEFAULT_PERMISSIONS = {
   allowedWidgets: [],
   topNavHidden: [],
   footerHidden: [],
-  leftHidden: [],
+  menuHidden: [],
   rightActionsHidden: [],
   rightLinksHidden: [],
 };
@@ -159,11 +159,11 @@ function UserPermissionPanel({ user, onSaved }) {
 
   const toggleLeftItem = (path) => {
     setPerms((p) => {
-      const current = Array.isArray(p.leftHidden) ? p.leftHidden : [];
+      const current = Array.isArray(p.menuHidden) ? p.menuHidden : [];
       const next = current.includes(path)
         ? current.filter((v) => v !== path)
         : [...current, path];
-      return { ...p, leftHidden: next };
+      return { ...p, menuHidden: next };
     });
   };
 
@@ -435,7 +435,7 @@ function UserPermissionPanel({ user, onSaved }) {
                 </Typography>
                 <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                   {group.items.map((item) => {
-                    const isHidden = (perms.leftHidden || []).includes(item.path);
+                    const isHidden = (perms.menuHidden || []).includes(item.path);
                     return (
                       <Paper
                         key={item.path}
@@ -463,9 +463,9 @@ function UserPermissionPanel({ user, onSaved }) {
               </Box>
             ))}
           </Stack>
-          {!!(perms.leftHidden || []).length && (
+          {!!(perms.menuHidden || []).length && (
             <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
-              onClick={() => setPerms((p) => ({ ...p, leftHidden: [] }))}>
+              onClick={() => setPerms((p) => ({ ...p, menuHidden: [] }))}>
               Show All Menu Items
             </Button>
           )}
@@ -652,7 +652,7 @@ export default function AdminUserPermissions() {
                       user.permissions?.allowedWidgets?.length > 0 ||
                       user.permissions?.topNavHidden?.length > 0 ||
                       user.permissions?.footerHidden?.length > 0 ||
-                      user.permissions?.leftHidden?.length > 0 ||
+                      user.permissions?.menuHidden?.length > 0 ||
                       user.permissions?.rightActionsHidden?.length > 0 ||
                       user.permissions?.rightLinksHidden?.length > 0 ||
                       user.permissions?.canMarkAttendanceWhatsapp === false

@@ -45,7 +45,7 @@ export function useNavMenu() {
   return useMemo(() => {
     const allowedGroups = permissions?.sidebarGroups || [];
     const adminHiddenSections = permissions?.topNavHidden || [];
-    const adminHiddenItems = permissions?.leftHidden || [];
+    const adminHiddenItems = permissions?.menuHidden || [];
     const context = { roleKey, allowedGroups, isPageDisabled, moduleConfig };
 
     return PRIMARY_NAV.filter((def) => {

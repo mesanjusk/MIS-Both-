@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUICK_ACTIONS, QUICK_LINKS, visibleQuickEntries } from './quickActions';
+import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from './quickActions';
 
 describe('navbar Quick menu', () => {
   it('keeps the labels stored in saved hide preferences', () => {
@@ -18,5 +18,22 @@ describe('navbar Quick menu', () => {
       isPageDisabled: (path) => path === QUICK_ACTIONS[3].path,
     }).map((a) => a.label);
     expect(shown).toEqual(['UPI Payment', 'Attendance']);
+  });
+});
+
+describe('Quick menu "More pages" (former footer)', () => {
+  it('keeps the labels stored in footerHidden preferences', () => {
+    expect(QUICK_PAGES.map((p) => p.label)).toEqual([
+      'Home', 'Orders', 'Attendance', 'Tasks', 'WhatsApp', 'Day Book', 'Call Logs', 'SOP Tasks',
+      'Account Book', 'Business', 'Post Print', 'Invoices', 'UPI Payment', 'Reports', 'Customers', 'Items',
+    ]);
+  });
+
+  it('drops duplicates of earlier sections and pages blocked for the user', () => {
+    const shown = visibleQuickEntries(QUICK_PAGES.slice(0, 3), {
+      excludePaths: new Set([QUICK_PAGES[0].path]),
+      isPathBlocked: (path) => path === QUICK_PAGES[1].path,
+    }).map((p) => p.label);
+    expect(shown).toEqual(['Attendance']);
   });
 });

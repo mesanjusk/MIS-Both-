@@ -23,7 +23,6 @@ import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import TopNavbar, { NAVBAR_HEIGHT } from '../Components/TopNavbar';
-import Footer from '../Components/Footer';
 import FloatingButtons from '../Components/FloatingButtons';
 import CustomizeDialog from '../Components/CustomizeDialog';
 import axios from '../apiClient';
@@ -218,10 +217,7 @@ export default function Layout() {
             </Box>
           </Box>
 
-          {/* Footer outside the scrollable main Box */}
-          <Footer />
-
-          {/* Floating speed-dial (repositioned left of right sidebar on desktop) */}
+          {/* Floating speed-dial */}
           <FloatingButtons buttonsList={buttonsList} />
         </Box>
 

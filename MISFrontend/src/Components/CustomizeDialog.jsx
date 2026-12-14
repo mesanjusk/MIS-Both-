@@ -21,12 +21,11 @@ import {
 import { SIDEBAR_GROUPS } from '../constants/sidebarMenu.jsx';
 import { useNavCustomize } from '../hooks/useNavCustomize';
 import { useAuth } from '../context/AuthContext';
-import { FOOTER_LINKS } from './Footer';
 import { fetchMobileVisibilitySettings, saveMobileVisibilitySettings } from '../services/mobileVisibilityService';
 import { fetchCustomerGroups, fetchCustomers } from '../services/customerService';
 import axios from '../apiClient.js';
 
-import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS } from '../constants/quickActions';
+import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGES } from '../constants/quickActions';
 const TOP_NAV_ITEMS = ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp', 'Call Logs', 'Operations', 'SOP', 'Admin'];
 
 const DEFAULT_MOBILE_SETTINGS = {
@@ -124,7 +123,6 @@ export default function CustomizeDialog({ open, onClose }) {
       return { ...prev, footerHidden: hidden.includes(label) ? hidden.filter((l) => l !== label) : [...hidden, label] };
     });
 
-  const toggleFlag = (key) => setDraft((prev) => ({ ...prev, [key]: !prev[key] }));
 
   /* ── save / cancel / reset ── */
   const handleSave = () => {
@@ -158,7 +156,7 @@ export default function CustomizeDialog({ open, onClose }) {
         <Tab label="Top Navbar" />
         <Tab label="Menu Items" />
         <Tab label="Quick Menu" />
-        <Tab label="Footer" />
+        <Tab label="More Pages" />
         {isAdmin && <Tab label="Mobile Numbers" />}
       </Tabs>
 
@@ -245,18 +243,13 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Footer ── */}
+        {/* ── More pages (Quick menu, formerly the footer) ── */}
         {tab === 3 && (
           <Box>
-            <FormControlLabel
-              control={<Switch checked={Boolean(draft.footerOn)} onChange={() => toggleFlag('footerOn')} />}
-              label={<Typography variant="body2" fontWeight={700}>Show footer</Typography>}
-              sx={{ display: 'flex', mx: 0, mb: 1.5 }}
-            />
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Off by default. Turn this on to show the footer bar, then pick which links appear below.
+              Choose which links appear under &quot;More pages&quot; in the navbar&apos;s Quick menu.
             </Typography>
-            {FOOTER_LINKS.map((link) => (
+            {QUICK_PAGES.map((link) => (
               <FormControlLabel
                 key={link.label}
                 control={<Switch size="small" checked={!(draft.footerHidden || []).includes(link.label)} onChange={() => toggleFooter(link.label)} />}

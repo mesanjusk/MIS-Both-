@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import UploadButton from './UploadButton';
@@ -39,7 +39,6 @@ const Field = ({ text, help, children, className = '' }) => (
 );
 
 export default function WebsiteItemForm({ itemUuid, onDone }) {
-  const navigate = useNavigate();
   const [form, setForm] = useState(emptyForm);
   const [saved, setSaved] = useState(null);
   const [state, setState] = useState({ status: itemUuid ? 'loading' : 'ready', message: '' });
@@ -162,7 +161,6 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
       setForm(next);
       setSaved(JSON.stringify(toPayload(next)));
       setFilledNote([]);
-      if (!form.id) navigate('/website-items?item=' + encodeURIComponent(next.id), { replace: true });
       setNotice({ tone: 'ok', text: {
         published: 'Saved in MIS and published. Customers can see it on sanjusk.in within a minute.',
         hidden: 'Saved in MIS and hidden from the website.',
@@ -184,7 +182,7 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
   if (state.status === 'error') return (
     <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
       <p role="alert" className="text-red-800">{state.message}</p>
-      <div className="mt-3 flex gap-2"><button type="button" className={btn} onClick={load}>Try again</button><button type="button" className={btn} onClick={onDone}>Back to items</button></div>
+      <div className="mt-3 flex gap-2"><button type="button" className={btn} onClick={load}>Try again</button><button type="button" className={btn} onClick={onDone}>Close</button></div>
     </div>
   );
 
@@ -205,7 +203,7 @@ export default function WebsiteItemForm({ itemUuid, onDone }) {
       {/* header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <button type="button" onClick={back} className="text-sm font-semibold text-violet-700 hover:underline">← All items</button>
+          <button type="button" onClick={back} className="text-sm font-semibold text-violet-700 hover:underline">← Close</button>
           <h2 className="mt-1 text-2xl font-bold text-gray-900">{form.id ? b.title || 'Untitled item' : 'New item'}</h2>
           <p className="text-xs text-gray-500">
             {form.id ? <>Item UUID <code className="rounded bg-gray-100 px-1">{form.id}</code> · the same item in MIS orders, rate cards and sanjusk.in</> : 'Saving creates the item in MIS (Item master and Rate Card) and its page on sanjusk.in.'}

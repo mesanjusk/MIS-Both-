@@ -313,18 +313,6 @@ async function notifyAdminsOfPendingOverview() {
   }
 }
 
-async function getUnassignedOrders() {
-  const rows = await Orders.find({
-    $and: [
-      { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] },
-      { $or: [{ 'Status.Assigned': 'None' }, { 'Status.Assigned': { $exists: false } }] },
-      { stage: { $nin: Array.from(CLOSED_STAGES) } },
-    ],
-  }).sort({ createdAt: 1 }).lean();
-
-  return rows.map((row) => decorateOrder(row)).filter(isDesignAssignmentPending);
-}
-
 // Sentinel used in place of a real user when the ball is in the customer's
 // court (e.g. sent for approval) rather than any team member's — the one
 // other place a pending task can legitimately sit, per the order flow.
@@ -458,31 +446,13 @@ async function rolloverPendingOrders() {
   return { touched };
 }
 
-async function buildTaskSummaryMessage({ employee, orders = [] }) {
-  const name = employee?.User_name || 'team';
-  if (!orders.length) {
-    const { body } = await renderTemplate('task.summary_none', { name });
-    return body;
-  }
-
-  const list = orders.slice(0, 8).map((order, index) => {
-    const latest = order.latestStatusTask;
-    return `${index + 1}. Order #${order.Order_Number} - ${latest?.Task || order.stage || 'Task'}${order.overdue ? ' (overdue)' : ''}`;
-  }).join('\n');
-
-  const { body } = await renderTemplate('task.summary_intro', { name, list });
-  return body;
-}
-
 module.exports = {
   buildDefaultDueDate,
   getTomorrowDueDate,
   getPendingOrdersForUser,
-  getUnassignedOrders,
   getPendingTasksOverview,
   assignOrderToUser,
   rolloverPendingOrders,
-  buildTaskSummaryMessage,
   buildPendingOverviewMessage,
   notifyUserOfAssignment,
   notifyAdminsOfAssignment,

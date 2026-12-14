@@ -13,7 +13,6 @@ export const ROUTES = {
   TASKS: '/tasks',
   MY_TASKS: '/tasks/my',
   TASKS_NEW: '/tasks/new',
-  PENDING_TASKS: '/tasks/pending',
 
   ADD_CUSTOMER: '/addCustomer',
   ADD_CUSTOMER_GROUP: '/addCustomergroup',
@@ -26,12 +25,9 @@ export const ROUTES = {
   ADD_USER_GROUP: '/addUsergroup',
 
   ORDERS_NEW: '/orders/new',
-  WEBSITE_ORDERS: '/website-orders',
-  ORDERS_BOARD: '/orders/board',
   BUSINESS_CONTROL: '/business-control',
   POST_PRINTING_CONTROL: '/post-printing',
   WORKFLOW_TEMPLATES: '/workflow-templates',
-  ORDER_KANBAN: '/orders/board',
   ORDER_UPDATE: '/orders/:id/update',
   DELIVERY_UPDATE: '/delivery/update/:id',
   CUSTOMER_360: '/customers/:id',
@@ -92,8 +88,6 @@ export const ROUTES = {
   OPENING_BALANCE_UPLOAD:    '/accounts/opening-balance-upload',
 
   GMAIL_ACCOUNTS: '/gmail/accounts',
-  EMAIL_COMPOSE:  '/gmail/compose',
-  EMAIL_HISTORY:  '/gmail/history',
 
   ADD_ORDER: '/addOrder',
   ADD_ORDER_V2: '/addOrder1',
@@ -105,7 +99,6 @@ export const ROUTES = {
   ALL_TRANSACTION_4D: '/allTransaction4D',
   PAYMENT_REPORT: '/paymentReport',
   PRIORITY_REPORT: '/priorityReport',
-  CALL_LOGS: '/calllogs',
   FLOW_BUILDER: '/flow-builder',
 
   SOP: '/sop',
@@ -137,7 +130,6 @@ export const ROUTE_ALIASES = {
   HOME_VENDOR: '/vendorHome',
   HOME_OLD: '/home1',
   ADD_ORDER_V2_LOWER: '/addorder1',
-  PENDING_TASK_LOWER: '/pendingtask',
   ATTENDANCE_REPORT_MIXED: '/Attendance-Report',
   ADD_PAYABLE_TYPO: '/addPayble',
   ALL_TRANSACTION_1_TYPO: '/alltranscation1',

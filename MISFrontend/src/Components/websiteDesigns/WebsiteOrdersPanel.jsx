@@ -3,11 +3,12 @@ import {
   Alert,Box,Button,Chip,MenuItem,Paper,Stack,TextField,Typography
 } from '@mui/material';
 import {useNavigate} from 'react-router-dom';
-import apiClient from '../apiClient';
-import {ROUTES} from '../constants/routes';
+import apiClient from '../../apiClient';
+import {ROUTES} from '../../constants/routes';
 
 const money=paise=>'₹'+(Number(paise||0)/100).toLocaleString('en-IN');
-export default function WebsiteOrders(){
+// Website order inbox, shown as a tab in the Workflow Design area.
+export default function WebsiteOrdersPanel(){
   const navigate=useNavigate();
   const [rows,setRows]=useState([]),[total,setTotal]=useState(0),[page,setPage]=useState(1);
   const [status,setStatus]=useState('new'),[busy,setBusy]=useState(false);
@@ -46,9 +47,9 @@ export default function WebsiteOrders(){
     ?'https://wa.me/91'+selected.customer.phone+'?text='+encodeURIComponent(
       'Namaste '+(selected.customer.name||'')+' ji, we received your SK Digital website request '+
       selected.externalOrderRef+'. Our studio will confirm pricing and artwork.') :null;
-  return <Box sx={{p:{xs:1.5,sm:3},maxWidth:1180,mx:'auto',pb:8}}>
+  return <Box sx={{p:1.5}}>
     <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" gap={1} mb={2}>
-      <Box><Typography variant="h5" fontWeight={800}>Website orders</Typography>
+      <Box><Typography variant="subtitle1" fontWeight={800}>Website orders</Typography>
         <Typography variant="body2" color="text.secondary">
           Secure inbox for sanjusk.in. Review requests before creating or linking a real MIS order.
         </Typography></Box>

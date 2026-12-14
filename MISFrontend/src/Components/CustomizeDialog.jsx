@@ -26,7 +26,7 @@ import { fetchCustomerGroups, fetchCustomers } from '../services/customerService
 import axios from '../apiClient.js';
 
 import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGES } from '../constants/quickActions';
-const TOP_NAV_ITEMS = ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp', 'Call Logs', 'Operations', 'SOP', 'Admin'];
+const TOP_NAV_ITEMS = ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp', 'Operations', 'SOP', 'Admin'];
 
 const DEFAULT_MOBILE_SETTINGS = {
   defaultHidden: true,

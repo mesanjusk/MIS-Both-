@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { startGoogleDriveConnect } from '../../utils/googleDriveConnect';
 import {
   Alert,
@@ -73,6 +73,8 @@ import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import TagRoundedIcon from '@mui/icons-material/TagRounded';
+import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import CollectionsRoundedIcon from '@mui/icons-material/CollectionsRounded';
 import axios from '../../apiClient';
 import toast from 'react-hot-toast';
 import { copyPathToClipboard, launchMisFileUrl } from '../../utils/localFileLauncher';
@@ -93,6 +95,21 @@ import {
   WORKFLOW_GROUPS,
   DESIGN_BOARD_COLUMNS as BOARD_COLUMNS,
 } from '../../constants/orderStages';
+
+// The website (sanjusk.in) is only a catalogue of our products, so its order
+// inbox and product designs live here as admin tabs of the Design area
+// rather than as separate pages.
+const WebsiteOrdersPanel = lazy(() => import('../websiteDesigns/WebsiteOrdersPanel'));
+const WebsiteDesignsPanel = lazy(() => import('../websiteDesigns/WebsiteDesignsPanel'));
+const WEBSITE_TAB_KEYS = new Set(['webOrders', 'webDesigns']);
+
+// /home?designTab=webDesigns&item=<uuid> opens a tab directly (used by links
+// from the item screens and by the old /website-* URLs).
+function readDesignTabFromUrl() {
+  if (typeof window === 'undefined') return { tab: '', item: '' };
+  const params = new URLSearchParams(window.location.search);
+  return { tab: params.get('designTab') || '', item: params.get('item') || '' };
+}
 
 // ─── Tab config ───────────────────────────────────────────────────────────────
 // "Design Board" is the default landing tab — it's the authoritative,
@@ -123,6 +140,14 @@ const TABS = [
   {
     key: 'archive', label: 'Archive', icon: ArchiveRoundedIcon,
     stageFilter: null, viewOnly: true, color: 'default',
+  },
+  {
+    key: 'webOrders', label: 'Website Orders', icon: StorefrontRoundedIcon,
+    stageFilter: null, viewOnly: true, color: 'default', adminOnly: true,
+  },
+  {
+    key: 'webDesigns', label: 'Website Designs', icon: CollectionsRoundedIcon,
+    stageFilter: null, viewOnly: true, color: 'default', adminOnly: true,
   },
 ];
 
@@ -3056,7 +3081,11 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [configMissing, setConfigMissing] = useState(false);
   const [archiveConfigured, setArchiveConfigured] = useState(false);
   const [reconnectRequired, setReconnectRequired] = useState(false);
-  const [activeTab, setActiveTab] = useState(archiveOnly ? 'archive' : 'board');
+  const [urlTarget] = useState(readDesignTabFromUrl);
+  const [activeTab, setActiveTab] = useState(() => (
+    archiveOnly ? 'archive' : (TABS.some((t) => t.key === urlTarget.tab) ? urlTarget.tab : 'board')
+  ));
+  const isWebTab = isAdmin && WEBSITE_TAB_KEYS.has(activeTab);
   // List/grid toggle removed by request — grid is the only view now.
   const viewMode = 'grid';
   const [confirmFile, setConfirmFile] = useState(null);
@@ -3183,7 +3212,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
     }
   }, [load, userName]);
 
-  if (configMissing) {
+  if (configMissing && !isWebTab) {
     return (
       <Box sx={{ borderRadius: 2, border: '1px solid', borderColor: 'divider', p: 2 }}>
         <Stack direction="row" spacing={1.5} alignItems="flex-start">
@@ -3195,11 +3224,17 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
             </Typography>
           </Box>
         </Stack>
+        {isAdmin && !archiveOnly && (
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <Button size="small" variant="outlined" startIcon={<StorefrontRoundedIcon />} onClick={() => setActiveTab('webOrders')}>Website Orders</Button>
+            <Button size="small" variant="outlined" startIcon={<CollectionsRoundedIcon />} onClick={() => setActiveTab('webDesigns')}>Website Designs</Button>
+          </Stack>
+        )}
       </Box>
     );
   }
 
-  if (reconnectRequired) {
+  if (reconnectRequired && !isWebTab) {
     return (
       <Box sx={{ borderRadius: 2, border: '1px solid', borderColor: 'warning.300', p: 2 }}>
         <Stack direction="row" spacing={1.5} alignItems="center">
@@ -3212,6 +3247,12 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
             Reconnect
           </Button>
         </Stack>
+        {isAdmin && !archiveOnly && (
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <Button size="small" variant="outlined" startIcon={<StorefrontRoundedIcon />} onClick={() => setActiveTab('webOrders')}>Website Orders</Button>
+            <Button size="small" variant="outlined" startIcon={<CollectionsRoundedIcon />} onClick={() => setActiveTab('webDesigns')}>Website Designs</Button>
+          </Stack>
+        )}
       </Box>
     );
   }
@@ -3225,7 +3266,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const files = data?.files || [];
   const staleLinks = data?.staleLinks || [];
 
-  const visibleTabs = TABS.filter((t) => t.key !== 'archive' || archiveConfigured);
+  const visibleTabs = TABS.filter((t) => (t.key !== 'archive' || archiveConfigured) && (!t.adminOnly || isAdmin));
   const activeTabDef = TABS.find((t) => t.key === activeTab) || TABS[0];
   const filteredFiles = activeTabDef.stageFilter ? files.filter((f) => activeTabDef.stageFilter(f)) : [];
   const selectedFiles = filteredFiles.filter((f) => selectedIds.has(f.fileId));
@@ -3256,7 +3297,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
       >
         {visibleTabs.map((tab) => {
           const Icon = tab.icon;
-          const count = tab.key !== 'archive' ? tabCount(tab) : null;
+          const count = tab.key !== 'archive' && !tab.adminOnly ? tabCount(tab) : null;
           const isActive = activeTab === tab.key;
           const colorKey = tab.color === 'default' ? null : tab.color;
           return (
@@ -3290,7 +3331,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         <Box sx={{ flex: 1 }} />
 
         {/* Create Temp Orders */}
-        {activeTab !== 'archive' && unmatchedInView.length > 0 && (
+        {!isWebTab && activeTab !== 'archive' && unmatchedInView.length > 0 && (
           <Button size="small" variant="outlined" color="warning"
             startIcon={<AutoFixHighRoundedIcon sx={{ fontSize: '13px !important' }} />}
             onClick={() => setAutoTempOpen(true)}
@@ -3301,7 +3342,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         )}
 
         {/* Export + print buttons */}
-        {activeTab !== 'archive' && filteredFiles.length > 0 && (
+        {!isWebTab && activeTab !== 'archive' && filteredFiles.length > 0 && (
           <>
             <Tooltip title="Export CSV / Excel">
               <IconButton size="small" onClick={() => exportCSV(false)} sx={{ p: 0.4, color: 'text.secondary' }}>
@@ -3319,7 +3360,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         {/* One-time maintenance tools (admin). Hidden for good by setting
             DESIGN_MAINTENANCE_TOOLS=false on the server once the cleanup
             has been run. */}
-        {isAdmin && showMaintenance && (
+        {!isWebTab && isAdmin && showMaintenance && (
           <>
             <Tooltip title="One-time maintenance">
               <IconButton size="small" onClick={(e) => setMaintenanceAnchor(e.currentTarget)} sx={{ p: 0.4 }}>
@@ -3362,6 +3403,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           </>
         )}
 
+        {!isWebTab && <>
         {/* New design file */}
         <Tooltip title="New design file">
           <IconButton size="small" onClick={() => setCreateFileOpen(true)} sx={{ p: 0.4 }}>
@@ -3375,12 +3417,13 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
             {loading ? <CircularProgress size={14} /> : <RefreshRoundedIcon sx={{ fontSize: 16 }} />}
           </IconButton>
         </Tooltip>
+        </>}
       </Stack>}
 
       {/* ── Right panel ── */}
       <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%' }}>
 
-        {loading && <LinearProgress sx={{ height: 2 }} />}
+        {loading && !isWebTab && <LinearProgress sx={{ height: 2 }} />}
 
         {/* Stale drafts (tracked but vanished from Drive) only show here, in
             the Drafts tab itself — not as a global dismiss-and-forget banner
@@ -3399,14 +3442,20 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           </Alert>
         )}
 
-        {error && (
+        {error && !isWebTab && (
           <Alert severity="error" sx={{ mx: 1.5, mt: 1 }} action={<Button size="small" onClick={load}>Retry</Button>}>
             {error}
           </Alert>
         )}
 
-        {/* Design Board */}
-        {activeTab === 'board' ? (
+        {/* Website orders / designs (admin) */}
+        {isWebTab ? (
+          <Box sx={{ flex: 1, overflowY: 'auto' }}>
+            <Suspense fallback={<LinearProgress sx={{ height: 2 }} />}>
+              {activeTab === 'webOrders' ? <WebsiteOrdersPanel /> : <WebsiteDesignsPanel initialItem={urlTarget.item} />}
+            </Suspense>
+          </Box>
+        ) : activeTab === 'board' ? (
           <Box sx={{ flex: 1, overflowY: 'auto' }}>
             <DesignBoardPanel
               files={files}

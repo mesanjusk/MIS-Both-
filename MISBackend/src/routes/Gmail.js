@@ -1,5 +1,4 @@
 const express = require('express');
-const { createUpload, limitRequestSize, MB } = require('../middleware/uploadLimits');
 const router  = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requireAdmin, requireAdminOrOwner, requireRole } = require('../middleware/authorize');
@@ -8,7 +7,6 @@ const { createState, consumeState } = require('../services/oauthStateService');
 
 const OAUTH_PURPOSE = 'gmail';
 const { generateAuthUrl, saveTokensFromCode } = require('../services/gmailOAuthService');
-const { sendEmail } = require('../services/gmailSendService');
 const GmailAccount  = require('../repositories/GmailAccount');
 const EmailHistory  = require('../repositories/EmailHistory');
 const { AppSetting } = require('../repositories/appSetting');
@@ -31,13 +29,6 @@ async function printAliases() {
   return new Map(records.map(({ key, value }) => [key.slice(printAliasPrefix.length), value]));
 }
 
-// 20 files of 100 MB each let one request hold roughly 2 GB in memory. Gmail
-// itself refuses a message over 25 MB, so anything larger could never have been
-// delivered — the limits now match what the API will actually accept.
-const MAX_ATTACHMENT_BYTES = 25 * MB;
-const MAX_ATTACHMENTS = 10;
-const upload = createUpload({ maxFileBytes: MAX_ATTACHMENT_BYTES, maxFiles: MAX_ATTACHMENTS });
-const boundRequest = limitRequestSize(MAX_ATTACHMENT_BYTES + 10 * MB);
 
 const escapeHtml = (s) =>
   String(s || '')
@@ -402,72 +393,6 @@ router.delete('/accounts/:accountId', requireAdmin, async (req, res) => {
     );
     if (!updated) return res.status(404).json({ success: false, message: 'Account not found' });
     res.json({ success: true, message: 'Account disconnected' });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// Send email (with optional file attachments)
-router.post('/send', boundRequest, upload.array('files', MAX_ATTACHMENTS), async (req, res) => {
-  const { toEmail, toName, vendorUuid, subject, bodyText, gmailAccountId } = req.body;
-  if (!toEmail || !subject) {
-    return res.status(400).json({ success: false, message: 'toEmail and subject are required' });
-  }
-
-  try {
-    const result = await sendEmail({
-      preferredAccountId: gmailAccountId || null,
-      toEmail,
-      toName:    toName || '',
-      vendorUuid: vendorUuid || '',
-      subject,
-      bodyText:  bodyText || '',
-      files:     req.files || [],
-      sentBy:    req.user?.userName || '',
-    });
-
-    return res.json({
-      success:    true,
-      message:    `Email sent from ${result.emailRecord.fromEmail}`,
-      emailId:    result.emailRecord.emailId,
-      poNumber:   result.po?.PO_Number || null,
-      poCreated:  !!result.po,
-      autoPoNote: result.po
-        ? `Draft PO #${result.po.PO_Number} created with ₹1 placeholder pricing. Admin update required.`
-        : null,
-    });
-  } catch (err) {
-    logger.error({ err: err.message }, '[gmail] /send failed');
-    return res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// Paginated email history with optional filters
-router.get('/history', async (req, res) => {
-  try {
-    const { page = 1, limit = 30, toEmail, vendorUuid, status, fromDate, toDate, subject } = req.query;
-    const filter = { source: { $ne: PRINT_SOURCE } };
-    if (toEmail)    filter.toEmail   = { $regex: String(toEmail), $options: 'i' };
-    if (subject)    filter.subject   = { $regex: String(subject), $options: 'i' };
-    if (vendorUuid) filter.vendorUuid = String(vendorUuid);
-    if (status)     filter.status    = String(status);
-    if (fromDate || toDate) {
-      filter.sentAt = {};
-      if (fromDate) filter.sentAt.$gte = new Date(fromDate);
-      if (toDate) {
-        const end = new Date(toDate);
-        end.setHours(23, 59, 59, 999);
-        filter.sentAt.$lte = end;
-      }
-    }
-
-    const skip = (Number(page) - 1) * Number(limit);
-    const [rows, total] = await Promise.all([
-      EmailHistory.find(filter).sort({ sentAt: -1 }).skip(skip).limit(Number(limit)).lean(),
-      EmailHistory.countDocuments(filter),
-    ]);
-
-    res.json({ success: true, result: rows, total, page: Number(page), limit: Number(limit) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

@@ -26,6 +26,8 @@ import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
+import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
+import AlternateEmailRoundedIcon from '@mui/icons-material/AlternateEmailRounded';
 import { ROUTES } from './routes';
 // The audiences live in constants/roles so the route guards can name the same
 // sets these menu entries name — a link hidden here and a URL typed into the
@@ -55,6 +57,7 @@ export const SIDEBAR_GROUPS = [
   {
     label: 'Orders Reports',
     items: [
+      { label: 'Order Board', path: ROUTES.ORDERS_BOARD, icon: <ViewKanbanRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'orders' },
       { label: 'All Orders', path: ROUTES.REPORTS_ORDERS_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Website Orders', path: ROUTES.WEBSITE_ORDERS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Purchase Orders', path: ROUTES.PURCHASE_ORDERS, icon: <RequestQuoteRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
@@ -159,6 +162,8 @@ export const SIDEBAR_GROUPS = [
       { label: 'Business Profile', path: ROUTES.ADMIN_BUSINESS_PROFILE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Network Files', path: ROUTES.ADMIN_NETWORK_FILES, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Instagram connection', path: ROUTES.SOCIAL_ACCOUNTS, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      // Not gated on the gmail module: this is where Gmail gets connected.
+      { label: 'Gmail Accounts', path: ROUTES.GMAIL_ACCOUNTS, icon: <AlternateEmailRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'API Performance', path: ROUTES.REPORTS_API_PERFORMANCE, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Activity Log', path: ROUTES.DASHBOARD_ACTIVITY, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },

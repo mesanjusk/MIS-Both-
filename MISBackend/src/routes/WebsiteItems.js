@@ -341,7 +341,13 @@ router.post("/uploads", limitRequestSize(9 * MB), uploadFile.single("file"), asy
       url: result.secure_url, publicId: result.public_id, name: String(req.file.originalname || "").slice(0, 160), format: result.format,
     } });
   } catch (err) {
-    logger.error({ err: err?.message }, "Website items: upload failed");
+    const reason = String(err?.message || "");
+    logger.error({ err: reason, httpCode: err?.http_code }, "Website items: upload failed");
+    // Account-level problems (disabled cloud, bad keys, missing config) will not
+    // go away on retry: say so, so an admin can fix the Cloudinary settings.
+    if (/disabled|invalid api_key|api_secret|cloud_name|must supply/i.test(reason)) {
+      return fail(res, 503, "Image storage (Cloudinary) is not available: the account is disabled or its keys are wrong. Ask an admin to update the Cloudinary settings on the server.");
+    }
     return fail(res, 502, "The file could not be uploaded. Please try again.");
   }
 });

@@ -119,3 +119,32 @@ test('wedding card parent is not editable here', async () => {
   expect((await request(app).get('/w')).status).toBe(409);
   expect((await request(app).put('/w').send(form())).status).toBe(409);
 });
+
+describe('image uploads', () => {
+  const mockUploadStream = jest.fn();
+  beforeAll(() => {
+    jest.doMock('../../src/utils/cloudinary', () => ({ uploader: { upload_stream: mockUploadStream } }));
+  });
+  const failWith = (message) => mockUploadStream.mockImplementation((_opts, cb) => ({ end: () => cb(Object.assign(new Error(message), { http_code: 401 })) }));
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+
+  test('a disabled Cloudinary account gives a clear 503, not a retry message', async () => {
+    failWith('cloud_name is disabled');
+    const res = await request(app).post('/uploads?purpose=display').attach('file', png, { filename: 'a.png', contentType: 'image/png' });
+    expect(res.status).toBe(503);
+    expect(res.body.message).toMatch(/Cloudinary/);
+  });
+
+  test('other upload errors stay a 502', async () => {
+    failWith('socket hang up');
+    const res = await request(app).post('/uploads?purpose=display').attach('file', png, { filename: 'a.png', contentType: 'image/png' });
+    expect(res.status).toBe(502);
+  });
+
+  test('a successful upload returns the image url', async () => {
+    mockUploadStream.mockImplementation((_opts, cb) => ({ end: () => cb(null, { secure_url: 'https://x/a.png', public_id: 'p1', format: 'png' }) }));
+    const res = await request(app).post('/uploads?purpose=display').attach('file', png, { filename: 'a.png', contentType: 'image/png' });
+    expect(res.status).toBe(201);
+    expect(res.body.result).toMatchObject({ url: 'https://x/a.png', publicId: 'p1' });
+  });
+});

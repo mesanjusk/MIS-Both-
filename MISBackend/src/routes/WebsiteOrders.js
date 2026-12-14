@@ -4,6 +4,7 @@ const {requireAdminOrOwner}=require('../middleware/authorize');
 const WebsiteOrder=require('../repositories/websiteOrder');
 const Orders=require('../repositories/order');
 const {verifySignedBody,normalizePayload}=require('../utils/websiteOrderWebhook');
+const logger=require('../utils/logger');
 
 const router=express.Router();
 // No session auth on the webhook itself: the HMAC over the ORIGINAL raw
@@ -34,6 +35,7 @@ router.post('/webhook',async(req,res)=>{
   }catch(e){
     // Another concurrent delivery may have inserted the same unique ref.
     if(e.code===11000)return res.status(200).json({accepted:true,duplicate:true});
+    logger.error({err:e?.message},'Website orders: webhook save failed');
     return res.status(503).json({message:'Website order could not be recorded; retry.'});
   }
 });
@@ -53,7 +55,10 @@ router.get('/',async(req,res)=>{
     ]);
     res.set('Cache-Control','no-store');
     res.json({result,total,page,limit,integrationConfigured:Boolean(process.env.MIS_WEB_ORDER_SECRET)});
-  }catch{res.status(503).json({message:'Website order inbox unavailable.'});}
+  }catch(e){
+    logger.error({err:e?.message},'Website orders: inbox load failed');
+    res.status(503).json({message:'Website order inbox unavailable.'});
+  }
 });
 
 router.patch('/:id',async(req,res)=>{
@@ -83,6 +88,9 @@ router.patch('/:id',async(req,res)=>{
     }else return res.status(400).json({message:'Unknown action.'});
     await order.save();
     res.json({result:order});
-  }catch{res.status(503).json({message:'Could not update website order.'});}
+  }catch(e){
+    logger.error({err:e?.message},'Website orders: update failed');
+    res.status(503).json({message:'Could not update website order.'});
+  }
 });
 module.exports=router;

@@ -65,8 +65,44 @@ router.post("/addItem", async (req, res) => {
   }
 });
 
-router.get("/GetItemList", async (_req, res) => {
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MAX_PAGE_SIZE = 100;
+
+// Paged list for screens that load more as the user scrolls:
+// ?page=1&limit=30&q=card returns { result, total, page, hasMore }.
+// Without ?limit the whole list is returned, as before.
+async function pagedItemList(query) {
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 30, 1), MAX_PAGE_SIZE);
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  const q = String(query.q || "").trim().slice(0, 100);
+  const filter = q
+    ? { $or: [{ Item_name: { $regex: escapeRegex(q), $options: "i" } }, { Item_group: { $regex: escapeRegex(q), $options: "i" } }] }
+    : {};
+  const [rows, total] = await Promise.all([
+    Items.find(filter).select("-weddingCardVariants").sort({ Item_name: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Items.countDocuments(filter),
+  ]);
+  // "Used" only needs checking for the names on this page.
+  const names = rows.map((r) => r.Item_name).filter(Boolean);
+  const [inOrders, inTransactions] = names.length
+    ? await Promise.all([
+      Order.distinct("Items.Item", { "Items.Item": { $in: names } }),
+      Transaction.distinct("Item", { Item: { $in: names } }),
+    ])
+    : [[], []];
+  const used = new Set([...inOrders, ...inTransactions]);
+  return {
+    success: true,
+    result: rows.map((r) => ({ ...r, isUsed: used.has(r.Item_name) })),
+    total,
+    page,
+    hasMore: page * limit < total,
+  };
+}
+
+router.get("/GetItemList", async (req, res) => {
   try {
+    if (req.query?.limit) return res.json(await pagedItemList(req.query));
     const [data, orders, transactions] = await Promise.all([
       Items.find({}).sort({ Item_name: 1 }),
       Order.find({}, "Items"),

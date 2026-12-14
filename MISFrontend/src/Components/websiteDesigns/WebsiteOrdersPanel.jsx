@@ -1,10 +1,13 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {
-  Alert,Box,Button,Chip,MenuItem,Paper,Stack,TextField,Typography
+  Alert,Box,Button,Chip,CircularProgress,MenuItem,Paper,Stack,TextField,Typography
 } from '@mui/material';
 import {useNavigate} from 'react-router-dom';
 import apiClient from '../../apiClient';
 import {ROUTES} from '../../constants/routes';
+import useInfiniteScroll from '../../hooks/useInfiniteScroll';
+
+const PAGE_SIZE=30;
 
 const money=paise=>'₹'+(Number(paise||0)/100).toLocaleString('en-IN');
 // Website order inbox, shown as a tab in the Workflow Design area.
@@ -16,17 +19,30 @@ export default function WebsiteOrdersPanel(){
   const [error,setError]=useState(''),[info,setInfo]=useState('');
   const [selected,setSelected]=useState(null),[orderNumber,setOrderNumber]=useState('');
   const [note,setNote]=useState('');
-  const load=useCallback(async()=>{
+  const request=useRef(0);
+  // Orders arrive a page at a time; the next page loads as the list is scrolled.
+  const loadPage=useCallback(async(next)=>{
+    const id=++request.current;
     setBusy(true);setError('');
     try{
-      const {data}=await apiClient.get('/api/web-orders',{params:{page,limit:30,status}});
-      setRows(Array.isArray(data.result)?data.result:[]);
+      const {data}=await apiClient.get('/api/web-orders',{params:{page:next,limit:PAGE_SIZE,status}});
+      if(id!==request.current)return;
+      const list=Array.isArray(data.result)?data.result:[];
+      setRows(prev=>{
+        if(next===1)return list;
+        const seen=new Set(prev.map(r=>r._id));
+        return [...prev,...list.filter(r=>!seen.has(r._id))];
+      });
+      setPage(next);
       setTotal(data.total||0);
       setConfigured(Boolean(data.integrationConfigured));
-    }catch(e){setError(e.response?.data?.message||'Website orders inbox is not yet available on the MIS backend.');}
-    finally{setBusy(false);}
-  },[page,status]);
+    }catch(e){if(id===request.current)setError(e.response?.data?.message||'Website orders inbox is not yet available on the MIS backend.');}
+    finally{if(id===request.current)setBusy(false);}
+  },[status]);
+  const load=useCallback(()=>loadPage(1),[loadPage]);
   useEffect(()=>{load();},[load]);
+  const hasMore=rows.length<total&&page*PAGE_SIZE<total;
+  const sentinelRef=useInfiniteScroll({hasMore,loading:busy,onLoadMore:()=>loadPage(page+1)});
   const choose=row=>{
     setSelected(row);setOrderNumber(row.linkedOrderNumber?String(row.linkedOrderNumber):'');
     setNote(row.internalNote||'');
@@ -66,14 +82,11 @@ export default function WebsiteOrdersPanel(){
     {info&&<Alert severity="success" sx={{mb:2}} onClose={()=>setInfo('')}>{info}</Alert>}
     <Stack direction="row" gap={1} mb={2} flexWrap="wrap" alignItems="center">
       <TextField size="small" select label="Review status" sx={{minWidth:180}} value={status}
-        onChange={e=>{setStatus(e.target.value);setPage(1);}}>
+        onChange={e=>setStatus(e.target.value)}>
         <MenuItem value="">All</MenuItem>
         {['new','reviewed','linked','dismissed'].map(s=><MenuItem value={s} key={s}>{s}</MenuItem>)}
       </TextField>
-      <Chip label={'Total '+total}/>
-      <Button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</Button>
-      <Typography variant="caption">Page {page}</Typography>
-      <Button disabled={page*30>=total} onClick={()=>setPage(p=>p+1)}>Next</Button>
+      <Chip label={'Showing '+rows.length+' of '+total}/>
     </Stack>
     <Stack spacing={1.2}>
       {rows.map(row=><Paper key={row._id} variant="outlined" sx={{p:2,borderRadius:2}}>
@@ -92,6 +105,9 @@ export default function WebsiteOrdersPanel(){
           </Stack>
         </Stack>
       </Paper>)}
+      {hasMore&&<Stack ref={sentinelRef} alignItems="center" sx={{py:2}} aria-label="Loading more website orders">
+        {busy&&<CircularProgress size={22}/>}
+      </Stack>}
       {!busy&&!rows.length&&<Paper sx={{p:3,borderRadius:2}}>
         <Typography color="text.secondary">No website orders in this view.</Typography>
       </Paper>}

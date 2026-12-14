@@ -54,6 +54,33 @@ describe('item master without BOM', () => {
     expect(row).not.toHaveProperty('bomCount');
   });
 
+  test('GetItemList pages results for load-on-scroll and searches on the server', async () => {
+    for (const name of ['Banner A', 'Banner B', 'Banner C', 'Sticker X', 'Sticker Y']) {
+      await request(app()).post('/api/items/addItem').send({ Item_name: name, Item_group: name.startsWith('Banner') ? 'Flex' : 'Labels' });
+    }
+
+    const first = await request(app()).get('/api/items/GetItemList').query({ page: 1, limit: 2 });
+    expect(first.status).toBe(200);
+    expect(first.body.result.map((i) => i.Item_name)).toEqual(['Banner A', 'Banner B']);
+    expect(first.body).toMatchObject({ total: 5, page: 1, hasMore: true });
+
+    const last = await request(app()).get('/api/items/GetItemList').query({ page: 3, limit: 2 });
+    expect(last.body.result.map((i) => i.Item_name)).toEqual(['Sticker Y']);
+    expect(last.body.hasMore).toBe(false);
+
+    const search = await request(app()).get('/api/items/GetItemList').query({ page: 1, limit: 10, q: 'labels' });
+    expect(search.body.result.map((i) => i.Item_name)).toEqual(['Sticker X', 'Sticker Y']);
+    expect(search.body.total).toBe(2);
+
+    const odd = await request(app()).get('/api/items/GetItemList').query({ page: 1, limit: 10, q: '(.*' });
+    expect(odd.status).toBe(200);
+    expect(odd.body.result).toEqual([]);
+
+    const all = await request(app()).get('/api/items/GetItemList');
+    expect(all.body.result).toHaveLength(5);
+    expect(all.body).not.toHaveProperty('hasMore');
+  });
+
   test('item update and fetch by id still work', async () => {
     const created = await request(app()).post('/api/items/addItem').send({ Item_name: 'Poster', Item_group: 'Print' });
     const id = created.body.result._id;

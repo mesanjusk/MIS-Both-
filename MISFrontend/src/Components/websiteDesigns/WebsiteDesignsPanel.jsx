@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
+import useInfiniteScroll from '../../hooks/useInfiniteScroll';
 
 // "Website Designs" tab of the Workflow Design area: many designs under one
 // MIS product. A design is not a new item: it keeps its own photos, editable
@@ -15,7 +16,7 @@ const field = 'rounded-xl border border-gray-300 px-3 py-2 text-sm';
 const thumb = url => (url && url.includes('/image/upload/') ? url.replace('/image/upload/', '/image/upload/c_fill,w_96,h_96,f_auto,q_auto/') : url);
 const message = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback;
 const STATUS = { published: ['Published', 'bg-green-100 text-green-800'], draft: ['Draft', 'bg-gray-100 text-gray-700'], hidden: ['Hidden', 'bg-amber-100 text-amber-800'] };
-const PAGE = 60;
+const PAGE = 30; // rows shown at first; more appear as the list is scrolled
 
 function Badge({ status }) {
   const [t, c] = STATUS[status] || STATUS.draft;
@@ -68,12 +69,16 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
   }, [products, q]);
 
   const rows = useMemo(() => data?.designs || [], [data]);
+  const listLength = itemUuid ? null : shownProducts.length;
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
     return rows.filter(r => (filter === 'all' || (filter === 'needs' && (r.needsPhotos ?? !r.photos)) || (filter === 'templates' && !r.templates) || r.status === filter) &&
       (!term || [r.name, r.code, r.weddingCode].some(v => String(v || '').toLowerCase().includes(term))));
   }, [rows, q, filter]);
   const needs = rows.filter(r => r.needsPhotos ?? !r.photos).length;
+  const total = listLength ?? shown.length;
+  const sentinelRef = useInfiniteScroll({ hasMore: limit < total, loading: state === 'loading', onLoadMore: () => setLimit(l => l + PAGE) });
+  const moreRow = limit < total && <p ref={sentinelRef} role="status" className="p-4 text-center text-sm text-gray-500">Loading more…</p>;
 
   if (open && itemUuid) {
     const card = open.startsWith('card:') ? open.split(':') : null;
@@ -114,10 +119,10 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
         <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
         {tabs}
         <p className="mb-4 text-sm text-gray-500">Pick a product, then add its designs. A new design does not create a new item: orders still use the product, and the design is written on the order line.</p>
-        <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => setQ(e.target.value)} className={field + ' mb-3 w-full'} />
+        <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} className={field + ' mb-3 w-full'} />
         {notice && <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{notice}</div>}
         <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white shadow-sm">
-          {shownProducts.map(p => (
+          {shownProducts.slice(0, limit).map(p => (
             <li key={p.itemUuid}>
               <button type="button" onClick={() => go({ item: p.itemUuid })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
                 <span>
@@ -132,6 +137,7 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
             </li>
           ))}
         </ul>
+        {moreRow}
         {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading products…</p>}
         {state === 'ready' && !shownProducts.length && <p className="p-6 text-center text-gray-500">No products match.</p>}
         {state === 'error' && <p className="p-6 text-center"><button type="button" className={btn} onClick={loadProducts}>Try again</button></p>}
@@ -182,7 +188,7 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
           );
         })}
       </div>
-      {shown.length > limit && <p className="p-4 text-center"><button type="button" className={btn} onClick={() => setLimit(limit + PAGE)}>Show more ({shown.length - limit} left)</button></p>}
+      {moreRow}
       {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading designs…</p>}
       {state === 'ready' && !shown.length && <p className="p-6 text-center text-gray-500">{rows.length ? 'No designs match.' : 'No designs yet. Add the first one.'}</p>}
       {state === 'error' && <p className="p-6 text-center"><button type="button" className={btn} onClick={loadDesigns}>Try again</button></p>}

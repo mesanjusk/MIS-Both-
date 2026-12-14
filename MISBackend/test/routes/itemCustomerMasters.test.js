@@ -64,6 +64,29 @@ describe('item master without BOM', () => {
     expect(got.body.result.Item_name).toBe('Poster A3');
     expect(got.body.result).not.toHaveProperty('bom');
   });
+
+  test('editing name/group keeps preferred vendors and staff; sending them replaces them', async () => {
+    const created = await request(app()).post('/api/items/addItem').send({
+      Item_name: 'Letterhead', Item_group: 'Print',
+      preferredVendorUuids: ['v-1'], preferredUserGroups: ['Designer'], preferredUserNames: ['Asha'],
+    });
+    const id = created.body.result._id;
+    await Items.updateOne({ _id: id }, { preferredVendorUuids: ['v-1'], preferredUserGroups: ['Designer'], preferredUserNames: ['Asha'] });
+
+    const upd = await request(app()).put(`/api/items/update/${id}`).send({ Item_name: 'Letterhead A4', Item_group: 'Print' });
+    expect(upd.status).toBe(200);
+    let saved = await Items.findById(id).lean();
+    expect(saved.Item_name).toBe('Letterhead A4');
+    expect(saved.preferredVendorUuids).toEqual(['v-1']);
+    expect(saved.preferredUserGroups).toEqual(['Designer']);
+    expect(saved.preferredUserNames).toEqual(['Asha']);
+
+    await request(app()).put(`/api/items/update/${id}`).send({ preferredVendorUuids: [] , preferredUserNames: ['Ravi'] });
+    saved = await Items.findById(id).lean();
+    expect(saved.preferredVendorUuids).toEqual([]);
+    expect(saved.preferredUserGroups).toEqual(['Designer']);
+    expect(saved.preferredUserNames).toEqual(['Ravi']);
+  });
 });
 
 describe('item groups, sub-groups and rate categories', () => {

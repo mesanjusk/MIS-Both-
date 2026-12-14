@@ -111,12 +111,12 @@ router.get('/:id', async (req, res) => {
 router.put('/update/:id', async (req, res) => {
   const { id } = req.params;
   const { weddingCardVariants: _protectedWeddingCardCatalogue, ...safeBody } = req.body || {};
-  const payload = {
-    ...safeBody,
-    preferredVendorUuids: normalizeArray(req.body?.preferredVendorUuids),
-    preferredUserGroups: normalizeArray(req.body?.preferredUserGroups),
-    preferredUserNames: normalizeArray(req.body?.preferredUserNames),
-  };
+  // Only touch the preferred* lists when the request sends them, so a partial
+  // edit (e.g. renaming an item) does not wipe the item's preferred vendors/staff.
+  const payload = { ...safeBody };
+  for (const key of ['preferredVendorUuids', 'preferredUserGroups', 'preferredUserNames']) {
+    if (Object.prototype.hasOwnProperty.call(safeBody, key)) payload[key] = normalizeArray(safeBody[key]);
+  }
   try {
     const existing = await Items.findById(id).select('Item_name weddingCardVariants').lean();
     if (existing?.weddingCardVariants?.length && safeBody.Item_name &&

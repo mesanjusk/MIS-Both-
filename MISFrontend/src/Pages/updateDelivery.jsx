@@ -12,6 +12,12 @@ import toast from "react-hot-toast";
 import normalizeWhatsAppNumber from "../utils/normalizeNumber";
 import { isSalesInvoiceTransaction } from "../utils/voucher";
 import { LoadingSpinner } from "../Components";
+import LinePriceChoices from "../Components/itemPrices/LinePriceChoices";
+import usePricedItems from "../Components/itemPrices/usePricedItems";
+import {
+  applyChoice, applyQuote, applyRateEdit, choicePayload, clearPricing, rateLocked,
+  releaseRate, restorePriceListRate, seedPricing,
+} from "../Components/itemPrices/linePricing";
 
 const InvoiceModal = lazy(() => import("../Components/InvoiceModal"));
 
@@ -24,6 +30,10 @@ const ciCompare = (a = "", b = "") =>
 const n2 = (v) => (Number.isFinite(+v) ? +v : 0);
 
 const memoryCache = { customers: null, items: null, ts: 0 };
+
+let lineSeq = 0;
+const newLineKey = () => `line-${++lineSeq}`;
+const emptyLine = (Remark = "") => ({ _key: newLineKey(), Item: "", Quantity: 0, Rate: 0, Amount: 0, Priority: "Normal", Remark });
 
 function readSessionCache() {
   try {
@@ -90,13 +100,16 @@ export default function UpdateDelivery({
 
   const [orderId, setOrderId] = useState("");
   const [Customer_uuid, setCustomer_uuid] = useState("");
-  const [items, setItems] = useState([
-    { Item: "", Quantity: 0, Rate: 0, Amount: 0, Priority: "Normal", Remark: "" },
-  ]);
+  const [items, setItems] = useState(() => [emptyLine()]);
   const [extraCharges, setExtraCharges] = useState([]);
   const [Customer_name, setCustomer_name] = useState("");
   const [customers, setCustomers] = useState([]);
   const [itemOptions, setItemOptions] = useState([]);
+  // Item name → Item_uuid, for items priced from "Options & prices".
+  const [itemUuidByName, setItemUuidByName] = useState({});
+  const pricedItems = usePricedItems();
+  // Sent back with every price; true only for admins (the server checks again).
+  const [canChangeRate, setCanChangeRate] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customerMap, setCustomerMap] = useState({});
@@ -148,6 +161,8 @@ export default function UpdateDelivery({
       const seeded =
         Array.isArray(order.Items) && order.Items.length
           ? order.Items.map((it) => ({
+              _key: newLineKey(),
+              ...seedPricing(it),
               Item: it.Item || "",
               Quantity: n2(it.Quantity),
               Rate: n2(it.Rate),
@@ -155,7 +170,7 @@ export default function UpdateDelivery({
               Priority: it.Priority || "Normal",
               Remark: it.Remark || fallbackRemark,
             }))
-          : [{ Item: "", Quantity: 0, Rate: 0, Amount: 0, Priority: "Normal", Remark: fallbackRemark }];
+          : [emptyLine(fallbackRemark)];
       setItems(seeded);
       setExtraCharges(Array.isArray(order.extraCharges) ? [...order.extraCharges] : []);
       setCustomer_name(order.Customer_name || "");
@@ -182,6 +197,9 @@ export default function UpdateDelivery({
           setCustomerMobile(found.Mobile_number);
         }
         setItemOptions(sortedItemNames);
+        const uuids = {};
+        for (const it of items) if (it?.Item_name && it?.Item_uuid) uuids[it.Item_name] = it.Item_uuid;
+        setItemUuidByName(uuids);
       })
       .catch((e) => {
         console.error(e);
@@ -207,11 +225,29 @@ export default function UpdateDelivery({
   const handleItemChange = (index, key, value) => {
     setItems((prev) => {
       const updated = [...prev];
-      if (key === "Quantity" || key === "Rate") updated[index][key] = n2(value);
-      else updated[index][key] = value;
-      updated[index].Amount = +(n2(updated[index].Quantity) * n2(updated[index].Rate)).toFixed(2);
+      let line = { ...updated[index] };
+      if (key === "Rate") {
+        updated[index] = applyRateEdit(line, value);
+        return updated;
+      }
+      if (key === "Item" && value !== line.Item) line = clearPricing(line);
+      if (key === "Quantity") {
+        line = releaseRate(line);
+        line.Quantity = n2(value);
+      } else line[key] = value;
+      line.Amount = +(n2(line.Quantity) * n2(line.Rate)).toFixed(2);
+      updated[index] = line;
       return updated;
     });
+  };
+
+  // Price-list updates arrive by line key, so deleting or sorting rows meanwhile is safe.
+  const patchLine = useCallback((lineKey, fn) => {
+    setItems((prev) => prev.map((l) => (l._key === lineKey ? fn(l) : l)));
+  }, []);
+  const pricedInfo = (name) => {
+    const uuid = itemUuidByName[name];
+    return uuid && pricedItems.get(uuid) ? { uuid, info: pricedItems.get(uuid) } : null;
   };
 
   const addNewItem = () => {
@@ -219,10 +255,7 @@ export default function UpdateDelivery({
       toast.error("Please complete existing item rows first");
       return;
     }
-    setItems((prev) => [
-      ...prev,
-      { Item: "", Quantity: 0, Rate: 0, Amount: 0, Priority: "Normal", Remark: "" },
-    ]);
+    setItems((prev) => [...prev, emptyLine()]);
   };
 
   const sortLinesAZ = () => {
@@ -269,14 +302,18 @@ export default function UpdateDelivery({
           return;
         }
 
-        const itemLines = items.map((i) => ({
-          Item: i.Item,
-          Quantity: n2(i.Quantity),
-          Rate: n2(i.Rate),
-          Amount: +(n2(i.Amount) || (n2(i.Quantity) * n2(i.Rate))).toFixed(2),
-          Priority: i.Priority || "Normal",
-          Remark: i.Remark || "",
-        }));
+        const itemLines = items.map((i) => {
+          const priceChoice = choicePayload(i, pricedInfo(i.Item));
+          return {
+            Item: i.Item,
+            Quantity: n2(i.Quantity),
+            Rate: n2(i.Rate),
+            Amount: +(n2(i.Amount) || (n2(i.Quantity) * n2(i.Rate))).toFixed(2),
+            Priority: i.Priority || "Normal",
+            Remark: i.Remark || "",
+            ...(priceChoice ? { priceChoice } : {}),
+          };
+        });
 
         const validCharges = extraCharges
           .filter((c) => c.label?.trim() && Number(c.amount) > 0)
@@ -491,8 +528,11 @@ export default function UpdateDelivery({
               )}
             </div>
 
-            {items.map((item, index) => (
-              <div key={index} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
+            {items.map((item, index) => {
+              const priced = pricedInfo(item.Item);
+              const locked = rateLocked(item, canChangeRate);
+              return (
+              <div key={item._key || index} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
                 <Select
                   className="md:col-span-2"
                   options={selectOptions}
@@ -513,9 +553,12 @@ export default function UpdateDelivery({
                 <input
                   type="number"
                   placeholder="Rate"
+                  aria-label="Rate"
                   value={item.Rate || ""}
                   onChange={(e) => handleItemChange(index, "Rate", e.target.value)}
-                  className="border p-2 rounded"
+                  readOnly={locked}
+                  title={locked ? "Rate from the item's price list. Only admins can change it." : undefined}
+                  className={`border p-2 rounded ${locked ? "bg-gray-100 text-gray-600" : ""}`}
                 />
 
                 <div className="border p-2 bg-gray-100 rounded text-gray-700 font-semibold">
@@ -532,6 +575,35 @@ export default function UpdateDelivery({
                   🗑
                 </button>
 
+                {priced && (
+                  <div className="md:col-span-6">
+                    <LinePriceChoices
+                      itemUuid={priced.uuid}
+                      info={priced.info}
+                      qty={item.Quantity}
+                      choice={item.priceChoice}
+                      onChoice={(choice) => patchLine(item._key, (l) => applyChoice(l, choice))}
+                      onQuote={(q, extra) => {
+                        if (typeof extra?.canChangeRate === "boolean" && (q || extra.message)) setCanChangeRate(extra.canChangeRate);
+                        patchLine(item._key, (l) => applyQuote(l, q, extra));
+                      }}
+                    />
+                    {item.rateEdited && item.quoted && (
+                      <div className="mt-1 flex items-center gap-2 text-xs text-amber-700" role="note">
+                        <span>{`Rate changed by hand · price list gives ₹${Number(item.quoted.amount).toLocaleString("en-IN")}`}</span>
+                        {canChangeRate && (
+                          <button type="button" className="underline" onClick={() => patchLine(item._key, restorePriceListRate)}>
+                            Use price list
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {item.noPrice && (
+                      <p className="mt-1 text-xs text-gray-600">Not in the price list: type the rate.</p>
+                    )}
+                  </div>
+                )}
+
                 <input
                   type="text"
                   placeholder="Remark (this line)"
@@ -540,7 +612,8 @@ export default function UpdateDelivery({
                   className="md:col-span-6 border p-2 rounded"
                 />
               </div>
-            ))}
+              );
+            })}
 
             <div className="flex gap-2">
               <button

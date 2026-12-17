@@ -85,6 +85,9 @@ const itemSchema = new mongoose.Schema(
     Amount: { type: Number, required: true },
     Priority: { type: String, default: "Normal" },
     Remark: { type: String, default: "" },
+    // Options picked from the item's "Options & prices" table and the rate the
+    // price list gave (see services/linePriceCheck.js). Absent on older lines.
+    priceChoice: { type: mongoose.Schema.Types.Mixed, default: undefined },
   },
   { _id: true }
 );

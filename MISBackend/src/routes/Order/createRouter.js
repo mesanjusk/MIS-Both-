@@ -16,6 +16,7 @@ const { buildDefaultDueDate } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { requirePermission } = require("../../middleware/requirePermission");
 const { norm, toDate, normalizeItems, normalizeSteps } = require("../../utils/orderHelpers");
+const { checkLinePrices, isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
 const {
   DEFAULT_ORDER_ASSIGNEE,
   resolveAssignableUser,
@@ -97,7 +98,10 @@ router.post("/addOrder", requirePermission("canCreateOrders"), async (req, res) 
     const normalizedOrderNote = norm(
       orderNote || req.body?.Remark || req.body?.remark || req.body?.note || req.body?.comments || req.body?.description
     );
-    const lineItems = normalizeItems(Items);
+    const lineItems = await checkLinePrices(normalizeItems(Items), {
+      admin: isPriceAdmin(req),
+      user: req.user?.userName || req.user?.User_name || "",
+    });
     const { enrichedItems, workRows } = await enrichOrderItemsAndBuildWorkRows(lineItems, effectiveDueDate);
 
     const topRemark = normalizedOrderNote;
@@ -261,6 +265,7 @@ router.post("/addOrder", requirePermission("canCreateOrders"), async (req, res) 
       warning: driveWarning,
     });
   } catch (error) {
+    if (error instanceof LinePriceError) return res.status(error.statusCode).json({ success: false, message: error.message });
     logger.error("Error saving order:", error);
     return res.status(500).json({ success: false, message: "Failed to add order", error: error.message });
   }

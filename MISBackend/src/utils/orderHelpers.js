@@ -51,6 +51,25 @@ function parseStatusPayload(req) {
   };
 }
 
+// The options picked from an item's "Options & prices" table (size, GSM…).
+// Only what the browser chose is kept here; the server fills in the quoted
+// rate (services/linePriceCheck.js).
+function normalizePriceChoice(choice) {
+  if (!choice || typeof choice !== "object" || Array.isArray(choice)) return null;
+  const raw = choice.values && typeof choice.values === "object" && !Array.isArray(choice.values) ? choice.values : {};
+  const values = {};
+  for (const [k, v] of Object.entries(raw).slice(0, 20)) {
+    const key = String(k).trim().slice(0, 40);
+    const val = String(v ?? "").trim().slice(0, 120);
+    if (key && val && !key.startsWith("$") && !key.includes(".")) values[key] = val;
+  }
+  const out = { values };
+  const w = Number(choice.width), h = Number(choice.height);
+  if (w > 0 && w < 100000) out.width = w;
+  if (h > 0 && h < 100000) out.height = h;
+  return out;
+}
+
 function normalizeItems(items) {
   if (!Array.isArray(items)) return [];
   return items
@@ -67,6 +86,7 @@ function normalizeItems(items) {
         Amount: amt,
         Priority: String(it.Priority ?? it.priority ?? "Normal"),
         Remark: String(it.Remark ?? it.remark ?? it.remarks ?? it.comment ?? it.note ?? ""),
+        ...(normalizePriceChoice(it.priceChoice) ? { priceChoice: normalizePriceChoice(it.priceChoice) } : {}),
       };
     })
     .filter((it) => it.Item);
@@ -110,5 +130,5 @@ function mapVendorJobType(value = "") {
 
 module.exports = {
   isProd, norm, normLower, escapeRegex, toDate, toBool, toSafeNumber,
-  idToFilter, parseStatusPayload, normalizeItems, normalizeSteps, mapVendorJobType,
+  idToFilter, parseStatusPayload, normalizeItems, normalizePriceChoice, normalizeSteps, mapVendorJobType,
 };

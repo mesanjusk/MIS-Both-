@@ -10,6 +10,8 @@ const { requireAdminOrOwner } = require("../../middleware/authorize");
 const { tierFor } = require("../../utils/roleHierarchy");
 const { requirePermission } = require("../../middleware/requirePermission");
 const { norm, toDate, idToFilter, normalizeItems, normalizeSteps } = require("../../utils/orderHelpers");
+const { checkLinePrices, isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
+const priceCtx = (req, previous = []) => ({ admin: isPriceAdmin(req), user: req.user?.userName || req.user?.User_name || "", previous });
 const {
   resolveOfficeAssignee,
   normalizeVendorAssignments,
@@ -105,7 +107,7 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), async (req, r
 
 
     if (Items) {
-      const incomingItems = normalizeItems(Items);
+      const incomingItems = await checkLinePrices(normalizeItems(Items), priceCtx(req, order.Items));
       const { enrichedItems, workRows } = await enrichOrderItemsAndBuildWorkRows(incomingItems, order.dueDate || null);
       order.Items = enrichedItems;
       order.workRows = workRows;
@@ -222,6 +224,7 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), async (req, r
     const refreshed = await Orders.findById(saved._id).lean();
     return res.json({ success: true, result: refreshed, vendorJobs, message: "Order updated successfully" });
   } catch (err) {
+    if (err instanceof LinePriceError) return res.status(err.statusCode).json({ success: false, message: err.message });
     logger.error("Update error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
@@ -234,18 +237,21 @@ router.put("/updateDelivery/:id", async (req, res) => {
   try {
     const isObjectId = mongoose.isValidObjectId(id);
     const filter = isObjectId ? { _id: id } : { Order_uuid: id };
-    const incoming = normalizeItems(Items || []);
+    const normalized = normalizeItems(Items || []);
     const hasCharges = Array.isArray(extraCharges);
-    if (!Customer_uuid && incoming.length === 0 && !invoiceTxnUuid && !hasCharges) {
+    if (!Customer_uuid && normalized.length === 0 && !invoiceTxnUuid && !hasCharges) {
       return res.status(400).json({ success: false, message: "Nothing to update" });
     }
+    let prior = null;
     if (!canEditBills(req)) {
-      const prior = await Orders.findOne(filter).lean();
+      prior = await Orders.findOne(filter).lean();
       if (!prior) return res.status(404).json({ success: false, message: "Order not found" });
       if (hasBill(prior)) {
         return res.status(403).json({ success: false, message: "Only admins and owners can edit existing bill details." });
       }
     }
+    if (normalized.length && !prior) prior = await Orders.findOne(filter).select("Items").lean();
+    const incoming = await checkLinePrices(normalized, priceCtx(req, prior?.Items || []));
     const update = {};
     const setFields = {};
     if (Customer_uuid) setFields.Customer_uuid = Customer_uuid;
@@ -266,6 +272,7 @@ router.put("/updateDelivery/:id", async (req, res) => {
     const refreshed = await Orders.findOne(filter).lean();
     return res.status(200).json({ success: true, message: "Order updated successfully", result: refreshed });
   } catch (error) {
+    if (error instanceof LinePriceError) return res.status(error.statusCode).json({ success: false, message: error.message });
     logger.error("Error updating order:", error);
     res.status(500).json({ success: false, message: "Error updating order", error: error.message });
   }

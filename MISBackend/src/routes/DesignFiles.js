@@ -81,6 +81,8 @@ const DesignIntake = require('../services/designIntakeService');
 const ClientFolders = require('../services/driveClientFolderService');
 const { confirmationUuid, selectExistingOrder } = require('../services/designConfirmationIdentity');
 const WorkflowCustomer = require('../services/workflowCustomerAccountService');
+const { checkLinePrices, isPriceAdmin } = require('../services/linePriceCheck');
+const { normalizePriceChoice } = require('../utils/orderHelpers');
 router.post('/customer-account', canManageDesignFiles, requirePermission('canEditOrders'), async (req, res, next) => {
   try {
     const { orderId, fileId, customerUuid } = req.body || {};
@@ -1520,6 +1522,28 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     } else if (WorkflowCustomer.hasPostedBill(intakeOrder) || await Transaction.exists(WorkflowCustomer.ledgerFilter(intakeOrder))) {
       return res.status(409).json({ success: false, message: 'This draft already has customer accounting entries. Ask Accounts to verify them before confirmation.' });
     }
+    // Order.Items — the same shape the delivery report's invoice writes, so
+    // a detailed order confirmed here already reads as invoiced there
+    // instead of asking for the sale to be entered a second time. Lines picked
+    // from an item's "Options & prices" get the price list's rate, the same
+    // check billing and new orders run; it runs before a number is taken.
+    const itemLines = isDetailed ? await checkLinePrices(items.map((it) => {
+      const priceChoice = normalizePriceChoice(it?.priceChoice);
+      return {
+        Item: it.itemName || it.Item_name || '',
+        Item_uuid: it.Item_uuid || '',
+        Quantity: Number(it.qty || 1),
+        Rate: Number(it.rate || 0),
+        Amount: Number(it.amount || 0),
+        Priority: 'Normal',
+        Remark: it.remark || '',
+        ...(priceChoice ? { priceChoice } : {}),
+      };
+    }), {
+      admin: isPriceAdmin(req),
+      user: req.user?.userName || '',
+      previous: intakeOrder?.Items || [],
+    }) : [];
     const orderNum = intakeOrder ? intakeOrder.Order_Number : await nextOrderNumber();
     const orderUuid = intakeOrder ? intakeOrder.Order_uuid : confirmationUuid(fileId);
     const noteText = isDetailed ? '' : (itemDetails || '');
@@ -1538,18 +1562,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
       driveFile: { ...driveFileRef(fileId, actual.name), status: 'created', folderId: actual.parents[0] },
     };
     if (isDetailed) {
-      // Order.Items — the same shape the delivery report's invoice writes, so
-      // a detailed order confirmed here already reads as invoiced there
-      // instead of asking for the sale to be entered a second time.
-      orderDoc.Items = items.map((it) => ({
-        Item: it.itemName || it.Item_name || '',
-        Item_uuid: it.Item_uuid || '',
-        Quantity: Number(it.qty || 1),
-        Rate: Number(it.rate || 0),
-        Amount: Number(it.amount || 0),
-        Priority: 'Normal',
-        Remark: it.remark || '',
-      }));
+      orderDoc.Items = itemLines; // built and price-checked above
       // Freight, packing and the like arrive as their own lines so they show
       // on the order exactly as they were entered.
       (Array.isArray(extraCharges) ? extraCharges : [])

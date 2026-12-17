@@ -44,6 +44,12 @@ beforeEach(() => {
       const q = quote(table, body);
       return q.error ? reply(400, { message: q.error }) : reply(200, { success: true, result: q });
     }
+    if (config.url === '/api/item-prices/check') return reply(200, { success: true, result: { errors: normalizeTable(body).errors } });
+    if (config.url === '/api/items/addItem') return reply(201, { success: true, result: { Item_uuid: 'new1', Item_name: body.Item_name } });
+    if (config.url === '/api/item-prices/for-item/new1' && config.method === 'put') {
+      const { errors } = normalizeTable(body);
+      return errors.length ? reply(400, { message: errors[0], errors }) : reply(201, { success: true, result: body });
+    }
     if (config.url === '/api/item-prices/for-item/art' && config.method === 'put') {
       const { errors, table: t } = normalizeTable(body);
       if (errors.length) return reply(400, { message: errors[0], errors });
@@ -94,5 +100,34 @@ describe('Options & prices on Edit Item', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add row' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save options & prices' }));
     expect(await within(dialog).findByText(/Row 1: Size is empty\./)).toBeTruthy();
+  });
+});
+
+describe('Options & prices on Add Item', () => {
+  test('kept on screen, then saved for the new item once Save Item creates it', async () => {
+    render(<ItemPricesButton newItem={{ Item_name: 'Art Card', itemType: 'finished_item' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /Options & prices/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Pasted rows'), { target: { value: PASTE } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read pasted rows' }));
+    await within(dialog).findByText(/4 rows read/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText(/4 price rows .* saved with the item/)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'put')).toBe(false);
+
+    // The Add Item screen's own save creates the item; the prices follow.
+    await api.post('/api/items/addItem', { Item_name: 'Art Card' });
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/item-prices/for-item/new1')).toBeTruthy());
+    const put = calls.find((c) => c.url === '/api/item-prices/for-item/new1');
+    expect(put.body).toMatchObject({ mode: 'pack', expectedRevision: 0 });
+    expect(put.body.rows).toHaveLength(4);
+  });
+
+  test('not offered for raw materials or Wedding Card', () => {
+    const { rerender } = render(<ItemPricesButton newItem={{ Item_name: 'Ink', itemType: 'raw_material' }} />);
+    expect(screen.queryByRole('button', { name: /Options & prices/ })).toBeNull();
+    rerender(<ItemPricesButton newItem={{ Item_name: 'Wedding Card', itemType: 'finished_item' }} />);
+    expect(screen.queryByRole('button', { name: /Options & prices/ })).toBeNull();
   });
 });

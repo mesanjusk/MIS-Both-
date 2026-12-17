@@ -112,3 +112,16 @@ test('parse reads an Excel paste', async () => {
   expect(res.body.result.table.rows).toHaveLength(2);
   expect(res.body.result.report.options.map((o) => o.name)).toEqual(['Size', 'GSM']);
 });
+
+test('check reports problems without saving, admins only', async () => {
+  let res = await request(app).post('/check').send({ ...body, rows: [{ values: { size: '8 X 10' }, qty: 1000, rate: 0 }] });
+  expect(res.status).toBe(200);
+  expect(res.body.result.errors.length).toBeGreaterThan(0);
+  res = await request(app).post('/check').send(body);
+  expect(res.body.result).toEqual({ errors: [], rowCount: 2 });
+  expect(mockTables.create).not.toHaveBeenCalled();
+  expect(mockTables.findOneAndUpdate).not.toHaveBeenCalled();
+  mockRole = 'office user';
+  res = await request(app).post('/check').send(body);
+  expect(res.status).toBe(403);
+});

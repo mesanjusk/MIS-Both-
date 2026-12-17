@@ -15,6 +15,7 @@ import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import WebsiteDetailsButton from '../Components/websiteDetails/WebsiteDetailsButton';
+import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
 const ITEM_TYPES = [
   { value: 'finished_item', label: 'Finished Item' },
@@ -171,6 +172,7 @@ export default function AddItem() {
             <FormControlLabel control={<Checkbox checked={form.stockTracked} onChange={(e) => setField('stockTracked', e.target.checked)} />} label="Track stock / inventory for this item" />
             <TextField label="Description" value={form.description} onChange={(e) => setField('description', e.target.value)} size="small" fullWidth multiline minRows={2} sx={compactFieldSx} />
             <WebsiteDetailsButton newItem={form} />
+            <ItemPricesButton newItem={form} />
           </Stack>
         </Paper>
 

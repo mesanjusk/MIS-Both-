@@ -120,6 +120,12 @@ router.put("/for-item/:itemUuid", requireAdmin, async (req, res) => {
   }
 });
 
+// ---- check without saving (Add Item: the item does not exist yet) -------------------
+router.post("/check", requireAdmin, (req, res) => {
+  const { errors, table } = normalizeTable(req.body || {});
+  return res.json({ success: true, result: { errors, rowCount: table?.rows?.length || 0 } });
+});
+
 // ---- Excel paste --------------------------------------------------------------------
 router.post("/parse", requireAdmin, (req, res) => {
   const pasted = String(req.body?.text || "");

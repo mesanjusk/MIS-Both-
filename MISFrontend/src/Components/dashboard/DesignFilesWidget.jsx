@@ -47,6 +47,7 @@ import {
 } from '@mui/material';
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
 import FolderRoundedIcon from '@mui/icons-material/FolderRounded';
+import AccountCircleRoundedIcon from '@mui/icons-material/AccountCircleRounded';
 import NavigateNextRoundedIcon from '@mui/icons-material/NavigateNextRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
@@ -816,6 +817,40 @@ function MasterFieldAdd({ label, onClick, disabled }) {
 }
 
 // ─── Confirm Final Dialog ─────────────────────────────────────────────────────
+/**
+ * The Google account MIS saves design files to. Shown so staff can sign the
+ * Google Drive app on their computer in with the same account.
+ */
+export function DriveAccountChip() {
+  const [status, setStatus] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    axios.get('/api/google-drive/status', { cache: false })
+      .then((res) => { if (alive) setStatus(res.data || null); })
+      .catch(() => { if (alive) setStatus(null); });
+    return () => { alive = false; };
+  }, []);
+  if (!status?.connected) return null;
+  const email = status.email || '';
+  const label = email ? `Drive: ${email}` : 'Drive: account not recorded';
+  const tip = email
+    ? `MIS saves design files to the Google account ${email}. To see them on your computer, sign in to the Google Drive app with this same account.`
+    : 'MIS is connected to Google Drive, but the account email was not recorded. Reconnect Google Drive once to record it.';
+  return (
+    <Tooltip title={tip}>
+      <Chip
+        icon={<AccountCircleRoundedIcon sx={{ fontSize: '15px !important' }} />}
+        label={label}
+        size="small"
+        variant="outlined"
+        data-testid="drive-account"
+        onClick={email && navigator.clipboard ? () => navigator.clipboard.writeText(email).catch(() => {}) : undefined}
+        sx={{ fontSize: 11, height: 22, maxWidth: 260, '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' } }}
+      />
+    </Tooltip>
+  );
+}
+
 // Confirm-final rows keep their own field names (itemName, qty, rate, amount,
 // remark); the shared price-list helpers work on order lines (Quantity, Rate,
 // Amount, Remark), so each change goes through these two adapters.
@@ -3417,6 +3452,8 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         })}
 
         <Box sx={{ flex: 1 }} />
+
+        {!isWebTab && <DriveAccountChip />}
 
         {/* Create Temp Orders */}
         {!isWebTab && activeTab !== 'archive' && unmatchedInView.length > 0 && (

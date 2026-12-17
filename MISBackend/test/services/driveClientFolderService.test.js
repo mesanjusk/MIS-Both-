@@ -198,3 +198,25 @@ test('after Confirm Final: links 1 Month files only once switched on', async () 
   const skipped = await Service.syncConfirmedFile({ fileId: working });
   expect(skipped.scanned + skipped.shortcutsCreated).toBe(0);
 });
+
+test('when Drive hides the parent of 1 Month: preview still works, and a pasted folder link is used', async () => {
+  const tree = buildTree();
+  mockFake.items.get('archive').parents = []; // 1 Month shared on its own
+  await customer('c-1', 'Ramesh');
+  await order(153, 'c-1');
+  mockFake.add({ name: '153 - Ramesh - Card.cdr', parents: [tree.final] });
+
+  const preview = await Service.runSweep({ dryRun: true });
+  expect(preview.clientsFolder.needsLocation).toBe(true);
+  expect(preview).toMatchObject({ matched: 1, shortcutsCreated: 1 });
+  await expect(Service.runSweep({ dryRun: false })).rejects.toThrow(/paste its link/);
+
+  const mine = mockFake.add({ id: 'myClientsFolder1', name: 'My Clients', mimeType: FOLDER });
+  expect(Service.folderIdFromLink('https://drive.google.com/drive/folders/myClientsFolder1?usp=sharing')).toBe(mine);
+  await expect(Service.setClientsFolder('https://drive.google.com/drive/folders/archive')).rejects.toThrow();
+  await Service.setClientsFolder(`https://drive.google.com/drive/folders/${mine}`);
+
+  const report = await Service.runSweep({ dryRun: false });
+  expect(report.shortcutsCreated).toBe(1);
+  expect(shortcutsIn(folderNamed(mine, 'Ramesh').id)).toHaveLength(1);
+});

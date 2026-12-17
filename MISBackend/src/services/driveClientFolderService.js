@@ -150,6 +150,58 @@ async function isLive(drive, fileId) {
 
 const escapeQuery = (value) => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
+const NEEDS_LOCATION_MESSAGE = 'Drive does not show which folder holds 1 Month to this Google account. '
+  + 'Create a folder named "3 Clients" in Drive where you want it and paste its link in Customer folders.';
+
+/** The folder that holds 1 Month, else the one that holds 0 Today (both normally sit in "Daily Work"). */
+async function findParentFolder(drive) {
+  for (const id of [process.env.DRIVE_ARCHIVE_FOLDER_ID, process.env.DRIVE_DAILY_FOLDER_ID]) {
+    if (!id) continue;
+    try {
+      const { data } = await withRetry(() => drive.files.get({ fileId: id, fields: 'id,parents', supportsAllDrives: true }));
+      if (data?.parents?.[0]) return data.parents[0];
+    } catch (err) {
+      logger.warn({ err: err?.message }, '[client-folders] could not read a folder parent');
+    }
+  }
+  return null;
+}
+
+/** Folder ID from a Drive link ("…/folders/<id>?usp=…", "…open?id=<id>") or a bare ID. */
+function folderIdFromLink(value = '') {
+  const text = String(value).trim();
+  const match = text.match(/\/folders\/([A-Za-z0-9_-]{10,})/) || text.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (match) return match[1];
+  return /^[A-Za-z0-9_-]{10,}$/.test(text) ? text : null;
+}
+
+/** Saves the "3 Clients" folder an admin picked by pasting its Drive link. */
+async function setClientsFolder(link) {
+  const id = folderIdFromLink(link);
+  if (!id) throw Object.assign(new Error('Paste the link of a Google Drive folder'), { statusCode: 400 });
+  if (id === process.env.DRIVE_ARCHIVE_FOLDER_ID || id === process.env.DRIVE_DAILY_FOLDER_ID) {
+    throw Object.assign(new Error('Pick a separate folder, not 1 Month or 0 Today themselves'), { statusCode: 400 });
+  }
+  const drive = await getAuthorizedDriveClient();
+  let data;
+  try {
+    ({ data } = await withRetry(() => drive.files.get({ fileId: id, fields: 'id,name,mimeType,trashed,capabilities(canAddChildren)', supportsAllDrives: true })));
+  } catch (err) {
+    if (Number(err?.status || err?.response?.status || err?.code) === 404) {
+      throw Object.assign(new Error('The Google account connected to MIS cannot open that folder. Share it with that account first.'), { statusCode: 400 });
+    }
+    throw err;
+  }
+  if (!data || data.trashed || data.mimeType !== FOLDER_MIME) {
+    throw Object.assign(new Error('That link is not a folder (or it is in the bin)'), { statusCode: 400 });
+  }
+  if (data.capabilities && data.capabilities.canAddChildren === false) {
+    throw Object.assign(new Error('The Google account connected to MIS can view that folder but not add to it. Give it edit access.'), { statusCode: 400 });
+  }
+  await saveState({ clientsFolderId: data.id, clientsFolderName: data.name });
+  return { id: data.id, name: data.name };
+}
+
 /**
  * The "3 Clients" folder: DRIVE_CLIENTS_FOLDER_ID if set, else the one saved
  * from an earlier run, else a folder of that name beside 1 Month (created
@@ -161,11 +213,14 @@ async function resolveClientsRoot(drive, { apply }) {
   if (state.clientsFolderId && await isLive(drive, state.clientsFolderId)) {
     return { id: state.clientsFolderId, created: false };
   }
-  const archiveId = process.env.DRIVE_ARCHIVE_FOLDER_ID;
-  if (!archiveId) throw new Error('DRIVE_ARCHIVE_FOLDER_ID (the 1 Month folder) is not configured');
-  const { data: archive } = await withRetry(() => drive.files.get({ fileId: archiveId, fields: 'id,parents', supportsAllDrives: true }));
-  const parentId = archive?.parents?.[0];
-  if (!parentId) throw new Error('Could not find the folder that holds 1 Month');
+  if (!process.env.DRIVE_ARCHIVE_FOLDER_ID) throw new Error('DRIVE_ARCHIVE_FOLDER_ID (the 1 Month folder) is not configured');
+  const parentId = await findParentFolder(drive);
+  if (!parentId) {
+    // Drive does not show the parent of a folder that was shared on its own,
+    // or of a shared drive's top folder. A preview still reports the rest.
+    if (!apply) return { id: null, created: false, needsLocation: true };
+    throw new Error(NEEDS_LOCATION_MESSAGE);
+  }
   const existing = await listChildren(drive, parentId,
     ` and mimeType = '${FOLDER_MIME}' and name = '${escapeQuery(CLIENTS_FOLDER_NAME)}'`);
   if (existing.length) {
@@ -526,7 +581,7 @@ async function runSweep({ dryRun = true, actor = 'system' } = {}) {
   return {
     dryRun,
     actor,
-    clientsFolder: { id: root.id, name: CLIENTS_FOLDER_NAME, created: root.created, wouldCreate: Boolean(root.wouldCreate) },
+    clientsFolder: { id: root.id, name: CLIENTS_FOLDER_NAME, created: root.created, wouldCreate: Boolean(root.wouldCreate), needsLocation: Boolean(root.needsLocation) },
     ...ctx.counts,
     ...report,
   };
@@ -560,6 +615,8 @@ async function status() {
     enabled: Boolean(state.enabled),
     configured: Boolean(process.env.DRIVE_ARCHIVE_FOLDER_ID),
     clientsFolderId: process.env.DRIVE_CLIENTS_FOLDER_ID || state.clientsFolderId || null,
+    clientsFolderName: process.env.DRIVE_CLIENTS_FOLDER_ID ? null : state.clientsFolderName || null,
+    clientsFolderFixed: Boolean(process.env.DRIVE_CLIENTS_FOLDER_ID),
     running: Boolean(running),
     lastRun: state.lastRun || null,
     lastAutoSweepAt: state.lastAutoSweepAt || null,
@@ -641,6 +698,8 @@ module.exports = {
   runSweep,
   status,
   setEnabled,
+  setClientsFolder,
+  folderIdFromLink,
   // exported for tests
   orderNumberOf,
   customerHintOf,

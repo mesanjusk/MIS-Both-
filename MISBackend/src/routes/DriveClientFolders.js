@@ -8,6 +8,7 @@
  *   POST /run  {dryRun}   — start a full run in the background; dryRun
  *                           (default true) only reports what would change.
  *                           A real run is also the one-time run for old data.
+ *   PUT  /folder  {link}  — use this Drive folder as "3 Clients" (paste its link)
  *   PUT  /enabled {enabled} — switch the automatic part on or off (shortcuts
  *                           after Confirm Final + a sweep every 3 hours)
  */
@@ -43,6 +44,16 @@ router.post('/run', async (req, res) => {
   } catch (err) {
     logger.error({ err: err?.message }, 'client-folders run failed to start');
     return res.status(500).json({ success: false, message: err?.message || 'Could not start' });
+  }
+});
+
+router.put('/folder', async (req, res) => {
+  try {
+    await ClientFolders.setClientsFolder(req.body?.link);
+    res.json({ success: true, result: await ClientFolders.status() });
+  } catch (err) {
+    if (err.statusCode !== 400) logger.error({ err: err?.message }, 'client-folders set folder failed');
+    res.status(err.statusCode || 500).json({ success: false, message: err?.message || 'Could not save the folder' });
   }
 });
 

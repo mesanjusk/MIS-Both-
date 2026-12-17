@@ -13,6 +13,7 @@ import {
   LinearProgress,
   Stack,
   Switch,
+  TextField,
   Table,
   TableBody,
   TableCell,
@@ -43,6 +44,8 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [folderLink, setFolderLink] = useState('');
+  const [savingFolder, setSavingFolder] = useState(false);
   const pollRef = useRef(null);
   const wasRunning = useRef(false);
 
@@ -87,6 +90,21 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
     }
   };
 
+  const saveFolder = async () => {
+    setSavingFolder(true);
+    setError('');
+    try {
+      const { data } = await axios.put('/api/drive-client-folders/folder', { link: folderLink });
+      setStatus(data.result);
+      setFolderLink('');
+      onSuccess(`Using "${data.result.clientsFolderName || '3 Clients'}" for customer folders`, 'success');
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Could not save the folder');
+    } finally {
+      setSavingFolder(false);
+    }
+  };
+
   const toggle = async (enabled) => {
     setError('');
     try {
@@ -122,6 +140,34 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
         )}
         {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
 
+        <Box sx={{ mb: 1.5, p: 1, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+          <Typography variant="body2" sx={{ mb: 0.75 }}>
+            <strong>3 Clients folder:</strong>{' '}
+            {status?.clientsFolderId
+              ? (
+                <a href={`https://drive.google.com/drive/folders/${status.clientsFolderId}`} target="_blank" rel="noreferrer">
+                  {status.clientsFolderName || 'open in Drive'}
+                </a>
+              )
+              : 'not chosen yet — it is created next to 1 Month on the first run, or paste a folder link below'}
+          </Typography>
+          {!status?.clientsFolderFixed && (
+            <Stack direction="row" spacing={1}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder="Paste a Google Drive folder link to use it as 3 Clients"
+                value={folderLink}
+                onChange={(e) => setFolderLink(e.target.value)}
+                inputProps={{ style: { fontSize: 12 } }}
+              />
+              <Button size="small" variant="outlined" onClick={saveFolder} disabled={!folderLink.trim() || savingFolder || running}>
+                Use folder
+              </Button>
+            </Stack>
+          )}
+        </Box>
+
         <FormControlLabel
           sx={{ mb: 1 }}
           control={<Switch size="small" checked={Boolean(status?.enabled)} onChange={(e) => toggle(e.target.checked)} disabled={!status} />}
@@ -150,7 +196,7 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
           </Box>
         )}
 
-        {last?.status === 'failed' && <Alert severity="error" sx={{ mb: 1.5 }}>Last run failed: {last.error}</Alert>}
+        {last?.status === 'failed' && !running && <Alert severity="error" sx={{ mb: 1.5 }}>Last run failed: {last.error}</Alert>}
 
         {report && !running && (
           <>
@@ -175,6 +221,15 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
               {report.unmatched > 0 && <Chip size="small" color="warning" label={`${report.unmatched} without a customer`} />}
               {report.failed > 0 && <Chip size="small" color="error" label={`${report.failed} failed`} />}
             </Stack>
+
+            {report.clientsFolder?.needsLocation && (
+              <Alert severity="warning" sx={{ mb: 1.5 }}>
+                Drive does not show which folder holds 1 Month to the Google account connected to MIS, so 3 Clients
+                cannot be created next to it automatically. Create a folder named <strong>3 Clients</strong> in Drive
+                where you want it (e.g. next to 0 Today and 1 Month), copy its link, paste it above and press
+                Use folder. Then run Create shortcuts.
+              </Alert>
+            )}
 
             {report.failures?.length > 0 && (
               <Alert severity="error" sx={{ mb: 1.5 }}>

@@ -16,6 +16,12 @@ export async function saveItemPrices(itemUuid, table) {
   return data.result;
 }
 
+/** Check a table without saving it (Add Item, before the item exists). */
+export async function checkItemPrices(table) {
+  const { data } = await api.post('/api/item-prices/check', payload(table));
+  return data.result;
+}
+
 export async function parsePasted(text, mode) {
   const { data } = await api.post('/api/item-prices/parse', { text, mode });
   return data.result;

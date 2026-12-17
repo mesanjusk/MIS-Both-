@@ -11,7 +11,7 @@ import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import { errorText, parsePasted, saveItemPrices, tryChoices, tryQuote } from './itemPricesApi';
+import { checkItemPrices, errorText, parsePasted, saveItemPrices, tryChoices, tryQuote } from './itemPricesApi';
 import {
   MAX_OPTIONS, MODES, UNITS, addOption, addRow, emptyTable, filterRows, moveOption, payload, qtyLabel, rateLabel,
   removeOption, removeRow, updateOption, updateRow,
@@ -103,6 +103,8 @@ function TryIt({ table }) {
 }
 TryIt.propTypes = { table: PropTypes.object.isRequired };
 
+// Without itemUuid (Add Item) the table is only checked here; the button saves
+// it once the item itself has been saved.
 export default function ItemPricesDialog({ open, onClose, itemUuid, itemName, initial, onSaved }) {
   const [table, setTable] = useState(() => initial || emptyTable());
   const [errors, setErrors] = useState([]);
@@ -139,6 +141,12 @@ export default function ItemPricesDialog({ open, onClose, itemUuid, itemName, in
     setSaving(true);
     setErrors([]);
     try {
+      if (!itemUuid) {
+        const checked = await checkItemPrices(table);
+        if (checked.errors?.length) { setErrors(checked.errors); return; }
+        onSaved(table);
+        return;
+      }
       const saved = await saveItemPrices(itemUuid, table);
       onSaved(saved);
     } catch (e) {
@@ -278,7 +286,7 @@ export default function ItemPricesDialog({ open, onClose, itemUuid, itemName, in
         )}
         <Stack direction="row" spacing={1} justifyContent="flex-end">
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button variant="contained" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save options & prices'}</Button>
+          <Button variant="contained" onClick={save} disabled={saving}>{saving ? 'Saving…' : itemUuid ? 'Save options & prices' : 'Done'}</Button>
         </Stack>
       </DialogActions>
     </Dialog>
@@ -288,7 +296,7 @@ export default function ItemPricesDialog({ open, onClose, itemUuid, itemName, in
 ItemPricesDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
-  itemUuid: PropTypes.string.isRequired,
+  itemUuid: PropTypes.string,
   itemName: PropTypes.string,
   initial: PropTypes.object,
   onSaved: PropTypes.func.isRequired,

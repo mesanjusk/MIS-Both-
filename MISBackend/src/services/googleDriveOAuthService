@@ -212,6 +212,26 @@ async function getAuthorizedDriveClient() {
   });
 }
 
+/**
+ * Connections made before the account email was saved (or where Google did
+ * not return it) show no account. Drive itself names the account it acts as,
+ * with the Drive scope MIS already has, so ask once and save it.
+ */
+async function backfillAccountEmail() {
+  try {
+    const drive = await getAuthorizedDriveClient();
+    const { data } = await drive.about.get({ fields: "user(emailAddress)" });
+    const email = data?.user?.emailAddress || null;
+    if (email) {
+      await GoogleDriveToken.updateOne({ provider: "google_drive" }, { $set: { email } });
+    }
+    return email;
+  } catch (error) {
+    logger.warn("Unable to read the Drive account email:", error.message);
+    return null;
+  }
+}
+
 async function getGoogleDriveConnectionStatus({ verifyToken = false } = {}) {
   const saved = await GoogleDriveToken.findOne({ provider: "google_drive" }).lean();
   const oauthConfigured = isGoogleDriveOAuthConfigured();
@@ -222,7 +242,7 @@ async function getGoogleDriveConnectionStatus({ verifyToken = false } = {}) {
     reconnectRequired: oauthConfigured && !hasRefreshToken,
     oauthConfigured,
     configurationRequired: !oauthConfigured,
-    email: saved?.email || null,
+    email: saved?.email || (oauthConfigured && hasRefreshToken ? await backfillAccountEmail() : null),
     lastConnectedAt: saved?.updatedAt || saved?.createdAt || null,
     expiryDate: saved?.expiryDate || null,
     automationEnabled: isDriveAutomationEnabled(),

@@ -19,3 +19,17 @@ export function getWorkflowLocalFolderPath(resolved) {
   // correctly opens the root itself.
   return joinWindowsPath(root, ...segments.slice(0, -1));
 }
+
+/**
+ * The same resolved path, to the file itself, for "open the file on this PC".
+ * Same checks as the folder path; empty when the path cannot be trusted.
+ */
+export function getWorkflowLocalFilePath(resolved) {
+  if (!resolved || resolved.driveLookupFailed || resolved.anchorFound === false) return '';
+  const root = normalizeWindowsPath(resolved.networkShareRoot);
+  const relative = String(resolved.relativePath || '').trim();
+  if (!root || !relative || /^[\\/]/.test(relative) || /^[A-Za-z]:/.test(relative)) return '';
+  const segments = relative.replace(/\//g, '\\').split('\\');
+  if (segments.some((part) => !part || part === '.' || part === '..' || /[:*?"<>|]/.test(part))) return '';
+  return joinWindowsPath(root, ...segments);
+}

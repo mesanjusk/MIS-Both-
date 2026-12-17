@@ -18,6 +18,7 @@
  *   GET /api/design-files/order/:uuid     — live stage of files for one order
  *   POST /api/design-files/auto-temp-orders — create temp orders for unmatched files
  *   GET /api/design-files/scan-archive    — scan month-wise archive folder
+ *   GET /api/design-files/client-folders  — list 3 Clients (My Computer view)
  *   POST /api/design-files/move-to-print  — move an order to Print, assign it
  *                                           and name its Printing folder
  *   POST /api/design-files/temp-orders    — list / cancel / delete the
@@ -1775,6 +1776,94 @@ router.post('/update-print-job', canManageDesignFiles, async (req, res) => {
   } catch (err) {
     logger.error({ err }, 'design-files/update-print-job error');
     return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── GET /api/design-files/client-folders ────────────────────────────────────
+/**
+ * Lists the "3 Clients" Drive folder for the My Computer view: customer
+ * folders, then the files (shortcuts to 1 Month) inside one of them.
+ *   ?folderId=  a folder inside 3 Clients (omit for 3 Clients itself)
+ * Only 3 Clients and folders under it can be listed. A shortcut is returned
+ * with its target's id, so opening it opens the real file in 1 Month.
+ */
+const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
+const DRIVE_SHORTCUT_MIME = 'application/vnd.google-apps.shortcut';
+const CLIENT_FOLDER_MAX_DEPTH = 4;
+
+/** Folder names from 3 Clients down to folderId, or null when it is not inside. */
+async function clientFolderPath(drive, folderId, rootId) {
+  const trail = [];
+  let current = folderId;
+  for (let depth = 0; depth < CLIENT_FOLDER_MAX_DEPTH; depth += 1) {
+    const { data } = await drive.files.get({ fileId: current, fields: 'id,name,mimeType,parents,trashed', supportsAllDrives: true });
+    if (!data || data.trashed || data.mimeType !== DRIVE_FOLDER_MIME) return null;
+    trail.unshift({ id: data.id, name: data.name });
+    const parents = data.parents || [];
+    if (parents.includes(rootId)) return trail;
+    if (!parents.length) return null;
+    [current] = parents;
+  }
+  return null;
+}
+
+router.get('/client-folders', async (req, res) => {
+  try {
+    const { clientsFolderId } = await ClientFolders.status();
+    if (!clientsFolderId) {
+      return res.json({ success: true, configured: false, path: [], folders: [], files: [] });
+    }
+    const requested = String(req.query?.folderId || '').trim();
+    if (requested && !/^[A-Za-z0-9_-]{10,100}$/.test(requested)) {
+      return res.status(400).json({ success: false, message: 'Invalid folder' });
+    }
+    const drive = await getAuthorizedDriveClient();
+    let folderId = clientsFolderId;
+    let path = [];
+    if (requested && requested !== clientsFolderId) {
+      path = await clientFolderPath(drive, requested, clientsFolderId);
+      if (!path) return res.status(404).json({ success: false, message: 'That folder is not inside 3 Clients.' });
+      folderId = requested;
+    }
+
+    const children = [];
+    let pageToken;
+    do {
+      const { data } = await drive.files.list({
+        q: `'${folderId}' in parents and trashed = false`,
+        fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,shortcutDetails(targetId,targetMimeType))',
+        pageSize: 1000,
+        pageToken,
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+      });
+      children.push(...(data.files || []));
+      pageToken = data.nextPageToken || null;
+    } while (pageToken);
+
+    const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true });
+    const folders = [];
+    const files = [];
+    for (const child of children) {
+      const isShortcut = child.mimeType === DRIVE_SHORTCUT_MIME;
+      const targetMime = isShortcut ? child.shortcutDetails?.targetMimeType : child.mimeType;
+      // Folder shortcuts would lead outside 3 Clients; only real sub-folders are browsable.
+      if (child.mimeType === DRIVE_FOLDER_MIME) folders.push({ id: child.id, name: child.name });
+      else if (targetMime !== DRIVE_FOLDER_MIME) {
+        const fileId = isShortcut ? child.shortcutDetails?.targetId : child.id;
+        if (fileId) files.push({ fileId, fileName: child.name, modifiedTime: child.modifiedTime || null, shortcut: isShortcut });
+      }
+    }
+    folders.sort(byName);
+    files.sort((a, b) => String(b.fileName || '').localeCompare(String(a.fileName || ''), undefined, { numeric: true }));
+    return res.json({ success: true, configured: true, path, folders, files });
+  } catch (err) {
+    logger.error({ err: err?.message }, 'design-files/client-folders error');
+    return res.status(err?.reconnectRequired ? 401 : 500).json({
+      success: false,
+      reconnectRequired: Boolean(err?.reconnectRequired),
+      message: err?.message || 'Could not list 3 Clients',
+    });
   }
 });
 

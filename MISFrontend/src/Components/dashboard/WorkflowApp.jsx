@@ -5,7 +5,7 @@ import {
   LinearProgress, ListItemIcon, MenuItem, MenuList, Paper, Snackbar, Stack, TextField, Typography,
 } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
-import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import ComputerOutlined from '@mui/icons-material/ComputerOutlined';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import ChecklistRounded from '@mui/icons-material/ChecklistRounded';
@@ -200,7 +200,7 @@ export default function WorkflowApp({
   const homeTabs = useMemo(() => getVisibleHomeTabs(permissions), [permissions]);
   const shortcuts = [
     homeTabs.some(({ id }) => id === 'workflow') && {
-      id: 'designArchive', label: 'Archive', icon: ArchiveOutlined, Component: DesignArchive, props: { archiveOnly: true },
+      id: 'designArchive', label: 'My Computer', icon: ComputerOutlined, Component: DesignArchive, props: { archiveOnly: true },
     },
     homeTabs.find(({ id }) => id === 'inbox'),
     homeTabs.some(({ id }) => id === 'teamFollowup') && canViewPrintSent(roleKey) && {

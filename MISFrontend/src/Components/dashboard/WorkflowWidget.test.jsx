@@ -90,7 +90,7 @@ const renderApp = () =>
   render(<AuthProvider><MemoryRouter><WorkflowWidget standalone /></MemoryRouter></AuthProvider>);
 
 test.each([
-  ['Archive', 'Archive content'],
+  ['My Computer', 'Archive content'],
   ['Inbox', 'Inbox content'],
   ['Print Sent', 'Print Sent content'],
 ])('the mobile Home %s card opens its existing screen inside the app', async (label, content) => {
@@ -105,7 +105,7 @@ test.each([
 test('Home shortcuts respect the configured dashboard tabs', async () => {
   signIn('Priya', 'Office User', { allowedWidgets: ['workflow'] });
   renderApp();
-  expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'My Computer' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Inbox' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Print Sent' })).not.toBeInTheDocument();
 });
@@ -152,7 +152,7 @@ test('mobile drawer includes Account and leaves Home card shortcuts on Home', as
     'Outstanding', 'Payable', 'Rate Calculator', 'Payment Follow-up', 'Pending Bills', 'Leads', 'Activity']) {
     expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument();
   }
-  for (const name of ['Inbox', 'Archive', 'Print Sent']) {
+  for (const name of ['Inbox', 'My Computer', 'Print Sent']) {
     expect(within(menu).queryByRole('menuitem', { name })).not.toBeInTheDocument();
   }
   fireEvent.click(within(menu).getByRole('menuitem', { name: 'Account' }));

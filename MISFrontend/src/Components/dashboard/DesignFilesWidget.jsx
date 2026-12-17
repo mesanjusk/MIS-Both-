@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { startGoogleDriveConnect } from '../../utils/googleDriveConnect';
 import LinePriceChoices from '../itemPrices/LinePriceChoices';
 import usePricedItems from '../itemPrices/usePricedItems';
@@ -48,6 +48,8 @@ import {
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
 import FolderRoundedIcon from '@mui/icons-material/FolderRounded';
 import AccountCircleRoundedIcon from '@mui/icons-material/AccountCircleRounded';
+import ComputerRoundedIcon from '@mui/icons-material/ComputerRounded';
+import InsertDriveFileRoundedIcon from '@mui/icons-material/InsertDriveFileRounded';
 import NavigateNextRoundedIcon from '@mui/icons-material/NavigateNextRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
@@ -87,7 +89,7 @@ import axios from '../../apiClient';
 import ClientFoldersDialog from './ClientFoldersDialog';
 import toast from 'react-hot-toast';
 import { copyPathToClipboard, launchMisFileUrl } from '../../utils/localFileLauncher';
-import { getWorkflowLocalFolderPath } from './workflowLocalFolder';
+import { getWorkflowLocalFilePath, getWorkflowLocalFolderPath } from './workflowLocalFolder';
 import ConfirmFinalMasterAddDialog from './ConfirmFinalMasterAddDialog';
 import { applyArchiveConfirmation, normalizeArchiveScan, readArchiveCache, writeArchiveCache } from './archiveBrowserCache';
 import { loadConfirmOptions, readConfirmOptions, replaceConfirmOptions } from './confirmOrderOptionsCache';
@@ -556,6 +558,51 @@ export function FileLocalFolderButton({ file }) {
   );
 }
 
+// In My Computer, a file's name opens the file itself from this PC's synced
+// Drive folder (Admin → Network Files share root + the Windows misfile://
+// opener). Elsewhere names stay plain text.
+const LocalOpenContext = createContext(false);
+
+export async function openLocalFile(file) {
+  try {
+    const { data } = await axios.get('/api/network-files/resolve', {
+      params: { fileId: file.fileId }, cache: false,
+    });
+    if (!data?.success) throw new Error(data?.message || 'Could not find the file on this PC.');
+    const target = getWorkflowLocalFilePath(data.result);
+    if (!target) {
+      throw new Error(data?.result?.driveLookupFailed
+        ? 'Drive folder could not be resolved. Check the Drive connection in Admin → Network Files.'
+        : 'The file was not found on this PC. Check Admin → Network Files share root and Drive anchor.');
+    }
+    await copyPathToClipboard(target); // Fallback if the Windows protocol handler is not installed.
+    if (!launchMisFileUrl(target, { select: false })) throw new Error('Could not open the file.');
+    toast.success('Opening file…');
+    return true;
+  } catch (error) {
+    toast.error(error?.response?.data?.message || error.message || 'Unable to open the file.');
+    return false;
+  }
+}
+
+function LocalFileName({ file }) {
+  const openable = useContext(LocalOpenContext);
+  if (!openable || !file?.fileId) return file?.fileName || '';
+  return (
+    <Box
+      component="span"
+      role="link"
+      tabIndex={0}
+      aria-label={`Open ${file.fileName} on this PC`}
+      onClick={(e) => { e.stopPropagation(); openLocalFile(file); }}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); openLocalFile(file); } }}
+      sx={{ color: 'primary.main', cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }}
+    >
+      {file.fileName}
+    </Box>
+  );
+}
+
 // ─── List row ─────────────────────────────────────────────────────────────────
 /** A file confirmed as a real MIS order — not a draft, not a temp order. */
 function isConfirmedOrder(file) {
@@ -655,7 +702,7 @@ function FileListRow({ file, checked, onToggle, onRename, onConfirm, onCreatePri
                 whiteSpace: 'nowrap',
               }}
             >
-              {file.fileName}
+              <LocalFileName file={file} />
             </Typography>
           </Tooltip>
 
@@ -787,7 +834,7 @@ function FileCard({ file, checked, onToggle, onRename, onConfirm, onCreatePrintJ
               variant="body2" fontWeight={600}
               sx={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.3 }}
             >
-              {file.fileName}
+              <LocalFileName file={file} />
             </Typography>
           </Tooltip>
         </Stack>
@@ -2090,7 +2137,122 @@ function FolderTile({ name, caption, onOpen, summary }) {
   );
 }
 
-function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode, autoLoad = false }) {
+/** Breadcrumb row for My Computer › 3 Clients › … */
+function MyComputerCrumbs({ trail }) {
+  return (
+    <Stack direction="row" alignItems="center" spacing={0.25} sx={{ mb: 1, flexWrap: 'wrap' }}>
+      {trail.map((crumb, idx) => (
+        <Stack key={`${crumb.label}-${idx}`} direction="row" alignItems="center" spacing={0.25}>
+          {idx > 0 && <NavigateNextRoundedIcon sx={{ fontSize: 14, color: 'text.disabled' }} />}
+          <Button
+            size="small" onClick={crumb.onClick}
+            startIcon={idx === 0 ? <ComputerRoundedIcon sx={{ fontSize: '14px !important' }} /> : null}
+            sx={{ textTransform: 'none', fontWeight: idx === trail.length - 1 ? 700 : 500, minWidth: 0, px: 0.75, fontSize: 12 }}
+          >
+            {crumb.label}
+          </Button>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+/** The "3 Clients" Drive folder: customer folders, then their files. */
+function ClientFoldersBrowser({ onExit }) {
+  const [stack, setStack] = useState([]); // [{ id, name }] below 3 Clients
+  const [state, setState] = useState({ loading: true, error: '', data: null });
+  const current = stack[stack.length - 1] || null;
+
+  useEffect(() => {
+    let alive = true;
+    setState((prev) => ({ ...prev, loading: true, error: '' }));
+    axios.get('/api/design-files/client-folders', { params: current ? { folderId: current.id } : {}, cache: false })
+      .then((res) => { if (alive) setState({ loading: false, error: '', data: res.data }); })
+      .catch((err) => { if (alive) setState({ loading: false, error: err?.response?.data?.message || err.message || 'Could not open 3 Clients.', data: null }); });
+    return () => { alive = false; };
+  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const trail = [
+    { label: 'My Computer', onClick: onExit },
+    { label: '3 Clients', onClick: () => setStack([]) },
+    ...stack.map((f, i) => ({ label: f.name, onClick: () => setStack(stack.slice(0, i + 1)) })),
+  ];
+  const { data } = state;
+
+  return (
+    <Box sx={{ px: 1, pb: 1 }}>
+      <MyComputerCrumbs trail={trail} />
+      {state.loading && <LinearProgress sx={{ height: 2, mb: 1 }} aria-label="Loading 3 Clients" />}
+      {state.error && <Alert severity="error" sx={{ mb: 1 }}>{state.error}</Alert>}
+      {!state.loading && data && data.configured === false && (
+        <Alert severity="info">The 3 Clients folder has not been set up yet (Design Files → Customer folders).</Alert>
+      )}
+      {data?.folders?.length > 0 && (
+        <Grid container spacing={0.75} sx={{ mb: 1 }}>
+          {data.folders.map((f) => (
+            <Grid item xs={6} sm={4} md={3} key={f.id}>
+              <FolderTile name={f.name} caption="Folder" onOpen={() => setStack([...stack, { id: f.id, name: f.name }])} />
+            </Grid>
+          ))}
+        </Grid>
+      )}
+      {data?.files?.length > 0 && (
+        <Stack spacing={0.5}>
+          {data.files.map((file) => (
+            <Paper key={`${file.fileId}-${file.fileName}`} variant="outlined"
+              sx={{ px: 1, py: 0.6, borderRadius: 1.5, display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <InsertDriveFileRoundedIcon sx={{ fontSize: 16, color: 'text.secondary', flexShrink: 0 }} />
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <LocalFileName file={file} />
+              </Typography>
+              <FileLocalFolderButton file={file} />
+            </Paper>
+          ))}
+        </Stack>
+      )}
+      {!state.loading && data?.configured && !data.folders?.length && !data.files?.length && (
+        <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>This folder is empty.</Typography>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Workflow home → My Computer: the Drive folders as they are on this PC,
+ * 1 Month (the month archive) and 3 Clients. A file name opens the file.
+ */
+function MyComputerPanel({ monthConfigured, ...archiveProps }) {
+  const [place, setPlace] = useState(''); // '' | 'month' | 'clients'
+  const exit = () => setPlace('');
+  return (
+    <LocalOpenContext.Provider value>
+      {place === '' && (
+        <Box sx={{ px: 1, pb: 1 }}>
+          <MyComputerCrumbs trail={[{ label: 'My Computer', onClick: exit }]} />
+          <Grid container spacing={0.75}>
+            {monthConfigured && (
+              <Grid item xs={6} sm={4} md={3}>
+                <FolderTile name="1 Month" caption="Month folders" onOpen={() => setPlace('month')} />
+              </Grid>
+            )}
+            <Grid item xs={6} sm={4} md={3}>
+              <FolderTile name="3 Clients" caption="Customer folders" onOpen={() => setPlace('clients')} />
+            </Grid>
+          </Grid>
+        </Box>
+      )}
+      {/* Kept mounted so 1 Month is already loaded when it is opened. */}
+      {monthConfigured && (
+        <Box sx={{ display: place === 'month' ? 'block' : 'none', height: '100%' }}>
+          <ArchivePanel {...archiveProps} autoLoad onExit={exit} />
+        </Box>
+      )}
+      {place === 'clients' && <ClientFoldersBrowser onExit={exit} />}
+    </LocalOpenContext.Provider>
+  );
+}
+
+function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode, autoLoad = false, onExit = null }) {
   const { userName } = useAuth();
   const [archiveData, setArchiveData] = useState(() => readArchiveCache(userName));
   const [loading, setLoading] = useState(false);
@@ -2136,7 +2298,8 @@ function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode, autoL
   }, [userName]);
 
   useEffect(() => {
-    if (autoLoad && userName && !readArchiveCache(userName)) void loadArchive();
+    // Opened from the Workflow home: show the folders straight away, no Load button.
+    if (autoLoad && !readArchiveCache(userName)) void loadArchive();
   }, [autoLoad, loadArchive, userName]);
 
   // The successful POST is authoritative: patch the card and folder counters
@@ -2248,6 +2411,12 @@ function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode, autoL
       }>{error} — showing saved archive.</Alert>}
       {/* Archive header */}
       <Stack direction="row" alignItems="center" sx={{ px: 1.5, pb: 0.75, flexShrink: 0 }} spacing={1} flexWrap="wrap">
+        {onExit && archiveViewMode === 'list' && (
+          <Button size="small" onClick={onExit} startIcon={<ComputerRoundedIcon sx={{ fontSize: '14px !important' }} />}
+            sx={{ textTransform: 'none', minWidth: 0, px: 0.75, fontSize: 12 }}>
+            My Computer
+          </Button>
+        )}
         <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
           <strong>
             {months.length === 0 ? '—'
@@ -2307,12 +2476,24 @@ function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode, autoL
              folders, then date folders, then the files themselves. */
           <Box sx={{ px: 1, pb: 1 }}>
             <Stack direction="row" alignItems="center" spacing={0.25} sx={{ mb: 1, flexWrap: 'wrap' }}>
+              {onExit && (
+                <>
+                  <Button
+                    size="small" onClick={onExit}
+                    startIcon={<ComputerRoundedIcon sx={{ fontSize: '14px !important' }} />}
+                    sx={{ textTransform: 'none', fontWeight: 500, minWidth: 0, px: 0.75, fontSize: 12 }}
+                  >
+                    My Computer
+                  </Button>
+                  <NavigateNextRoundedIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
+                </>
+              )}
               <Button
                 size="small" onClick={() => setBrowsePath([])}
-                startIcon={<ArchiveRoundedIcon sx={{ fontSize: '14px !important' }} />}
+                startIcon={onExit ? <FolderRoundedIcon sx={{ fontSize: '14px !important' }} /> : <ArchiveRoundedIcon sx={{ fontSize: '14px !important' }} />}
                 sx={{ textTransform: 'none', fontWeight: browsePath.length === 0 ? 700 : 500, minWidth: 0, px: 0.75, fontSize: 12 }}
               >
-                Archive
+                {onExit ? '1 Month' : 'Archive'}
               </Button>
               {browsePath.map((crumb, idx) => (
                 <Stack key={crumb} direction="row" alignItems="center" spacing={0.25}>
@@ -3380,11 +3561,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
     );
   }
 
-  if (archiveOnly && !archiveConfigured) {
-    if (loading) return <LinearProgress aria-label="Loading archive" />;
-    if (error) return <Alert severity="error" action={<Button onClick={load}>Retry</Button>}>{error}</Alert>;
-    return <Alert severity="info">The design archive folder has not been configured.</Alert>;
-  }
+  if (archiveOnly && !archiveConfigured && loading) return <LinearProgress aria-label="Loading archive" />;
 
   const files = data?.files || [];
   const staleLinks = data?.staleLinks || [];
@@ -3605,13 +3782,22 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           </Box>
         ) : activeTab === 'archive' ? (
           <Box sx={{ flex: 1, overflowY: 'auto', py: 1 }}>
-            <ArchivePanel
-              onConfirm={setConfirmFile}
-              confirmation={archiveConfirmation}
-              onEditPrintJob={setEditPrintJobFile}
-              viewMode={viewMode}
-              autoLoad={archiveOnly}
-            />
+            {archiveOnly ? (
+              <MyComputerPanel
+                monthConfigured={archiveConfigured}
+                onConfirm={setConfirmFile}
+                confirmation={archiveConfirmation}
+                onEditPrintJob={setEditPrintJobFile}
+                viewMode={viewMode}
+              />
+            ) : (
+              <ArchivePanel
+                onConfirm={setConfirmFile}
+                confirmation={archiveConfirmation}
+                onEditPrintJob={setEditPrintJobFile}
+                viewMode={viewMode}
+              />
+            )}
           </Box>
         ) : (
           /* File list / grid */

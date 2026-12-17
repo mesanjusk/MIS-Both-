@@ -175,6 +175,16 @@ function folderIdFromLink(value = '') {
   return /^[A-Za-z0-9_-]{10,}$/.test(text) ? text : null;
 }
 
+/** Email of the Google account MIS's Drive connection uses, for messages. */
+async function connectedAccountEmail() {
+  try {
+    const { getGoogleDriveConnectionStatus } = require('./googleDriveOAuthService');
+    return (await getGoogleDriveConnectionStatus())?.email || null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** Saves the "3 Clients" folder an admin picked by pasting its Drive link. */
 async function setClientsFolder(link) {
   const id = folderIdFromLink(link);
@@ -188,7 +198,10 @@ async function setClientsFolder(link) {
     ({ data } = await withRetry(() => drive.files.get({ fileId: id, fields: 'id,name,mimeType,trashed,capabilities(canAddChildren)', supportsAllDrives: true })));
   } catch (err) {
     if (Number(err?.status || err?.response?.status || err?.code) === 404) {
-      throw Object.assign(new Error('The Google account connected to MIS cannot open that folder. Share it with that account first.'), { statusCode: 400 });
+      const account = await connectedAccountEmail();
+      throw Object.assign(new Error(account
+        ? `The Google account connected to MIS (${account}) cannot open that folder. In Drive, share the folder with ${account} as Editor, then press Use folder again.`
+        : 'The Google account connected to MIS cannot open that folder. Share it with that account as Editor first.'), { statusCode: 400 });
     }
     throw err;
   }
@@ -196,7 +209,8 @@ async function setClientsFolder(link) {
     throw Object.assign(new Error('That link is not a folder (or it is in the bin)'), { statusCode: 400 });
   }
   if (data.capabilities && data.capabilities.canAddChildren === false) {
-    throw Object.assign(new Error('The Google account connected to MIS can view that folder but not add to it. Give it edit access.'), { statusCode: 400 });
+    const account = await connectedAccountEmail();
+    throw Object.assign(new Error(`The Google account connected to MIS${account ? ` (${account})` : ''} can view that folder but not add to it. Share it as Editor.`), { statusCode: 400 });
   }
   await saveState({ clientsFolderId: data.id, clientsFolderName: data.name });
   return { id: data.id, name: data.name };

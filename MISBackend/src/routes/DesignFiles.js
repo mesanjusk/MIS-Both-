@@ -78,6 +78,7 @@ router.use(requireAuth);
 // staff are unaffected, but it can now be withdrawn from an account.
 const canManageDesignFiles = requirePermission('canManageDesignFiles');
 const DesignIntake = require('../services/designIntakeService');
+const ClientFolders = require('../services/driveClientFolderService');
 const { confirmationUuid, selectExistingOrder } = require('../services/designConfirmationIdentity');
 const WorkflowCustomer = require('../services/workflowCustomerAccountService');
 router.post('/customer-account', canManageDesignFiles, requirePermission('canEditOrders'), async (req, res, next) => {
@@ -1002,6 +1003,7 @@ router.post('/move-to-print', canManageDesignFiles, async (req, res) => {
         { $set: { printFolderId: printFolder.orderFolderId } }
       );
     }
+    ClientFolders.syncConfirmedFile({ fileId, printFolderId: printFolder?.orderFolderId || null });
 
     return res.json({
       success: true,
@@ -1700,6 +1702,10 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
         { $set: { printFolderId: printFolder.orderFolderId } }
       );
     }
+
+    // Shortcuts in the customer's "3 Clients" folder. In the background: it
+    // only runs once switched on, and never delays or fails the confirm.
+    ClientFolders.syncConfirmedFile({ fileId, printFolderId: printFolder?.orderFolderId || null });
 
     return res.json({
       success: true,

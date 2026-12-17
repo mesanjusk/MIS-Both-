@@ -74,8 +74,10 @@ import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import TagRoundedIcon from '@mui/icons-material/TagRounded';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import FolderSharedRoundedIcon from '@mui/icons-material/FolderSharedRounded';
 import CollectionsRoundedIcon from '@mui/icons-material/CollectionsRounded';
 import axios from '../../apiClient';
+import ClientFoldersDialog from './ClientFoldersDialog';
 import toast from 'react-hot-toast';
 import { copyPathToClipboard, launchMisFileUrl } from '../../utils/localFileLauncher';
 import { getWorkflowLocalFolderPath } from './workflowLocalFolder';
@@ -3099,6 +3101,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [singlePrintFile, setSinglePrintFile] = useState(null);
   const [createFileOpen, setCreateFileOpen] = useState(false);
   const [renumberOpen, setRenumberOpen] = useState(false);
+  const [clientFoldersOpen, setClientFoldersOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [tempOrdersOpen, setTempOrdersOpen] = useState(false);
   const [maintenanceAnchor, setMaintenanceAnchor] = useState(null);
@@ -3111,6 +3114,8 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
     tempOrderCleanup: togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.DESIGN_TEMP_ORDER_CLEANUP),
   };
   const showMaintenance = maintenanceTools && Object.values(maintenanceAvailable).some(Boolean);
+
+  const onClientFoldersMessage = useCallback((message, severity = 'success') => setToast({ message, severity }), []);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -3404,6 +3409,15 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         )}
 
         {!isWebTab && <>
+        {/* Customer folders: 3 Clients shortcuts (admin) */}
+        {isAdmin && (
+          <Tooltip title="Customer folders (3 Clients)">
+            <IconButton size="small" onClick={() => setClientFoldersOpen(true)} sx={{ p: 0.4 }}>
+              <FolderSharedRoundedIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+
         {/* New design file */}
         <Tooltip title="New design file">
           <IconButton size="small" onClick={() => setCreateFileOpen(true)} sx={{ p: 0.4 }}>
@@ -3643,6 +3657,13 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         onClose={() => setCleanupOpen(false)}
         onSuccess={(msg, severity = 'success') => setToast({ message: msg, severity })}
       />
+      {isAdmin && (
+        <ClientFoldersDialog
+          open={clientFoldersOpen}
+          onClose={() => setClientFoldersOpen(false)}
+          onSuccess={onClientFoldersMessage}
+        />
+      )}
       <RenumberDialog
         open={renumberOpen}
         onClose={() => { setRenumberOpen(false); load(); }}

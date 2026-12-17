@@ -76,6 +76,7 @@ const googleDriveOAuthRoutes = require("./routes/googleDriveOAuth");
 // Legacy googleDriveToken route removed — use /api/google-drive instead
 const DesignFiles = require("./routes/DesignFiles");
 const DriveFolderReport = require("./routes/driveFolderReport");
+const DriveClientFolders = require("./routes/DriveClientFolders");
 const BusinessReports = require("./routes/Reports");
 const ApiUsageRouter = require("./routes/ApiUsage");
 const UpiPayments = require("./routes/UpiPayments");
@@ -255,6 +256,7 @@ app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
 app.use("/api/design-files", DesignFiles);
 app.use("/api/drive-folder-report", DriveFolderReport);
+app.use("/api/drive-client-folders", DriveClientFolders);
 app.use("/api/reports", BusinessReports);
 app.use("/api/api-usage", ApiUsageRouter);
 app.use("/api/activity-log", DashboardActivity);
@@ -432,6 +434,7 @@ async function runLedgerIntegrityStartupTask() {
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
   require('./services/designCoverageService').initDesignCoverage();
+  require('./services/driveClientFolderService').initClientFolderSync();
   initTaskDigestScheduler();
   initProofFollowupScheduler();
   initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });

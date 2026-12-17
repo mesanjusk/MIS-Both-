@@ -1,5 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { startGoogleDriveConnect } from '../../utils/googleDriveConnect';
+import LinePriceChoices from '../itemPrices/LinePriceChoices';
+import usePricedItems from '../itemPrices/usePricedItems';
+import {
+  applyChoice, applyQuote, applyRateEdit, choicePayload, clearPricing, rateLocked,
+  releaseRate, restorePriceListRate,
+} from '../itemPrices/linePricing';
 import {
   Alert,
   AlertTitle,
@@ -808,6 +814,25 @@ function MasterFieldAdd({ label, onClick, disabled }) {
 }
 
 // ─── Confirm Final Dialog ─────────────────────────────────────────────────────
+// Confirm-final rows keep their own field names (itemName, qty, rate, amount,
+// remark); the shared price-list helpers work on order lines (Quantity, Rate,
+// Amount, Remark), so each change goes through these two adapters.
+let confirmRowSeq = 0;
+const newConfirmRow = () => ({ _key: `confirm-line-${++confirmRowSeq}`, itemName: '', qty: 1, rate: '', amount: '', remark: '' });
+const confirmRowAsLine = (row) => ({
+  ...row,
+  Quantity: parseFloat(row.qty) || 0,
+  Rate: parseFloat(row.rate) || 0,
+  Amount: parseFloat(row.amount) || 0,
+  Remark: row.remark || '',
+});
+const confirmRowFromLine = (line) => {
+  const { Rate, Amount, Remark, ...rest } = line;
+  delete rest.Quantity;
+  return { ...rest, rate: Rate ? String(Rate) : '', amount: Amount ? String(Amount) : '', remark: Remark || '' };
+};
+const viaLine = (row, fn) => confirmRowFromLine(fn(confirmRowAsLine(row)));
+
 export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive = false, cacheScope = 'current-user' }) {
   const [customer, setCustomer] = useState(null);
   const [customers, setCustomers] = useState([]);
@@ -815,7 +840,9 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
   const [mobileNumber, setMobileNumber] = useState('');
   const [orderMode, setOrderMode] = useState('note');
   const [noteText, setNoteText] = useState('');
-  const [items, setItems] = useState([{ itemName: '', qty: 1, rate: '', amount: '', remark: '' }]);
+  const [items, setItems] = useState(() => [newConfirmRow()]);
+  const pricedItems = usePricedItems();
+  const [canChangeRate, setCanChangeRate] = useState(false);
   const [extraCharges, setExtraCharges] = useState([]);
   const [itemOptions, setItemOptions] = useState([]);
   const [stage, setStage] = useState(fromArchive ? 'print' : 'new_design');
@@ -834,7 +861,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
       setCustomer(null); setCustomerInput(''); setMobileNumber('');
       setOrderMode('note'); setError(''); setExtraCharges([]); setAssigneeId('');
       setAddKind(''); setStageShortcutId('');
-      setItems([{ itemName: '', qty: 1, rate: '', amount: '', remark: '' }]);
+      setItems([newConfirmRow()]);
       return undefined;
     }
     let active = true;
@@ -903,7 +930,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
       setItemOptions(updated);
       setOrderMode('items');
       setItems((previous) => previous.map((row, i) =>
-        i === addItemIndex ? { ...row, itemName: added.Item_name } : row
+        i === addItemIndex ? viaLine({ ...row, itemName: added.Item_name }, clearPricing) : row
       ));
     } else if (kind === 'stage') {
       const { data } = await axios.get('/api/design-files/confirm-stage-shortcuts', { cache: false });
@@ -924,15 +951,31 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
     }])
   )).values()];
 
-  const addItemRow = () => setItems((prev) => [...prev, { itemName: '', qty: 1, rate: '', amount: '', remark: '' }]);
+  const addItemRow = () => setItems((prev) => [...prev, newConfirmRow()]);
   const removeItemRow = (i) => setItems((prev) => prev.filter((_, idx) => idx !== i));
   const sortItemsAZ = () => setItems((prev) => [...prev].sort((a, b) =>
     String(a.itemName || '').localeCompare(String(b.itemName || ''), undefined, { sensitivity: 'base' })
   ));
+  // The price list for a row comes from its item name, as the server works it out.
+  const pricedFor = (row) => {
+    const name = String(row?.itemName || '').trim().toLowerCase();
+    if (!name) return null;
+    const uuid = itemOptions.find((o) => String(o?.Item_name || '').trim().toLowerCase() === name)?.Item_uuid;
+    return uuid ? pricedItems.get(uuid) || null : null;
+  };
+  const patchRow = (rowKey, fn) =>
+    setItems((prev) => prev.map((row) => (row._key === rowKey ? viaLine(row, fn) : row)));
+
   const updateItem = (i, field, value) => {
     setItems((prev) => prev.map((row, idx) => {
       if (idx !== i) return row;
-      const updated = { ...row, [field]: value };
+      if (field === 'itemName' && value !== row.itemName) {
+        return viaLine({ ...row, itemName: value }, clearPricing);
+      }
+      if (field === 'rate' && row.quoted) {
+        return viaLine(row, (line) => applyRateEdit(line, value));
+      }
+      const updated = field === 'qty' ? viaLine({ ...row, qty: value }, releaseRate) : { ...row, [field]: value };
       if (field === 'qty' || field === 'rate') {
         const qty = parseFloat(field === 'qty' ? value : row.qty) || 0;
         const rate = parseFloat(field === 'rate' ? value : row.rate) || 0;
@@ -977,13 +1020,17 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
         items: isDetailed
           ? items
               .filter((r) => r.itemName.trim())
-              .map((r) => ({
-                itemName: r.itemName,
-                qty: parseFloat(r.qty) || 1,
-                rate: parseFloat(r.rate) || 0,
-                amount: parseFloat(r.amount) || 0,
-                remark: r.remark || '',
-              }))
+              .map((r) => {
+                const priceChoice = choicePayload(r, pricedFor(r));
+                return {
+                  itemName: r.itemName,
+                  qty: parseFloat(r.qty) || 1,
+                  rate: parseFloat(r.rate) || 0,
+                  amount: parseFloat(r.amount) || 0,
+                  remark: r.remark || '',
+                  ...(priceChoice ? { priceChoice } : {}),
+                };
+              })
           : [],
         extraCharges: isDetailed
           ? extraCharges
@@ -1153,8 +1200,11 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                line remark under it, then additional charges and a grand
                total. */
             <Box>
-              {items.map((row, i) => (
-                <Grid container spacing={1} key={i} alignItems="center" sx={{ mb: 1 }}>
+              {items.map((row, i) => {
+                const priced = pricedFor(row);
+                const locked = rateLocked(row, canChangeRate);
+                return (
+                <Grid container spacing={1} key={row._key || i} alignItems="center" sx={{ mb: 1 }}>
                   <Grid item xs={12} md={5}>
                     <Stack direction="row" spacing={0.5} alignItems="center">
                     <Autocomplete
@@ -1183,7 +1233,9 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                   <Grid item xs={4} md={2}>
                     <TextField size="small" type="number" placeholder="Rate" fullWidth value={row.rate}
                       onChange={(e) => updateItem(i, 'rate', e.target.value)}
-                      disabled={submitting} inputProps={{ min: 0 }}
+                      disabled={submitting}
+                      inputProps={{ min: 0, readOnly: locked, 'aria-label': `Rate, row ${i + 1}` }}
+                      helperText={locked ? 'From price list' : undefined}
                     />
                   </Grid>
                   <Grid item xs={3} md={2}>
@@ -1206,8 +1258,39 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                       inputProps={{ style: { fontSize: 12 } }}
                     />
                   </Grid>
+                  {priced ? (
+                    <Grid item xs={12}>
+                      <LinePriceChoices
+                        itemUuid={priced.itemUuid}
+                        info={priced}
+                        qty={parseFloat(row.qty) || 0}
+                        choice={row.priceChoice}
+                        onChoice={(choice) => patchRow(row._key, (line) => applyChoice(line, choice))}
+                        onQuote={(q, extra) => {
+                          if (typeof extra?.canChangeRate === 'boolean' && (q || extra.message)) setCanChangeRate(extra.canChangeRate);
+                          patchRow(row._key, (line) => applyQuote(line, q, extra));
+                        }}
+                      />
+                      {row.rateEdited && row.quoted ? (
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="caption" color="warning.main">
+                            {`Rate changed by hand · price list gives ₹${Number(row.quoted.amount).toLocaleString('en-IN')}`}
+                          </Typography>
+                          {canChangeRate ? (
+                            <Button size="small" onClick={() => patchRow(row._key, restorePriceListRate)}>
+                              Use price list
+                            </Button>
+                          ) : null}
+                        </Stack>
+                      ) : null}
+                      {row.noPrice ? (
+                        <Typography variant="caption" color="text.secondary">Not in the price list: type the rate.</Typography>
+                      ) : null}
+                    </Grid>
+                  ) : null}
                 </Grid>
-              ))}
+                );
+              })}
 
               <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
                 <Button size="small" variant="contained" startIcon={<AddRoundedIcon />}

@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../apiClient.js';
 import toast from 'react-hot-toast';
@@ -38,8 +38,18 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import { fetchVendorMasters } from '../services/vendorService.js';
+import LinePriceChoices from '../Components/itemPrices/LinePriceChoices';
+import usePricedItems from '../Components/itemPrices/usePricedItems';
+import {
+  applyChoice, applyQuote, applyRateEdit, choicePayload, clearPricing, rateLocked,
+  releaseRate, restorePriceListRate, seedPricing,
+} from '../Components/itemPrices/linePricing';
+
+let itemRowSeq = 0;
+const newItemRowKey = () => `order-line-${++itemRowSeq}`;
 
 const createEmptyItem = () => ({
+  _key: newItemRowKey(),
   Item: '',
   Item_uuid: '',
   Item_group: '',
@@ -225,6 +235,10 @@ export default function AddOrder1({ closeModal }) {
   const [saveDate, setSaveDate] = useState(new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [items, setItems] = useState([createEmptyItem()]);
+  // Items priced from "Options & prices", by Item_uuid.
+  const pricedItems = usePricedItems();
+  // Sent back with every price; true only for admins (the server checks again).
+  const [canChangeRate, setCanChangeRate] = useState(false);
   const [vendorAssignments, setVendorAssignments] = useState([createEmptyVendorAssignment()]);
   const [assignableUsers, setAssignableUsers] = useState([]);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
@@ -349,6 +363,8 @@ export default function AddOrder1({ closeModal }) {
         setItems(
           Array.isArray(order?.Items) && order.Items.length
             ? order.Items.map((row) => ({
+                _key: newItemRowKey(),
+                ...seedPricing(row),
                 Item: row?.Item || '',
                 Item_uuid: row?.Item_uuid || '',
                 Item_group: row?.Item_group || '',
@@ -411,6 +427,12 @@ export default function AddOrder1({ closeModal }) {
     });
     return map;
   }, [itemOptions]);
+
+  // The price list for a line comes from its item name (as the server works it out).
+  const pricedFor = (row) => {
+    const uuid = selectedItemCatalogMap.get(String(row?.Item || '').trim())?.Item_uuid;
+    return uuid ? pricedItems.get(uuid) || null : null;
+  };
 
   const selectedCustomer = useMemo(
     () =>
@@ -516,10 +538,12 @@ export default function AddOrder1({ closeModal }) {
             Rate: rate,
             Amount: amount,
             Remark: String(item.Remark || '').trim(),
+            priceChoice: choicePayload(item, pricedFor(item)),
           };
         })
         .filter((item) => item.Item),
-    [items]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, pricedItems, selectedItemCatalogMap]
   );
 
   const normalizedVendorAssignments = useMemo(
@@ -571,7 +595,11 @@ export default function AddOrder1({ closeModal }) {
     setItems((prev) =>
       prev.map((row, rowIndex) => {
         if (rowIndex !== index) return row;
-        const next = { ...row, [field]: value };
+        if (field === 'Rate' && row.quoted) return applyRateEdit(row, value);
+        let base = row;
+        if (field === 'Item' && value !== row.Item) base = clearPricing(row);
+        if (field === 'Quantity') base = releaseRate(row);
+        const next = { ...base, [field]: value };
 
         if (field === 'Item') {
           const selectedItem = itemOptions.find(
@@ -599,6 +627,11 @@ export default function AddOrder1({ closeModal }) {
       })
     );
   };
+
+  // Price-list updates arrive by row key, so removing rows meanwhile is safe.
+  const patchItemRow = useCallback((rowKey, fn) => {
+    setItems((prev) => prev.map((row) => (row._key === rowKey ? fn(row) : row)));
+  }, []);
 
   const addItemRow = () => {
     setItems((prev) => [...prev, createEmptyItem()]);
@@ -1140,9 +1173,12 @@ export default function AddOrder1({ closeModal }) {
                   </Button>
                 </Stack>
 
-                {items.map((item, index) => (
+                {items.map((item, index) => {
+                  const priced = pricedFor(item);
+                  const locked = rateLocked(item, canChangeRate);
+                  return (
                   <Paper
-                    key={`item-${index}`}
+                    key={item._key || `item-${index}`}
                     variant="outlined"
                     sx={{
                       p: 1,
@@ -1249,6 +1285,8 @@ export default function AddOrder1({ closeModal }) {
                           size="small"
                           fullWidth
                           sx={compactFieldSx}
+                          InputProps={{ readOnly: locked }}
+                          helperText={locked ? 'From the price list (admins can change)' : undefined}
                         />
                         <TextField
                           label="Amount"
@@ -1258,8 +1296,40 @@ export default function AddOrder1({ closeModal }) {
                           size="small"
                           fullWidth
                           sx={compactFieldSx}
+                          InputProps={{ readOnly: Boolean(item.quoted) }}
                         />
                       </Stack>
+
+                      {priced ? (
+                        <>
+                          <LinePriceChoices
+                            itemUuid={priced.itemUuid}
+                            info={priced}
+                            qty={Number(item.Quantity || 0)}
+                            choice={item.priceChoice}
+                            onChoice={(choice) => patchItemRow(item._key, (row) => applyChoice(row, choice))}
+                            onQuote={(q, extra) => {
+                              if (typeof extra?.canChangeRate === 'boolean' && (q || extra.message)) setCanChangeRate(extra.canChangeRate);
+                              patchItemRow(item._key, (row) => applyQuote(row, q, extra));
+                            }}
+                          />
+                          {item.rateEdited && item.quoted ? (
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <Typography variant="caption" color="warning.main">
+                                {`Rate changed by hand · price list gives ₹${Number(item.quoted.amount).toLocaleString('en-IN')}`}
+                              </Typography>
+                              {canChangeRate ? (
+                                <Button size="small" onClick={() => patchItemRow(item._key, restorePriceListRate)}>
+                                  Use price list
+                                </Button>
+                              ) : null}
+                            </Stack>
+                          ) : null}
+                          {item.noPrice ? (
+                            <Typography variant="caption" color="text.secondary">Not in the price list: type the rate.</Typography>
+                          ) : null}
+                        </>
+                      ) : null}
 
                       <TextField
                         label="Remark"
@@ -1271,7 +1341,8 @@ export default function AddOrder1({ closeModal }) {
                       />
                     </Stack>
                   </Paper>
-                ))}
+                  );
+                })}
               </Stack>
             </Paper>
           ) : null}

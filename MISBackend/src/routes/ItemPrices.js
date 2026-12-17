@@ -155,8 +155,10 @@ router.post("/quote", async (req, res) => {
     const { table } = await tableFor(req);
     if (!table) return fail(res, 404, "This item has no options and prices.");
     const result = quote(table, req.body || {});
-    if (result.error) return fail(res, 400, result.error, { noRow: Boolean(result.noRow) });
-    return res.json({ success: true, result });
+    const canChangeRate = isAdmin(req);
+    if (result.error) return fail(res, 400, result.error, { noRow: Boolean(result.noRow), canChangeRate });
+    // Billing uses canChangeRate to unlock the rate box; the order routes check it again.
+    return res.json({ success: true, result: { ...result, canChangeRate } });
   } catch (err) {
     logger.error({ err }, "Item prices: quote failed");
     return fail(res, 500, "The price could not be worked out.");

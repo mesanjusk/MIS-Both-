@@ -72,7 +72,9 @@ function getGoogleDriveAuthUrl(state = "") {
 
   return oauth2Client.generateAuthUrl({
     access_type: "offline",
-    prompt: "consent",
+    // Always show Google's account chooser, so an admin can pick (or switch
+    // to) the account that owns the design folders.
+    prompt: "consent select_account",
     scope: SCOPES,
     state: state || "",
   });
@@ -103,9 +105,25 @@ async function saveGoogleTokensFromCode(code) {
 
   oauth2Client.setCredentials(tokens);
 
-  const email = await fetchGoogleAccountEmail(oauth2Client);
+  // MIS only asks for the Drive scope, so the userinfo lookup usually has no
+  // email; Drive itself names the account it acts as.
+  let email = await fetchGoogleAccountEmail(oauth2Client);
+  if (!email) {
+    try {
+      const { data } = await google.drive({ version: "v3", auth: oauth2Client })
+        .about.get({ fields: "user(emailAddress)" });
+      email = data?.user?.emailAddress || null;
+    } catch (error) {
+      logger.warn("Unable to read the Drive account email:", error.message);
+    }
+  }
 
-  const refreshToken = tokens.refresh_token || existing?.refreshToken || null;
+  // A refresh token saved for a different Google account must never be
+  // reused for this one (switching accounts).
+  const sameAccount = existing?.email && email
+    ? String(existing.email).toLowerCase() === String(email).toLowerCase()
+    : false;
+  const refreshToken = tokens.refresh_token || (sameAccount ? existing?.refreshToken : null) || null;
 
   if (!refreshToken) {
     throw new Error("Refresh token not received. Please reconnect with consent.");
@@ -117,8 +135,8 @@ async function saveGoogleTokensFromCode(code) {
       provider: "google_drive",
       email,
       refreshToken,
-      accessToken: tokens.access_token || existing?.accessToken || null,
-      expiryDate: tokens.expiry_date || existing?.expiryDate || null,
+      accessToken: tokens.access_token || (sameAccount ? existing?.accessToken : null) || null,
+      expiryDate: tokens.expiry_date || (sameAccount ? existing?.expiryDate : null) || null,
       scope: tokens.scope || existing?.scope || SCOPES.join(" "),
       tokenType: tokens.token_type || existing?.tokenType || "Bearer",
       updatedAt: new Date(),

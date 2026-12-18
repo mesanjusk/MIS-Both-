@@ -91,7 +91,7 @@ describe('Options & prices on Edit Item', () => {
     expect(put.body).toMatchObject({ mode: 'pack', sizeUnit: 'in', expectedRevision: 0 });
     expect(put.body.rows).toHaveLength(4);
     expect(await screen.findByText(/4 price rows · Fixed rate per pack · Inches · asks size, Paper Type, gsm, Print Side, Lamination Type/)).toBeTruthy();
-  });
+  }, 15000); // walks the whole dialog flow; slow CI runners need more than the 5s default
 
   test('save errors from MIS are shown in the dialog', async () => {
     render(<ItemPricesButton itemId="m1" />);

@@ -37,7 +37,7 @@ describe('financial write-path invariants', () => {
   });
 
   test('bank confirmation reuses a matched diary transaction', () => {
-    const code = src('routes/BankStatement.js');
+    const code = src('routes/BankStatement.js') + src('services/bankStatement/reconciliation.js');
     expect(code).toContain('Linked to matched Diary transaction');
     expect(code).toContain('upsertBalancedTransaction');
     expect(code).toContain('bank-owned postings reversed');

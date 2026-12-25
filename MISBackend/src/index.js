@@ -444,6 +444,7 @@ async function runLedgerIntegrityStartupTask() {
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
   require('./services/designCoverageService').initDesignCoverage();
+  require('./services/earlyPrintFolderService').initEarlyPrintFolders();
   require('./services/driveClientFolderService').initClientFolderSync();
   initTaskDigestScheduler();
   initProofFollowupScheduler();

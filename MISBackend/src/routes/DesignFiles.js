@@ -50,7 +50,7 @@ const Transaction = require('../repositories/transaction');
 const Usertasks = require('../repositories/usertask');
 const { upsertVendorJob } = require('../services/vendorJobService');
 const { postCustomerInvoice } = require('../services/accountingPostingService');
-const { ensureArchiveOrderFolderSafe, parseFolderDate, monthFolderSortKey } = require('../services/driveArchiveFolderService');
+const { ensureArchiveOrderFolderSafe, isWaitingPrintFolder, parseFolderDate, monthFolderSortKey } = require('../services/driveArchiveFolderService');
 const { assignOrderToUser } = require('../services/orderTaskService');
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const { normalizePhone } = require('../utils/phone');
@@ -198,7 +198,9 @@ router.get('/scan', async (_req, res) => {
     // 2. List files in all subfolders in parallel (backup files already excluded by listChildren)
     const folderScans = await Promise.all(
       numbered.map(async (folder) => {
-        const files = await listChildren(drive, folder.id);
+        // Printing folders MIS made early are not design files: listed here they
+        // would look like unmatched files waiting for an order.
+        const files = (await listChildren(drive, folder.id)).filter((file) => !file.appProperties?.misPrintFolder);
         return files.map((file) => ({
           fileId: file.id,
           fileName: file.name,
@@ -1586,7 +1588,7 @@ router.get('/scan-archive', async (_req, res) => {
           const sections = await Promise.all(
             sectionFolders.map(async (sectionFolder) => {
               const sectionStageNum = archiveSectionStage(sectionFolder.name);
-              const files = await listChildren(drive, sectionFolder.id);
+              const files = (await listChildren(drive, sectionFolder.id)).filter((file) => !isWaitingPrintFolder(file));
               const mapped = files.map((file) => ({
                 fileId: file.id,
                 fileName: file.name,
@@ -1596,6 +1598,7 @@ router.get('/scan-archive', async (_req, res) => {
                 dateFolderName: dateFolder.name,
                 monthFolderName: monthFolder.name,
                 sectionFolderName: sectionFolder.name,
+                isFolder: file.mimeType === DRIVE_FOLDER_MIME,
                 stageNumber: sectionStageNum,
                 stageLabel: sectionStageNum ? stageLabel(sectionStageNum) : sectionFolder.name,
                 stageColor: sectionStageNum ? stageColor(sectionStageNum) : null,

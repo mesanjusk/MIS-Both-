@@ -22,6 +22,7 @@ const {
   listSubfolders,
   parseFolderDate,
   ensurePrintingFolder,
+  isWaitingPrintFolder,
 } = require('../services/driveArchiveFolderService');
 const {
   postVendorOpeningBalance,
@@ -123,7 +124,8 @@ async function scanPrintingPayableFolders({ refresh = false } = {}) {
     const printing = await ensurePrintingFolder(drive, dateFolder.id, { create: false });
     if (!printing) return [];
 
-    const orderFolders = await listSubfolders(drive, printing.id);
+    // A folder still waiting for its order has no assignee in its name yet.
+    const orderFolders = (await listSubfolders(drive, printing.id)).filter((folder) => !isWaitingPrintFolder(folder));
     return orderFolders.map((folder) => ({
       folderId: folder.id,
       folderName: folder.name,

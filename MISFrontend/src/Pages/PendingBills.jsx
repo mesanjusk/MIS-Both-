@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, LinearProgress, Paper, Stack, TextField,
+  Alert, Box, Button, Checkbox, Chip, CircularProgress, LinearProgress, Paper, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
@@ -11,11 +11,14 @@ import { fetchPendingBills } from '../services/orderService';
 import axios from '../apiClient';
 import { applyArchiveConfirmation, normalizeArchiveScan, readArchiveCache, writeArchiveCache } from '../Components/dashboard/archiveBrowserCache';
 import { pendingArchiveFiles, filterPendingArchiveFiles } from './pendingArchiveQueue';
+import { MAX_BULK_CONFIRM } from '../Components/dashboard/designFiles/bulkConfirmRows';
 import UpdateDelivery from './updateDelivery';
 
 // Lazy-load the existing Archive confirmation popup only when someone needs it.
 const ArchiveConfirmDialog = lazy(() => import('../Components/dashboard/DesignFilesWidget')
   .then((module) => ({ default: module.ConfirmFinalDialog })));
+
+const BulkConfirmDialog = lazy(() => import('../Components/dashboard/designFiles/BulkConfirmDialog'));
 
 const CACHE_PREFIX = 'mis.pendingBills.v1';
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -73,6 +76,8 @@ export default function PendingBills() {
   const [archivePageSize, setArchivePageSize] = useState(ARCHIVE_PAGE_SIZE);
   const [confirmArchiveFile, setConfirmArchiveFile] = useState(null);
   const [archiveNotice, setArchiveNotice] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkFiles, setBulkFiles] = useState(null);
   const archiveInFlight = useRef(false);
   const localConfirmations = useRef(new Map());
 
@@ -183,23 +188,37 @@ export default function PendingBills() {
     [archivePending, search]
   );
   const archiveVisible = archiveFiltered.slice(0, archivePageSize);
+  // Files confirmed or gone since they were ticked drop out by themselves.
+  const selectedFiles = archivePending.filter((file) => file.canConfirmOrder && selectedIds.has(file.fileId));
+  const selectionFull = selectedFiles.length >= MAX_BULK_CONFIRM;
+  const toggleSelected = (fileId) => setSelectedIds((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(fileId)) next.add(fileId);
+    return next;
+  });
+
+  const recordConfirmation = useCallback((confirmed) => {
+    localConfirmations.current.set(confirmed.fileId, confirmed);
+    const current = readArchiveCache(userName) || archiveSnapshot;
+    // All of them, not only this one: several can arrive before a re-render.
+    let next = current;
+    for (const one of localConfirmations.current.values()) next = applyArchiveConfirmation(next, one);
+    if (next !== current) {
+      writeArchiveCache(userName, next);
+      setArchiveSnapshot(next);
+    }
+  }, [userName, archiveSnapshot]);
 
   const handleArchiveConfirmed = useCallback((message, severity = 'success', confirmed) => {
     if (confirmed?.fileId) {
-      localConfirmations.current.set(confirmed.fileId, confirmed);
-      const current = readArchiveCache(userName) || archiveSnapshot;
-      const next = applyArchiveConfirmation(current, confirmed);
-      if (next !== current) {
-        writeArchiveCache(userName, next);
-        setArchiveSnapshot(next);
-      }
+      recordConfirmation(confirmed);
     } else {
       // Never hide a file without confirmation from the server.
       loadArchive();
     }
     setArchiveNotice({ severity, message });
     setConfirmArchiveFile(null);
-  }, [userName, archiveSnapshot, loadArchive]);
+  }, [recordConfirmation, loadArchive]);
 
   return (
     <Stack spacing={1.5}>
@@ -264,11 +283,41 @@ export default function PendingBills() {
           {archiveSnapshot && archivePending.length > 0 && archiveFiltered.length === 0 && (
             <Alert severity="info">No pending archive files match this search.</Alert>
           )}
+          {archiveVisible.some((file) => file.canConfirmOrder) && (
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap
+              sx={{ position: 'sticky', top: 0, zIndex: 2, py: 0.75, bgcolor: 'background.paper' }}>
+              <Button size="small" variant="contained" color="warning" disabled={!selectedFiles.length}
+                onClick={() => setBulkFiles(selectedFiles)} sx={{ textTransform: 'none' }}>
+                Confirm selected together ({selectedFiles.length})
+              </Button>
+              <Button size="small" sx={{ textTransform: 'none' }}
+                onClick={() => setSelectedIds(new Set(
+                  archiveVisible.filter((file) => file.canConfirmOrder).slice(0, MAX_BULK_CONFIRM).map((file) => file.fileId)
+                ))}>
+                Select first {Math.min(MAX_BULK_CONFIRM, archiveVisible.filter((file) => file.canConfirmOrder).length)}
+              </Button>
+              {selectedFiles.length > 0 && (
+                <Button size="small" color="inherit" sx={{ textTransform: 'none' }} onClick={() => setSelectedIds(new Set())}>
+                  Clear
+                </Button>
+              )}
+              {selectionFull && (
+                <Typography variant="caption" color="text.secondary">Up to {MAX_BULK_CONFIRM} files at a time.</Typography>
+              )}
+            </Stack>
+          )}
           <Stack spacing={0.75}>
             {archiveVisible.map((file) => (
               <Paper key={file.fileId} variant="outlined"
                 sx={{ p: { xs: 1.25, md: 1.5 }, borderRadius: 2, borderColor: 'warning.light' }}>
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+                  {file.canConfirmOrder && (
+                    <Checkbox size="small" sx={{ p: 0.5, alignSelf: { xs: 'flex-start', md: 'center' } }}
+                      checked={selectedIds.has(file.fileId)}
+                      disabled={selectionFull && !selectedIds.has(file.fileId)}
+                      onChange={() => toggleSelected(file.fileId)}
+                      inputProps={{ 'aria-label': `Select ${file.fileName}` }} />
+                  )}
                   <Box sx={{ minWidth: { md: 170 } }}>
                     <Typography variant="caption" color="text.secondary" display="block">
                       {file.archiveMonth} · {file.archiveDate}
@@ -379,6 +428,12 @@ export default function PendingBills() {
             setSelectedOrder(null);
           }}
         />
+      )}
+      {bulkFiles && (
+        <Suspense fallback={<CircularProgress size={20} sx={{ alignSelf: 'center' }} />}>
+          <BulkConfirmDialog files={bulkFiles} cacheScope={userName}
+            onConfirmed={recordConfirmation} onClose={() => setBulkFiles(null)} />
+        </Suspense>
       )}
       {confirmArchiveFile && (
         <Suspense fallback={<CircularProgress size={20} sx={{ alignSelf: 'center' }} />}>

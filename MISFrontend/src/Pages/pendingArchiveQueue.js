@@ -14,7 +14,8 @@ export function pendingArchiveFiles(snapshot) {
           archiveMonth: date.monthName || file.monthFolderName || '',
           archiveDate: date.dateName || file.dateFolderName || '',
           archiveSection: section.sectionName || file.sectionFolderName || '',
-          canConfirmOrder: section.stageNumber === 5,
+          // A job folder inside Final is not a design file; the server refuses it.
+          canConfirmOrder: section.stageNumber === 5 && !file.isFolder,
         }];
       })
     )

@@ -148,6 +148,33 @@ async function isLive(drive, fileId) {
   }
 }
 
+/** True when one of these parents is this folder or sits (up to 6 levels) inside it. */
+async function isInside(drive, parents, folderId) {
+  let current = parents?.[0];
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    if (current === folderId) return true;
+    const { data } = await withRetry(() => drive.files.get({ fileId: current, fields: 'id,parents', supportsAllDrives: true }));
+    current = data?.parents?.[0];
+  }
+  return false;
+}
+
+/**
+ * A customer folder made earlier is reused only while it is in the current
+ * 3 Clients folder. After 3 Clients is changed to another folder, the old
+ * customer folders still exist but are in the wrong place.
+ */
+async function isCurrentClientFolder(ctx, folderId) {
+  if (!ctx.rootId) return false;
+  try {
+    const { data } = await withRetry(() => ctx.drive.files.get({ fileId: folderId, fields: 'id,trashed,parents', supportsAllDrives: true }));
+    return Boolean(data && !data.trashed) && await isInside(ctx.drive, data.parents, ctx.rootId);
+  } catch (err) {
+    if (Number(err?.status || err?.response?.status || err?.code) === 404) return false;
+    throw err;
+  }
+}
+
 const escapeQuery = (value) => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 const NEEDS_LOCATION_MESSAGE = 'Drive does not show which folder holds 1 Month to this Google account. '
@@ -411,7 +438,7 @@ async function chooseFolderName(ctx, customer) {
 async function ensureClientFolder(ctx, customer) {
   const { drive } = ctx;
   const saved = await DriveClientFolder.findOne({ customerUuid: customer.Customer_uuid }).lean();
-  if (saved && (ctx.folderNames.has(customer.Customer_uuid) || await isLive(drive, saved.folderId))) {
+  if (saved && (ctx.folderNames.has(customer.Customer_uuid) || await isCurrentClientFolder(ctx, saved.folderId))) {
     const wanted = ctx.folderNames.get(customer.Customer_uuid) || await chooseFolderName(ctx, customer);
     ctx.folderNames.set(customer.Customer_uuid, wanted);
     if (wanted !== saved.folderName) {
@@ -670,18 +697,6 @@ async function status() {
 
 // ─── New files: right after Confirm Final ────────────────────────────────────
 
-/** True when one of these parents is 1 Month or sits (up to 6 levels) inside it. */
-async function isUnderArchive(drive, parents = []) {
-  const archiveId = process.env.DRIVE_ARCHIVE_FOLDER_ID;
-  let current = parents?.[0];
-  for (let depth = 0; current && depth < 6; depth += 1) {
-    if (current === archiveId) return true;
-    const { data } = await withRetry(() => drive.files.get({ fileId: current, fields: 'id,parents', supportsAllDrives: true }));
-    current = data?.parents?.[0];
-  }
-  return false;
-}
-
 /**
  * Adds shortcuts for one confirmed design file and its Printing order folder.
  * Best effort: never throws, does nothing until the feature is switched on.
@@ -701,7 +716,7 @@ async function syncConfirmedFile({ fileId, printFolderId = null } = {}) {
       const { data } = await withRetry(() => drive.files.get({ fileId: id, fields: 'id,name,trashed,parents', supportsAllDrives: true }));
       // Only 1 Month items: a file still in 0 Today gets its shortcut from the
       // sweep once it reaches 1 Month, so a working copy is never linked.
-      if (data && !data.trashed && await isUnderArchive(drive, data.parents)) {
+      if (data && !data.trashed && await isInside(drive, data.parents, process.env.DRIVE_ARCHIVE_FOLDER_ID)) {
         items.push({ id: data.id, name: data.name, kind });
       }
     }

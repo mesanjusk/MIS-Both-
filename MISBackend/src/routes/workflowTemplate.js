@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const { v4: uuid } = require('uuid');
 const { requireAuth } = require('../middleware/auth');
 const ItemWorkflowTemplate = require('../repositories/itemWorkflowTemplate');

@@ -151,7 +151,8 @@ async function isLive(drive, fileId) {
 const escapeQuery = (value) => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 const NEEDS_LOCATION_MESSAGE = 'Drive does not show which folder holds 1 Month to this Google account. '
-  + 'Create a folder named "3 Clients" in Drive where you want it and paste its link in Customer folders.';
+  + 'In Drive, create a folder named "3 Clients" next to 1 Month and share it as Editor with the Google account '
+  + 'connected to MIS. MIS then finds it by name, or paste its link in Customer folders.';
 
 /** The folder that holds 1 Month, else the one that holds 0 Today (both normally sit in "Daily Work"). */
 async function findParentFolder(drive) {
@@ -165,6 +166,30 @@ async function findParentFolder(drive) {
     }
   }
   return null;
+}
+
+/**
+ * The one "3 Clients" folder this account can add to, wherever it is. Used when
+ * Drive hides the parent of 1 Month. Two or more matches are never guessed
+ * between: the admin pastes the link of the right one instead.
+ */
+async function findSharedClientsFolder(drive) {
+  const matches = [];
+  let pageToken;
+  do {
+    const { data } = await withRetry(() => drive.files.list({
+      q: `name = '${escapeQuery(CLIENTS_FOLDER_NAME)}' and mimeType = '${FOLDER_MIME}' and trashed = false`,
+      fields: 'nextPageToken, files(id,name,capabilities(canAddChildren))',
+      pageSize: 100,
+      pageToken,
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    }));
+    matches.push(...(data.files || []));
+    pageToken = data.nextPageToken || null;
+  } while (pageToken);
+  const usable = matches.filter((folder) => folder.capabilities?.canAddChildren === true);
+  return usable.length === 1 ? usable[0] : null;
 }
 
 /** Folder ID from a Drive link ("…/folders/<id>?usp=…", "…open?id=<id>") or a bare ID. */
@@ -231,7 +256,13 @@ async function resolveClientsRoot(drive, { apply }) {
   const parentId = await findParentFolder(drive);
   if (!parentId) {
     // Drive does not show the parent of a folder that was shared on its own,
-    // or of a shared drive's top folder. A preview still reports the rest.
+    // or of a shared drive's top folder. Use a "3 Clients" folder shared with
+    // this account; without one, a preview still reports the rest.
+    const shared = await findSharedClientsFolder(drive);
+    if (shared) {
+      await saveState({ clientsFolderId: shared.id, clientsFolderName: shared.name });
+      return { id: shared.id, created: false };
+    }
     if (!apply) return { id: null, created: false, needsLocation: true };
     throw new Error(NEEDS_LOCATION_MESSAGE);
   }
@@ -713,6 +744,7 @@ module.exports = {
   status,
   setEnabled,
   setClientsFolder,
+  connectedAccountEmail,
   folderIdFromLink,
   // exported for tests
   orderNumberOf,

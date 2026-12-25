@@ -14,10 +14,10 @@ function fakeDrive() {
   const drive = {
     files: {
       list: jest.fn(async ({ q }) => {
-        const parent = q.match(/'([^']+)' in parents/)[1];
+        const parent = q.match(/'([^']+)' in parents/)?.[1];
         const mime = q.match(/mimeType = '([^']+)'/)?.[1];
         const name = q.match(/name = '((?:[^'\\]|\\.)*)'/)?.[1]?.replace(/\\'/g, "'");
-        const files = [...items.values()].filter((f) => !f.trashed && f.parents.includes(parent)
+        const files = [...items.values()].filter((f) => !f.trashed && (!parent || f.parents.includes(parent))
           && (!mime || f.mimeType === mime) && (!name || f.name === name));
         return { data: { files: files.map((f) => ({ ...f })), nextPageToken: null } };
       }),
@@ -219,4 +219,32 @@ test('when Drive hides the parent of 1 Month: preview still works, and a pasted 
   const report = await Service.runSweep({ dryRun: false });
   expect(report.shortcutsCreated).toBe(1);
   expect(shortcutsIn(folderNamed(mine, 'Ramesh').id)).toHaveLength(1);
+});
+
+test('when Drive hides the parent of 1 Month: a shared "3 Clients" folder is found by name', async () => {
+  const tree = buildTree();
+  mockFake.items.get('archive').parents = [];
+  await customer('c-1', 'Ramesh');
+  await order(153, 'c-1');
+  mockFake.add({ name: '153 - Ramesh - Card.cdr', parents: [tree.final] });
+  const shared = (id, canAddChildren) => mockFake.add({ id, name: '3 Clients', mimeType: FOLDER, capabilities: { canAddChildren } });
+
+  shared('viewOnlyClients', false); // cannot be written to
+  await expect(Service.runSweep({ dryRun: false })).rejects.toThrow(/share it as Editor/);
+
+  const right = shared('sharedClients', true);
+  const report = await Service.runSweep({ dryRun: false });
+  expect(report.shortcutsCreated).toBe(1);
+  expect(shortcutsIn(folderNamed(right, 'Ramesh').id)).toHaveLength(1);
+  expect((await Service.status()).clientsFolderId).toBe(right);
+});
+
+test('two shared "3 Clients" folders are never guessed between', async () => {
+  buildTree();
+  mockFake.items.get('archive').parents = [];
+  for (const id of ['clientsOne', 'clientsTwo']) {
+    mockFake.add({ id, name: '3 Clients', mimeType: FOLDER, capabilities: { canAddChildren: true } });
+  }
+  await expect(Service.runSweep({ dryRun: false })).rejects.toThrow(/paste its link/);
+  expect((await Service.status()).clientsFolderId).toBeNull();
 });

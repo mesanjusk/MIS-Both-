@@ -79,7 +79,9 @@ async function placeholderCustomer() {
   if (existing) return existing;
   return Customers.findOneAndUpdate({ Customer_uuid: TEMP }, { $setOnInsert: { Customer_uuid: TEMP, Customer_name: 'Temp – Design File', Customer_group: 'Temp', Mobile_number: '0000000000', Status: 'Active' } }, { upsert: true, new: true }).lean();
 }
-const DESIGN_STAGES = { 1: ['new_design', 'New Design'], 2: ['old_design', 'Old Design'], 3: ['hold', 'Hold'], 4: ['ready_to_print', 'Ready2Print'], 7: ['approval', 'Approval'] };
+// A designer may save straight into 5.Final without passing 1.New Design.
+const FINAL_STAGE = 5;
+const DESIGN_STAGES = { 1: ['new_design', 'New Design'], 2: ['old_design', 'Old Design'], 3: ['hold', 'Hold'], 4: ['ready_to_print', 'Ready2Print'], [FINAL_STAGE]: ['ready_to_print', 'Final'], 7: ['approval', 'Approval'] };
 const RECOVERY_GRACE_MS = 90000;
 function stageNumber(folder) {
   const match = String(folder?.name || '').match(/^(\d+)(?:\D|$)/);
@@ -88,6 +90,15 @@ function stageNumber(folder) {
 function replacementCandidates(files, slot, original) {
   return files.filter(f => f.id !== original?.id && f.id !== slot.fileId && f.mimeType !== 'application/vnd.google-apps.folder' && !f.trashed && (!f.appProperties?.misIntakeSlot || f.appProperties.misIntakeSlot === slot.slotKey) && claimedName(f.name, slot.number));
 }
+// One job can have several artworks in 5.Final (front, back, sizes). They share
+// one order, so only copies in the working folders need a person to choose:
+// a working copy wins over Final, and Final alone gives its first file by name.
+function claimable(candidates, finalFolderId) {
+  const working = candidates.filter(f => !f.parents?.includes(finalFolderId));
+  if (working.length || !finalFolderId) return working;
+  return [...candidates].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).slice(0, 1);
+}
+const finalFolderIdOf = folders => folders.find(f => stageNumber(f) === FINAL_STAGE)?.id || null;
 async function createClaimedOrder(slot, file, hint, stage = 1) {
   const [orderStage, stageLabel] = DESIGN_STAGES[stage] || DESIGN_STAGES[1];
   const [existing, linked, otherOrder] = await Promise.all([
@@ -141,6 +152,7 @@ async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
   while (byNumber.has(through + 1)) through++;
   const numbers = [...byNumber.keys()].filter(number => number <= through && number !== slot.number && number !== slot.reuseNextNumber).sort((a, b) => a - b);
   const issues = [];
+  const finalFolderId = finalFolderIdOf(designFolders);
   const recovered = [];
   if (numbers.length) {
     const existing = await Orders.find({ Order_Number: { $in: numbers } }, { Order_Number: 1, Order_uuid: 1, driveFile: 1, isTemporary: 1, autoDesignIntake: 1 }).lean();
@@ -150,10 +162,13 @@ async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
     const linked = new Map(links.map(link => [link.driveFileId, link.orderUuid]));
     if (through > seq) await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: through } }, { upsert: true });
     for (const number of numbers) {
-      const candidates = byNumber.get(number);
       const order = orders.get(number);
+      // The order's own file may be any of them; a new order takes one.
+      const candidates = order ? byNumber.get(number) : claimable(byNumber.get(number), finalFolderId);
       const file = order ? candidates.find(candidate => candidate.id === order.driveFile?.fileId) : candidates.length === 1 ? candidates[0] : null;
       if (!file) {
+        // More artworks of an existing order, finished in Final: nothing to resolve.
+        if (order && candidates.every(candidate => candidate.parents?.includes(finalFolderId))) continue;
         issues.push(order ? `#${number} already belongs to another order` : `#${number} has multiple artworks`);
         continue;
       }
@@ -213,7 +228,7 @@ async function recoverRenamedBlank({ drive, slot, save, folder, dailyFolders, fi
   const next = recoveredBlankNumber(current, template, slot, folder.id);
   if (!next || await hasBlankReferences(file.id)) return false;
   const previous = slot.number;
-  const candidates = replacementCandidates(files, slot, file);
+  const candidates = claimable(replacementCandidates(files, slot, file), finalFolderIdOf(dailyFolders));
   if (candidates.length > 1) throw Error('Multiple saved artworks for previous reserved number; resolve before recovery.');
   if (candidates.length === 1) {
     const candidate = candidates[0];
@@ -381,7 +396,7 @@ async function tick() {
       // the same job. Desktop save-as can also replace a Drive ID: recover only
       // a unique exact-number claim, never an arbitrary unnumbered design.
       if (slot.fileId && !inNewDesign && !(DESIGN_STAGES[stage] && claimedName(file?.name, slot.number))) {
-        const candidates = replacementCandidates(stageFiles, slot, file);
+        const candidates = claimable(replacementCandidates(stageFiles, slot, file), finalFolderIdOf(dailyFolders));
         if (candidates.length > 1) throw Error('Multiple replacement files have the reserved number; resolve manually.');
         if (candidates.length === 1 && !(file && !file.trashed && claimedName(file.name, slot.number))) {
           await save({ saveAsFileId: candidates[0].id, missingSince: null });
@@ -405,7 +420,7 @@ async function tick() {
           throw Error('Reserved #' + slot.number + ' file is named ' + file.name + '; cannot verify it as an unchanged unused blank.');
         }
         if (stage === 1 && file.name.toLowerCase() === blankName(slot.number)) {
-          const candidates = replacementCandidates(stageFiles, slot, file);
+          const candidates = claimable(replacementCandidates(stageFiles, slot, file), finalFolderIdOf(dailyFolders));
           if (candidates.length > 1) throw Error('Multiple Save As artworks have the reserved number; resolve manually.');
           if (candidates.length === 1) {
             await save({ saveAsFileId: candidates[0].id });

@@ -11,7 +11,8 @@
  *   never a raw account-name string.
  * • Account_name is stored alongside the UUID as a denormalized display label.
  * • Every posting validates that Σ Debit = Σ Credit before writing to the DB.
- * • Account balances are updated atomically after each successful posting.
+ * • The posting and its account-balance movement commit together, or not at all
+ *   (utils/atomically.js).
  * • Source codes (BUSINESS_SOURCES) allow any module to trace which business
  *   event generated a particular transaction.
  */
@@ -28,6 +29,7 @@ const {
   applyBalanceMovement,
 } = require('./accountRegistry');
 const { parseAmount } = require('../utils/money');
+const { atomically } = require('../utils/atomically');
 
 // ---------------------------------------------------------------------------
 // System account NAMES – used only as lookup keys, never stored raw in records.
@@ -248,14 +250,27 @@ async function findByEventKey(eventKey, { source, orderUuid, orderNumber }) {
 }
 
 /**
- * Create the posting, treating a duplicate-key rejection as "someone else
+ * Create the posting and move the account balances as one unit, treating a duplicate-key rejection as "someone else
  * posted this event first" rather than an error.
  *
  * @returns {Promise<{doc: object, existing: boolean}>}
  */
 async function createTransaction({ eventKey, doc }) {
   try {
-    return { doc: await Transaction.create(doc), existing: false };
+    const created = await atomically(async ({ transactional }) => {
+      const row = await Transaction.create(doc);
+      try {
+        await updateBalancesForJournal(doc.Journal_entry);
+      } catch (err) {
+        // Inside a transaction the failure must undo the posting as well.
+        if (transactional) throw err;
+        logger.error(
+          `Account balance update failed after posting txn ${row.Transaction_uuid}: ${err.message}`
+        );
+      }
+      return row;
+    });
+    return { doc: created, existing: false };
   } catch (err) {
     const isDuplicateEvent = eventKey && (err.code === 11000 || err.code === 11001);
     if (!isDuplicateEvent) throw err;
@@ -340,16 +355,6 @@ async function postBalancedTransaction({
   // A concurrent caller won the unique index; its row is the posting.
   if (transaction.existing) return { transaction: transaction.doc, existing: true };
 
-  // Update running balances in the Accounts collection. Awaited so a failure is
-  // logged rather than lost; the transaction itself remains the record.
-  try {
-    await updateBalancesForJournal(Journal_entry);
-  } catch (err) {
-    logger.error(
-      `Account balance update failed after posting txn ${transaction.doc.Transaction_uuid}: ${err.message}`
-    );
-  }
-
   return { transaction: transaction.doc, existing: false };
 }
 
@@ -424,9 +429,10 @@ async function upsertBalancedTransaction({
   existing.Customer_uuid = customerUuid || null;
   existing.Upi_reference = reference || '';
   existing.Source = String(source);
-  await existing.save();
-
-  await applyBalanceMovement({ reverse: previousJournal, apply: Journal_entry });
+  await atomically(async () => {
+    await existing.save();
+    await applyBalanceMovement({ reverse: previousJournal, apply: Journal_entry });
+  });
 
   return { transaction: existing, existing: true };
 }
@@ -445,9 +451,13 @@ async function reverseAndDeleteTransaction(query = {}) {
     Type: line.Type,
     Amount: line.Amount,
   }));
-  await Transaction.deleteOne({ _id: existing._id });
-  await applyBalanceMovement({ reverse: journal });
-  return existing;
+  return atomically(async () => {
+    const { deletedCount } = await Transaction.deleteOne({ _id: existing._id });
+    // Someone else deleted it first and reversed it; do not reverse it twice.
+    if (deletedCount === 0) return null;
+    await applyBalanceMovement({ reverse: journal });
+    return existing;
+  });
 }
 
 // ---------------------------------------------------------------------------

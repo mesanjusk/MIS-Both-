@@ -7,8 +7,10 @@ const Transaction = require("../repositories/transaction");
 const Order = require("../repositories/order");
 const { getCustomerTimeline } = require("../controllers/customerTimelineController");
 const logger = require('../utils/logger');
-const { updateBalancesForJournal, reverseBalancesForJournal } = require('../services/accountRegistry');
+const { replaceOpeningBalance } = require('../services/openingBalancePostingService');
 const transactionNumber = require('../services/transactionNumberService');
+const { validate } = require('../middleware/validate');
+const schemas = require('../validation/writeSchemas');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 
 const OPENING_BALANCE_SOURCE = 'opening:balance';
@@ -39,12 +41,11 @@ async function postCustomerOpeningBalance({ customerUuid, customerName, amount, 
       },
     ],
   }).lean();
-  for (const txn of existing) {
-    await reverseBalancesForJournal(txn.Journal_entry || []);
-    await Transaction.deleteOne({ _id: txn._id });
-  }
 
-  if (!amount || amount <= 0) return;
+  if (!amount || amount <= 0) {
+    await replaceOpeningBalance({ existing });
+    return;
+  }
 
   // The contra-entry is a special Customer record (not in Accounts), so use the UUID and name directly.
   const contraAcct = { uuid: OPENING_BALANCE_ACCOUNT_UUID, name: 'Opening Balance' };
@@ -56,7 +57,7 @@ async function postCustomerOpeningBalance({ customerUuid, customerName, amount, 
 
   const nextId = await transactionNumber.allocate();
 
-  const txn = await Transaction.create({
+  return replaceOpeningBalance({ existing, replacement: {
     Transaction_uuid: uuid(),
     Transaction_id: nextId,
     Transaction_date: txnDate,
@@ -68,10 +69,7 @@ async function postCustomerOpeningBalance({ customerUuid, customerName, amount, 
     Journal_entry,
     Customer_uuid: customerUuid,
     Source: OPENING_BALANCE_SOURCE,
-  });
-
-  await updateBalancesForJournal(Journal_entry).catch((err) => logger.error(`Account balance update failed: ${err.message}`));
-  return txn;
+  } });
 }
 
 /* ----------------------- helpers ----------------------- */
@@ -133,7 +131,7 @@ router.get("/GetCustomerList", async (req, res) => {
 /* ----------------------------------------------------------------
    Add a new customer
 ----------------------------------------------------------------- */
-router.post("/addCustomer", async (req, res) => {
+router.post("/addCustomer", validate({ body: schemas.customer }), async (req, res) => {
   const {
     Customer_name,
     Mobile_number,
@@ -374,7 +372,7 @@ router.patch("/:uuid/email", async (req, res) => {
   }
 });
 
-router.put("/update/:id", async (req, res) => {
+router.put("/update/:id", validate({ body: schemas.customer }), async (req, res) => {
   const { id } = req.params;
   const {
     Customer_name,

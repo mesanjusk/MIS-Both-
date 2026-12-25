@@ -172,7 +172,6 @@ client.interceptors.response.use(
     return response;
   },
   async (error) => {
-    const originalConfig = error?.config || {};
     const isNetworkFailure = !error?.response;
 
     // Only a rejection of the MIS login session should log the user out.

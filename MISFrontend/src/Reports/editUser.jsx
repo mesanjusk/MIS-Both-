@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Autocomplete, TextField } from '@mui/material';
 import axios from '../apiClient.js';
 import { toast, ToastContainer } from '../Components';
@@ -27,7 +27,7 @@ export default function EditUser({ userId, closeModal }) {
                     setGroupOptions(options);
                 }
             })
-            .catch(err => {
+            .catch(() => {
                 toast.error("Failed to load user groups");
             });
 
@@ -68,7 +68,7 @@ export default function EditUser({ userId, closeModal }) {
                         });
                     }
                 })
-                .catch(err => {
+                .catch(() => {
                     toast.error("Failed to load user data");
                 });
         }

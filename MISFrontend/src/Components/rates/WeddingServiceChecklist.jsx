@@ -15,7 +15,7 @@ const EMPTY_ROWS = [
 ];
 
 export default function WeddingServiceChecklist({
-  brand, brandLabel, code, quote, qty, selected, onToggle, nameLabelQty,
+  brand, brandLabel, code, quote, selected, onToggle, nameLabelQty,
   onNameLabelQty, otherQty, onOtherQty, deliveryDays, onDeliveryDays,
   loading = false, isAdmin = false,
 }) {

@@ -14,6 +14,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const helmet = require("helmet");
 const http = require("http");
 const connectDB = require("./config/mongo");
+const { getReadiness } = require("./utils/readiness");
 const compression = require("compression");
 const { errorHandler, notFound } = require("./middleware/errorHandler");
 const { uploadErrorHandler } = require("./middleware/uploadLimits");
@@ -196,6 +197,14 @@ app.use(featureToggleMiddleware);
 // so a deploy can be confirmed from outside. Nothing else about the
 // environment is exposed here — see utils/releaseInfo.js.
 app.get("/", (_req, res) => res.json(getHealthPayload()));
+
+// "/" says the process is up; "/ready" says it can serve requests (database
+// reachable). Kept apart so a database blip does not make the host restart a
+// healthy process.
+app.get("/ready", async (_req, res) => {
+  const ready = await getReadiness();
+  res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ok: ready });
+});
 
 // ---------- API routes ----------
 app.use("/api/users", Users);

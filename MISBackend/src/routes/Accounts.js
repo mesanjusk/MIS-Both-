@@ -4,17 +4,26 @@ const { requireAuth } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const Accounts = require('../repositories/accounts');
 const Transaction = require('../repositories/transaction');
-const logger = require('../utils/logger');
+const { replaceOpeningBalance } = require('../services/openingBalancePostingService');
+const { atomically } = require('../utils/atomically');
+const { validate } = require('../middleware/validate');
+const schemas = require('../validation/writeSchemas');
 const { requirePermission } = require('../middleware/requirePermission');
 const transactionNumber = require('../services/transactionNumberService');
 const {
   resolve: resolveAccount,
-  updateBalancesForJournal,
-  reverseBalancesForJournal,
   invalidateCache,
 } = require('../services/accountRegistry');
 
 const OPENING_BALANCE_SOURCE = 'opening:balance';
+
+/** Opening-balance postings that belong to this account (not the equity side). */
+async function findOpeningBalances(accountUuid) {
+  const txns = await Transaction.find({ Source: OPENING_BALANCE_SOURCE }).lean();
+  return txns.filter((txn) => (txn.Journal_entry || []).some(
+    (l) => l.Account_id === accountUuid && l.Account_name?.toLowerCase() !== 'opening balance equity'
+  ));
+}
 
 router.use(requireAuth);
 
@@ -58,7 +67,7 @@ router.get('/opening-balance', async (_req, res) => {
 
 // POST /api/accounts/opening-balance — upsert opening balance for one account
 // Body: { accountUuid, amount, side ('debit'|'credit'), date? }
-router.post('/opening-balance', requirePermission('canPostTransactions'), async (req, res) => {
+router.post('/opening-balance', requirePermission('canPostTransactions'), validate({ body: schemas.openingBalance }), async (req, res) => {
   try {
     const { accountUuid, amount, side, date } = req.body;
     const cleanAmount = Number(amount);
@@ -79,18 +88,8 @@ router.post('/opening-balance', requirePermission('canPostTransactions'), async 
       return res.status(400).json({ error: `Account UUID '${accountUuid}' not found in Accounts collection` });
     }
 
-    // Delete any existing opening balance transaction for this account so we can re-post
-    const existingTxns = await Transaction.find({ Source: OPENING_BALANCE_SOURCE }).lean();
-    for (const txn of existingTxns) {
-      const hasThisAccount = (txn.Journal_entry || []).some(
-        (l) => l.Account_id === acctResult.uuid && l.Account_name?.toLowerCase() !== 'opening balance equity'
-      );
-      if (hasThisAccount) {
-        // Reverse balance impact before deleting
-        await reverseBalancesForJournal(txn.Journal_entry || []);
-        await Transaction.deleteOne({ _id: txn._id });
-      }
-    }
+    // Any opening balance already posted for this account is replaced below
+    const existing = await findOpeningBalances(acctResult.uuid);
 
     // Build the new balanced journal entry
     const txnDate = date ? new Date(date) : new Date();
@@ -105,7 +104,7 @@ router.post('/opening-balance', requirePermission('canPostTransactions'), async 
 
     const nextId = await transactionNumber.allocate();
 
-    const txn = await Transaction.create({
+    const txn = await replaceOpeningBalance({ existing, replacement: {
       Transaction_uuid: uuidv4(),
       Transaction_id: nextId,
       Transaction_date: txnDate,
@@ -116,9 +115,7 @@ router.post('/opening-balance', requirePermission('canPostTransactions'), async 
       Created_by: req.user?.userName || 'system',
       Journal_entry,
       Source: OPENING_BALANCE_SOURCE,
-    });
-
-    await updateBalancesForJournal(Journal_entry).catch((err) => logger.error(`Account balance update failed: ${err.message}`));
+    } });
 
     res.json({ transaction: txn });
   } catch (err) {
@@ -182,17 +179,8 @@ router.post('/opening-balance/bulk', requirePermission('canPostTransactions'), a
           continue;
         }
 
-        // Remove any existing opening balance for this account
-        const existingTxns = await Transaction.find({ Source: OPENING_BALANCE_SOURCE }).lean();
-        for (const txn of existingTxns) {
-          const hasThisAccount = (txn.Journal_entry || []).some(
-            (l) => l.Account_id === acctResult.uuid && l.Account_name?.toLowerCase() !== 'opening balance equity'
-          );
-          if (hasThisAccount) {
-            await reverseBalancesForJournal(txn.Journal_entry || []);
-            await Transaction.deleteOne({ _id: txn._id });
-          }
-        }
+        // Any opening balance already posted for this account is replaced below
+        const existing = await findOpeningBalances(acctResult.uuid);
 
         const txnDate = row.date ? new Date(row.date) : (date ? new Date(date) : new Date());
         const debitLine = row.side === 'debit'
@@ -205,7 +193,7 @@ router.post('/opening-balance/bulk', requirePermission('canPostTransactions'), a
         const Journal_entry = [debitLine, creditLine];
         const nextId = await transactionNumber.allocate();
 
-        await Transaction.create({
+        await replaceOpeningBalance({ existing, replacement: {
           Transaction_uuid: uuidv4(),
           Transaction_id: nextId,
           Transaction_date: txnDate,
@@ -216,9 +204,7 @@ router.post('/opening-balance/bulk', requirePermission('canPostTransactions'), a
           Created_by: req.user?.userName || uploaded_by || 'system',
           Journal_entry,
           Source: OPENING_BALANCE_SOURCE,
-        });
-
-        await updateBalancesForJournal(Journal_entry).catch((err) => logger.error(`Account balance update failed: ${err.message}`));
+        } });
         results.push({ account_name: row.account_name, amount: row.amount, side: row.side, success: true, message: `Saved for ${acctResult.name}` });
       } catch (rowErr) {
         results.push({ account_name: row.account_name, amount: row.amount, side: row.side, success: false, error: rowErr.message });
@@ -237,19 +223,9 @@ router.post('/opening-balance/bulk', requirePermission('canPostTransactions'), a
 router.delete('/opening-balance/:accountUuid', requirePermission('canDeleteTransactions'), async (req, res) => {
   try {
     const { accountUuid } = req.params;
-    const txns = await Transaction.find({ Source: OPENING_BALANCE_SOURCE }).lean();
-    let deleted = 0;
-    for (const txn of txns) {
-      const hasAccount = (txn.Journal_entry || []).some(
-        (l) => l.Account_id === accountUuid && l.Account_name?.toLowerCase() !== 'opening balance equity'
-      );
-      if (hasAccount) {
-        await reverseBalancesForJournal(txn.Journal_entry || []);
-        await Transaction.deleteOne({ _id: txn._id });
-        deleted++;
-      }
-    }
-    res.json({ deleted });
+    const existing = await findOpeningBalances(accountUuid);
+    await replaceOpeningBalance({ existing });
+    res.json({ deleted: existing.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -268,15 +244,21 @@ router.delete('/:uuid', requirePermission('canDeleteTransactions'), async (req, 
       return res.status(404).json({ error: 'Account not found' });
     }
 
-    let migratedTxns = 0;
-    if (migrateToUuid) {
-      const targetAccount = await Accounts.findOne({ Account_uuid: migrateToUuid }).lean();
-      if (!targetAccount) {
-        return res.status(400).json({ error: 'migrateToUuid account not found' });
-      }
+    const targetAccount = migrateToUuid
+      ? await Accounts.findOne({ Account_uuid: migrateToUuid }).lean()
+      : null;
+    if (migrateToUuid && !targetAccount) {
+      return res.status(400).json({ error: 'migrateToUuid account not found' });
+    }
 
+    // Re-pointing the journals and removing the account commit together, so no
+    // journal line is left naming an account that no longer exists.
+    const migratedTxns = await atomically(async () => {
+      let migrated = 0;
       // Update all transactions that have journal lines referencing the old UUID
-      const txnsToUpdate = await Transaction.find({ 'Journal_entry.Account_id': oldUuid }).lean();
+      const txnsToUpdate = targetAccount
+        ? await Transaction.find({ 'Journal_entry.Account_id': oldUuid }).lean()
+        : [];
       for (const txn of txnsToUpdate) {
         const updatedLines = (txn.Journal_entry || []).map((line) =>
           line.Account_id === oldUuid
@@ -284,11 +266,11 @@ router.delete('/:uuid', requirePermission('canDeleteTransactions'), async (req, 
             : line
         );
         await Transaction.updateOne({ _id: txn._id }, { $set: { Journal_entry: updatedLines } });
-        migratedTxns++;
+        migrated++;
       }
-    }
-
-    await Accounts.deleteOne({ Account_uuid: oldUuid });
+      await Accounts.deleteOne({ Account_uuid: oldUuid });
+      return migrated;
+    });
     invalidateCache();
 
     return res.json({ success: true, deletedUuid: oldUuid, migratedTransactions: migratedTxns });

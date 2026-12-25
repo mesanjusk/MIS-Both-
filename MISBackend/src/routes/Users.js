@@ -83,7 +83,7 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
           sv: Number(user.Session_version || 0),
         },
         process.env.ACCESS_TOKEN_SECRET,
-        { expiresIn: process.env.JWT_EXPIRY || "365d" }
+        { expiresIn: process.env.JWT_EXPIRY || "30d" }
       );
 
       // Migrate plain-text passwords to scrypt on first login

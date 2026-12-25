@@ -1,4 +1,3 @@
-/* eslint-disable react/prop-types */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../apiClient.js';
@@ -226,7 +225,7 @@ export default function AddOrder1({ closeModal }) {
   const [mobileToSend, setMobileToSend] = useState('');
   const [sendWhatsAppAfterSave, setSendWhatsAppAfterSave] = useState(false);
   const [isVendorChecked, setIsVendorChecked] = useState(false);
-  const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
+  const [, setIsSendingWhatsApp] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
   const [latestOrderNumber, setLatestOrderNumber] = useState('');
   const [optionsLoading, setOptionsLoading] = useState(true);

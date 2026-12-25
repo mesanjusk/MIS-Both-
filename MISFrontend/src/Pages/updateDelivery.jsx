@@ -1,4 +1,3 @@
-/* eslint-disable react/prop-types */
 // src/Pages/updateDelivery.jsx — strictly matches your backend
 // ✅ ONLY calls PUT /order/updateDelivery/:id (no POST fallback)
 // ✅ react-hot-toast
@@ -48,7 +47,9 @@ function readSessionCache() {
 function writeSessionCache(data) {
   try {
     sessionStorage.setItem("UpdateDelivery.cache.v1", JSON.stringify(data));
-  } catch {}
+  } catch {
+    // Storage full or blocked: the cache is only a speed-up.
+  }
 }
 
 async function getCustomersAndItems() {
@@ -89,7 +90,6 @@ export default function UpdateDelivery({
   order = {},
   mode = "edit",
   onOrderPatched = () => {},
-  onOrderReplaced = () => {},
   // The sale-invoice posting this editor was opened on (ledger "Edit" flow).
   // When given, that posting is the one updated instead of looking one up.
   invoiceTxn = null,

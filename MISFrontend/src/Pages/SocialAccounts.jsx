@@ -160,7 +160,7 @@ export default function SocialAccounts() {
         <Box>
           <Typography variant="h5" fontWeight={900}>Instagram connection</Typography>
           <Typography variant="caption" color="text.secondary">
-            Used by Leads to read Instagram DMs. Connect through Meta's official sign-in; Test Connection makes a real API call.
+            Used by Leads to read Instagram DMs. Connect through Meta&apos;s official sign-in; Test Connection makes a real API call.
           </Typography>
         </Box>
       </Stack>

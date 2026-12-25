@@ -1,19 +1,14 @@
 // The blocking lint gate.
 //
-// The project carries roughly 1400 legacy lint errors, almost all of them
-// `react/prop-types` on components written before the rule was enabled. Making
-// `eslint .` blocking would mean either a mass rewrite of files this release
-// does not touch, or a permanently red build that everyone learns to ignore.
-// Neither protects anything.
+// `npm run lint` also blocks in CI and has no errors today. This smaller config
+// is the part that must never be relaxed to get a build through.
 //
-// So this config enables only the rules that catch code which *cannot work* —
+// It enables only the rules that catch code which *cannot work* —
 // a reference that does not exist, a hook called conditionally, a variable
 // declared twice, a `finally` that swallows a return. Those are bugs, not
 // style, and every one of them is worth stopping a merge for.
 //
-// It is deliberately a floor, not a ceiling. `npm run lint` still reports
-// everything; the remaining debt is inventoried in docs/LINT_TECHNICAL_DEBT.md
-// and can be paid down file by file, raising this gate as it goes.
+// It is deliberately a floor, not a ceiling.
 
 import globals from 'globals';
 import react from 'eslint-plugin-react';

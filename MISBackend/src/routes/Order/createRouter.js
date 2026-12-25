@@ -15,6 +15,8 @@ const { applyWorkflowToOrder } = require("../../services/workflowTemplateService
 const { buildDefaultDueDate } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { requirePermission } = require("../../middleware/requirePermission");
+const { validate } = require("../../middleware/validate");
+const schemas = require("../../validation/writeSchemas");
 const { norm, toDate, normalizeItems, normalizeSteps } = require("../../utils/orderHelpers");
 const { checkLinePrices, isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
 const {
@@ -28,7 +30,7 @@ const {
 } = require("./_shared");
 
 /* ----------------------- CREATE NEW ORDER ----------------------- */
-router.post("/addOrder", requirePermission("canCreateOrders"), async (req, res) => {
+router.post("/addOrder", requirePermission("canCreateOrders"), validate({ body: schemas.order }), async (req, res) => {
   try {
     const {
       Customer_uuid,

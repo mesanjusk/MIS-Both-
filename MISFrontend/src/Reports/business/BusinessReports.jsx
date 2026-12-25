@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Lock, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 

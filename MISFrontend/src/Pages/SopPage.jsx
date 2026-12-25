@@ -10,7 +10,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { PageContainer, SectionCard } from '../Components/ui';
 import axios from '../apiClient';
 import { fetchResponsibilities } from '../services/operationsService';
-import { OWNERSHIP_SLOTS, ownerRoleLabel } from '../constants/operations';
+import { ownerRoleLabel } from '../constants/operations';
 
 const FREQUENCIES = ['daily', 'weekly', 'monthly'];
 const TIMES = ['morning', 'during_day', 'evening', 'any'];
@@ -33,13 +33,6 @@ const SECTIONS = [
   'Section 16 — Inventory Management',
   'Section 17 — Day End Procedures',
 ];
-
-const TIME_COLOR = {
-  morning: 'warning',
-  during_day: 'info',
-  evening: 'secondary',
-  any: 'default',
-};
 
 const TIME_LABEL = {
   morning: 'Morning',
@@ -475,7 +468,7 @@ export default function SopPage() {
               <Select value={form.autoVerifyKey || ''} label="Automatic verification"
                 onChange={(event) => setForm((oldForm) => ({ ...oldForm, autoVerifyKey: event.target.value }))}>
                 <MenuItem value="">Manual confirmation (default)</MenuItem>
-                <MenuItem value="attendance_in">Verified by today's Punch In</MenuItem>
+                <MenuItem value="attendance_in">Verified by today&apos;s Punch In</MenuItem>
               </Select>
             </FormControl>
             {!form.responsibility_uuid && (

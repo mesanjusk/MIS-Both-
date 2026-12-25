@@ -141,7 +141,7 @@ export default function GmailAccounts({ embedded = false }) {
             </code></li>
             <li>Enable the Gmail API in your Google Cloud project</li>
             <li>Set <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 4 }}>GMAIL_REDIRECT_URI</code> in your Render backend env vars</li>
-            <li>Then click "Add Gmail Account" above</li>
+            <li>Then click &quot;Add Gmail Account&quot; above</li>
           </Typography>
         </Paper>
       )}

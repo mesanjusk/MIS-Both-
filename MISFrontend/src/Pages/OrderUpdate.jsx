@@ -1,4 +1,3 @@
-/* eslint-disable react/prop-types */
 // src/Pages/OrderUpdate.jsx
 import { useState, useEffect, useMemo, useRef } from "react";
 import axios from "../apiClient.js";
@@ -319,6 +318,7 @@ export default function OrderUpdate({
       })
       .catch(() => {});
     return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- typing in the name field must not refetch the list
   }, [values.Customer_uuid]);
 
   /* ---------------- Handlers ---------------- */
@@ -830,7 +830,6 @@ export default function OrderUpdate({
             order={order}
             onClose={() => setShowUpdateDelivery(false)}
             onOrderPatched={onOrderPatched}
-            onOrderReplaced={onOrderReplaced}
           />
         )}
       </div>

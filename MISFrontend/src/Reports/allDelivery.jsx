@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import CustomerAccountDialog from '../Components/dashboard/CustomerAccountDialog';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { fetchDeliveredOrders } from "../services/orderService";
 import { fetchCustomers } from "../services/customerService";
 import axios from "../apiClient.js";
@@ -1794,7 +1794,7 @@ export default function AllDelivery() {
                 </TableContainer>
               ) : (
                 <Typography variant="body2" color="text.secondary" sx={{ py: 0.5 }}>
-                  No items. Click "Add Item" to add one.
+                  No items. Click &quot;Add Item&quot; to add one.
                 </Typography>
               )}
             </Box>
@@ -1810,7 +1810,7 @@ export default function AllDelivery() {
               </Stack>
               {editPOExtraCharges.length === 0 ? (
                 <Typography variant="body2" color="text.secondary" sx={{ py: 0.5 }}>
-                  No additional charges. Click "Add" to add freight, packing, etc.
+                  No additional charges. Click &quot;Add&quot; to add freight, packing, etc.
                 </Typography>
               ) : (
                 <Stack spacing={1}>

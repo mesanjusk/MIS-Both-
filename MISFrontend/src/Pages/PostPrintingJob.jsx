@@ -15,7 +15,6 @@ import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import {
   fetchPostPrintJobs,
   fetchPostPrintPayables,
@@ -180,6 +179,7 @@ export default function PostPrintingJob() {
   useEffect(() => {
     load();
     if (prefilledOrder) setTab(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only; filters have their own trigger
   }, []);
 
   useEffect(() => {

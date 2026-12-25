@@ -43,6 +43,7 @@ export default function AgingReport() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only; dates are applied by button
   useEffect(() => { loadRows(); }, []);
 
   const totals = useMemo(() => rows.reduce((acc, row) => ({

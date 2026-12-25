@@ -14,30 +14,6 @@ import { toast } from '../Components/Toast';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
-function buildWhatsAppText(inv) {
-  const lines = [
-    `🧾 *INVOICE #${inv.orderNumber || '—'}*`,
-    `📅 Date: ${inv.dateStr || ''}`,
-    `━━━━━━━━━━━━━━━━━━━━━━`,
-    `🏪 *${inv.storeName || ''}*`,
-    (inv.addressLines || []).filter(Boolean).join(', '),
-    inv.phone ? `📞 ${inv.phone}` : '',
-    `━━━━━━━━━━━━━━━━━━━━━━`,
-    `👤 *Bill To:* ${inv.partyName || '—'}`,
-    `📦 *Items:*`,
-    ...(inv.items || []).map(
-      (i) => `  • ${i.Item}${i.Remark ? ` (${i.Remark})` : ''} × ${i.Quantity} @ ₹${fmt(i.Rate)} = *₹${fmt(i.Amount)}*`
-    ),
-    `━━━━━━━━━━━━━━━━━━━━━━`,
-    `💰 *Grand Total: ₹${fmt(inv.grandTotal)}*`,
-    inv.upiId ? `💳 *Pay via UPI:* ${inv.upiId}` : '',
-    `🔗 *View Invoice:* ${window.location.origin}/invoice/${inv.shareToken}`,
-    ``,
-    `_Thank you for your business!_ 🙏`,
-  ].filter((l) => l !== undefined && l !== null);
-  return lines.join('\n');
-}
-
 export default function InvoicesList() {
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +24,7 @@ export default function InvoicesList() {
   const [preview, setPreview] = useState(null);
   const LIMIT = 50;
 
-  const load = useCallback(async (q = search, pg = page) => {
+  const load = useCallback(async (q, pg) => {
     setLoading(true);
     setBackendDown(false);
     try {

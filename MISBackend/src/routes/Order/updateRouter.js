@@ -3,6 +3,8 @@ const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
 const Orders = require("../../repositories/order");
+const { validate } = require("../../middleware/validate");
+const schemas = require("../../validation/writeSchemas");
 const { assignOrderToUser } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { refreshOrderPaymentStatus } = require("../../services/businessWorkflowService");
@@ -81,7 +83,7 @@ router.patch("/bills/:id/manual-confirmation", requirePermission("canViewAccount
 });
 
 /* ----------------------- UPDATE ORDER (generic) ----------------------- */
-router.put("/updateOrder/:id", requirePermission("canEditOrders"), async (req, res) => {
+router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ body: schemas.order }), async (req, res) => {
   try {
     const {
       Delivery_Date, Items, Steps, vendorAssignments, orderMode, orderNote,
@@ -231,7 +233,7 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), async (req, r
 });
 
 /* ----------------------- UPDATE DELIVERY (Items only) ----------------------- */
-router.put("/updateDelivery/:id", async (req, res) => {
+router.put("/updateDelivery/:id", validate({ body: schemas.orderDelivery }), async (req, res) => {
   const { id } = req.params;
   const { Customer_uuid, Items, extraCharges, invoiceTxnUuid, invoiceTxnId } = req.body;
   try {

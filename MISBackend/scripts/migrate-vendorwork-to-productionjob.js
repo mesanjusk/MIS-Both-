@@ -1,7 +1,7 @@
 // One-time data migration: fold the legacy VendorWork collection (print jobs
 // created by the Google-Drive auto-print-job flow) into ProductionJob, now
 // that ProductionJob is the single schema for every vendor job — print or
-// post-print (see AUDIT_ORDER_PROCESSING_2026-07-31.md and
+// post-print (see docs/archive/AUDIT_ORDER_PROCESSING_2026-07-31.md and
 // services/vendorJobService.js, which is the only writer going forward).
 //
 // Steps:

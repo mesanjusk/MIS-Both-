@@ -1,4 +1,3 @@
-/* eslint-disable react/prop-types */
 // Asks an item's options (size, GSM, paper…) on a bill or order line, in the
 // order set in the item's "Options & prices", and reports the price-list rate.
 // The order routes check the rate again on save (services/linePriceCheck.js).

@@ -1,4 +1,3 @@
-import React from "react";
 
 export default function OrderHeader({ values, notes }) {
   return (

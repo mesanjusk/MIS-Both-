@@ -15,7 +15,7 @@ records and therefore gets the deepest review here.
 |---|---|
 | **Severity** | **Critical** |
 | **File** | `MISBackend/scripts/create-order-indexes.js scrcreate-order-indexes.js` (note: the filename itself is corrupted — a literal space plus a duplicated/garbled name, likely leftover from a bad file operation) |
-| **Problem** | Line 6 hardcodes a full MongoDB Atlas connection string with a real username and password as the fallback when `MONGO_URI` isn't set: `mongodb+srv://sanjuahuja:cY7NtMKm8M10MbUs@cluster0.wdfsd.mongodb.net/MISSK`. It has been in git history since commit `65f7ba7` and is present on `main` today — anyone with read access to the repo (or its history) has full read/write access to that database. |
+| **Problem** | Line 6 hardcodes a full MongoDB Atlas connection string with a real username and password as the fallback when `MONGO_URI` isn't set: `<connection string removed>`. It has been in git history since commit `65f7ba7` and is present on `main` today — anyone with read access to the repo (or its history) has full read/write access to that database. |
 | **Recommendation** | Rotate the Atlas password for `sanjuahuja` immediately (git history removal alone does not revoke a still-valid credential). Then remove the hardcoded fallback — the script should `throw` if `process.env.MONGO_URI` is unset, never embed a real URI. Also fix the corrupted filename. Per your instruction, this is documented only; no fix was applied in this pass. |
 
 ---

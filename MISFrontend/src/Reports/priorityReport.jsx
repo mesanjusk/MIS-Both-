@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { deletePriority, fetchPriorities } from '../services/priorityService.js';
 import EditPriority from './editPriority';
 import AddPriority from '../Pages/addPriority';
@@ -6,7 +6,6 @@ import { ConfirmModal, EmptyState } from '../Components';
 
 const PriorityReport = () => {
     const [prioritys, setPrioritys] = useState({});
-    const [priorityNames, setPriorityNames] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [showEditModal, setShowEditModal] = useState(false); 
     const [selectedPriorityId, setSelectedPriorityId] = useState(null); 
@@ -38,7 +37,6 @@ const PriorityReport = () => {
                     }, {});
                     
                     setPrioritys(priorityMap);
-                    setPriorityNames(Object.values(priorityMap).map(c => c.name));
                 } else {
                     setPrioritys({});
                 }
@@ -139,7 +137,7 @@ const PriorityReport = () => {
                                 </thead>
                                 <tbody>
                                     {Object.entries(prioritys)
-                                        .filter(([id, priority]) =>
+                                        .filter(([, priority]) =>
                                             priority.name.toLowerCase().includes(searchTerm.toLowerCase()) 
                                            
                                         )

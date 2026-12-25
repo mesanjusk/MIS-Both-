@@ -13,6 +13,9 @@ const { getStatementInvoiceDetails } = require('../services/statementInvoiceDeta
 const { refreshOrderPaymentStatus }    = require('../services/businessWorkflowService');
 const { validateBalancedJournal }      = require('../services/accountingPostingService');
 const { resolve: resolveAccount, isUuid, applyBalanceMovement } = require('../services/accountRegistry');
+const { validate } = require('../middleware/validate');
+const schemas = require('../validation/writeSchemas');
+const { atomically } = require('../utils/atomically');
 const { v4: uuid, validate: isUuidFormat } = require('uuid');
 
 const cloudinary = require('../utils/cloudinary.js');
@@ -81,11 +84,11 @@ function auditSnapshot(txn) {
 }
 
 /**
- * Append an audit row. Never fails the request: the mutation has already
- * happened, and losing the request would be worse than losing the trail entry,
- * which is logged loudly instead.
+ * Append an audit row. Inside a database transaction a failure is rethrown, so
+ * the change and its trail commit together. Outside one the mutation has already
+ * happened, so the failure is logged loudly instead of losing the request.
  */
-async function recordAudit(req, { action, transaction, before, after }) {
+async function recordAudit(req, { action, transaction, before, after, transactional = false }) {
   try {
     await TransactionAudit.create({
       Transaction_uuid: transaction.Transaction_uuid,
@@ -97,6 +100,7 @@ async function recordAudit(req, { action, transaction, before, after }) {
       after:    after  ? auditSnapshot(after)  : null,
     });
   } catch (err) {
+    if (transactional) throw err;
     logger.error(`Transaction audit write failed for ${transaction.Transaction_uuid} (${action}): ${err.message}`);
   }
 }
@@ -104,18 +108,19 @@ async function recordAudit(req, { action, transaction, before, after }) {
 /**
  * Apply a balance movement and report failure instead of swallowing it.
  *
- * The transaction collection is the ledger of record; Accounts.Balance is a
- * running cache of it. When the cache write fails the transaction still stands,
+ * Inside a database transaction the failure is rethrown, which rolls the posting
+ * back too. Without one (standalone MongoDB) the transaction still stands,
  * so the request is not failed — but the caller is told, and the log carries
  * enough detail to re-run reconcile-account-balances.js.
  *
  * @returns {Promise<string|null>} warning message, or null when applied cleanly
  */
-async function applyBalances(movement, context) {
+async function applyBalances(movement, context, transactional = false) {
   try {
     await applyBalanceMovement(movement);
     return null;
   } catch (err) {
+    if (transactional) throw err;
     logger.error(`Account balance update failed while ${context}: ${err.message}`);
     return 'Transaction saved, but account balances could not be updated. Run the balance reconciliation script.';
   }
@@ -219,7 +224,7 @@ const canEditInvoice = (req, transaction) => {
     || tierFor(req.user?.userGroup || req.user?.User_group) >= 4;
 };
 
-router.post('/addTransaction', requirePermission('canPostTransactions'), boundRequest, upload.single('image'), async (req, res) => {
+router.post('/addTransaction', requirePermission('canPostTransactions'), boundRequest, upload.single('image'), validate({ body: schemas.transaction }), async (req, res) => {
   const requestId = String(req.body?.Bill_receipt_request_id || '').trim();
   const actor = actingUser(req);
   const orderUuid = String(req.body?.Order_uuid || '').trim();
@@ -320,23 +325,24 @@ router.post('/addTransaction', requirePermission('canPostTransactions'), boundRe
       Source:           Source           || '',
     });
 
+    // The posting, its audit row and the balance movement commit together.
+    let balanceWarning;
     try {
-      await newTransaction.save();
+      balanceWarning = await atomically(async ({ transactional }) => {
+        await newTransaction.save();
+        await recordAudit(req, { action: 'create', transaction: newTransaction, after: newTransaction, transactional });
+        return applyBalances(
+          { apply: Journal_entry },
+          `creating txn ${newTransaction.Transaction_uuid}`,
+          transactional
+        );
+      });
     } catch (error) {
       if (!requestId || error.code !== 11000) throw error;
       const existing = await findRetry();
       if (!existing) throw error;
       return res.json({ success: true, result: existing });
     }
-
-    await recordAudit(req, { action: 'create', transaction: newTransaction, after: newTransaction });
-
-    // Update account balances. Awaited: a silent failure here is what lets the
-    // stored balance drift away from the journal.
-    const balanceWarning = await applyBalances(
-      { apply: Journal_entry },
-      `creating txn ${newTransaction.Transaction_uuid}`
-    );
 
     // Refresh order payment status
     try {
@@ -518,7 +524,7 @@ router.get('/:uuid', async (req, res) => {
 // PUT /:uuid  – update a transaction
 // ---------------------------------------------------------------------------
 
-router.put('/:uuid', requirePermission('canEditTransactions'), boundRequest, upload.single('image'), async (req, res) => {
+router.put('/:uuid', requirePermission('canEditTransactions'), boundRequest, upload.single('image'), validate({ body: schemas.transaction }), async (req, res) => {
   try {
     const { uuid: transactionUuid } = req.params;
 
@@ -573,7 +579,7 @@ router.put('/:uuid', requirePermission('canEditTransactions'), boundRequest, upl
     // The transaction as it stands before the edit: its journal is needed to
     // back the old movement out of the account balances, and the rest of it is
     // the audit trail's "before". Read before the update so it is not lost.
-    const previous = await Transaction.findOne({ Transaction_uuid: transactionUuid }).lean();
+    let previous = await Transaction.findOne({ Transaction_uuid: transactionUuid }).lean();
     if (!previous) return res.status(404).json({ success: false, message: 'Transaction not found' });
     if (!canEditInvoice(req, previous)) return res.status(403).json({ success: false, message: 'Only admins and owners can edit invoices.' });
 
@@ -600,21 +606,32 @@ router.put('/:uuid', requirePermission('canEditTransactions'), boundRequest, upl
     };
     if (imageUrl !== undefined) updateData.image = imageUrl;
 
-    const updated = await Transaction.findOneAndUpdate(
-      { Transaction_uuid: transactionUuid },
-      updateData,
-      { new: true }
-    );
+    let updated;
+    let balanceWarning;
+    await atomically(async ({ transactional }) => {
+      // Re-read inside the transaction: the journal backed out below must be the
+      // one this edit replaces, even if another edit landed since the read above.
+      if (transactional) {
+        previous = await Transaction.findOne({ Transaction_uuid: transactionUuid }).lean();
+      }
+      updated = previous && await Transaction.findOneAndUpdate(
+        { Transaction_uuid: transactionUuid },
+        updateData,
+        { new: true }
+      );
+      if (!updated) return;
+
+      await recordAudit(req, { action: 'edit', transaction: updated, before: previous, after: updated, transactional });
+
+      // Net the superseded journal out and the new one in, in a single pass.
+      balanceWarning = await applyBalances(
+        { reverse: previous.Journal_entry || [], apply: Journal_entry },
+        `editing txn ${updated.Transaction_uuid}`,
+        transactional
+      );
+    });
 
     if (!updated) return res.status(404).json({ success: false, message: 'Transaction not found' });
-
-    await recordAudit(req, { action: 'edit', transaction: updated, before: previous, after: updated });
-
-    // Net the superseded journal out and the new one in, in a single pass.
-    const balanceWarning = await applyBalances(
-      { reverse: previous.Journal_entry || [], apply: Journal_entry },
-      `editing txn ${updated.Transaction_uuid}`
-    );
 
     try {
       await refreshOrderPaymentStatus({ orderUuid: updated.Order_uuid, orderNumber: updated.Order_number });
@@ -645,16 +662,24 @@ router.delete('/:uuid', requirePermission('canDeleteTransactions'), async (req, 
 
     if (!canEditInvoice(req, tx)) return res.status(403).json({ success: false, message: 'Only admins and owners can delete invoices.' });
 
-    await Transaction.findOneAndDelete({ Transaction_uuid: req.params.uuid });
+    let balanceWarning;
+    const deleted = await atomically(async ({ transactional }) => {
+      const removed = await Transaction.findOneAndDelete({ Transaction_uuid: req.params.uuid });
+      // Another request deleted it first and already reversed the balances.
+      if (!removed) return false;
 
-    await recordAudit(req, { action: 'delete', transaction: tx, before: tx });
+      await recordAudit(req, { action: 'delete', transaction: removed, before: removed, transactional });
 
-    // Back the deleted journal's movement out of the account balances —
-    // deletion used to leave it applied forever.
-    const balanceWarning = await applyBalances(
-      { reverse: tx.Journal_entry || [] },
-      `deleting txn ${tx.Transaction_uuid}`
-    );
+      // Back the deleted journal's movement out of the account balances —
+      // deletion used to leave it applied forever.
+      balanceWarning = await applyBalances(
+        { reverse: removed.Journal_entry || [] },
+        `deleting txn ${removed.Transaction_uuid}`,
+        transactional
+      );
+      return true;
+    });
+    if (!deleted) return res.status(404).json({ success: false, message: 'Transaction not found' });
 
     try {
       await refreshOrderPaymentStatus({ orderUuid: tx.Order_uuid, orderNumber: tx.Order_number });

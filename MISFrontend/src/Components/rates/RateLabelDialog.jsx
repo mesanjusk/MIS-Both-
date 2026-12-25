@@ -23,6 +23,7 @@ export default function RateLabelDialog({ open, onClose, item, quote, quantity, 
   }, [columns, rows, orientation]);
   useEffect(() => {
     if (geometry) setCount(String(geometry.perPage));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new labels-per-page total resets the count
   }, [geometry?.perPage]);
   useEffect(() => { if (open) setError(''); }, [open]);
 

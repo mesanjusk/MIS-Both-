@@ -27,7 +27,6 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { alpha } from '@mui/material/styles';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
@@ -364,7 +363,7 @@ export default function WorkflowTemplates() {
 
             {form.steps.length === 0 && (
               <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                <Typography variant="body2">No steps yet. Click "Add Step" to define the workflow.</Typography>
+                <Typography variant="body2">No steps yet. Click &quot;Add Step&quot; to define the workflow.</Typography>
               </Box>
             )}
           </Stack>

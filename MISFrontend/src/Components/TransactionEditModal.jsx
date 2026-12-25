@@ -1,5 +1,5 @@
 // src/Components/TransactionEditModal.jsx
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export default function TransactionEditModal({
   open,

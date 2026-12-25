@@ -307,7 +307,7 @@ export default function DriveFolderReport() {
         <Stack direction="row" alignItems="center" spacing={1.5}>
           <FolderOpenRoundedIcon color="action" />
           <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" fontWeight={600}>Generate report for "{current.name}"</Typography>
+            <Typography variant="subtitle2" fontWeight={600}>Generate report for &quot;{current.name}&quot;</Typography>
             <Typography variant="caption" color="text.secondary">
               Scans every subfolder recursively and lists every file found, with full folder path split into columns.
             </Typography>
@@ -339,7 +339,7 @@ export default function DriveFolderReport() {
         <Stack direction="row" alignItems="center" spacing={1.5}>
           <ComputerRoundedIcon color="action" />
           <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" fontWeight={600}>This computer's folder (not Google Drive)</Typography>
+            <Typography variant="subtitle2" fontWeight={600}>This computer&apos;s folder (not Google Drive)</Typography>
             <Typography variant="caption" color="text.secondary">
               Pick a folder on this machine — only file names, folder paths, and sizes are read (in your browser).
               Nothing is uploaded anywhere.
@@ -360,8 +360,6 @@ export default function DriveFolderReport() {
             onChange={handleLocalFolderSelect}
             style={{ display: 'none' }}
             webkitdirectory="true"
-            directory="true"
-            mozdirectory="true"
             multiple
           />
         </Stack>

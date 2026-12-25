@@ -1,10 +1,9 @@
 import toast from 'react-hot-toast';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from '../apiClient.js';
 import { useNavigate } from 'react-router-dom';
 import {
   Autocomplete,
-  Button,
   MenuItem,
   Stack,
   TextField,
@@ -14,7 +13,7 @@ import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import { ROUTES } from '../constants/routes';
 
-export default function VendorDetails({ onClose, order }) {
+export default function VendorDetails({ onClose }) {
   const [vendorOptions, setVendorOptions] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [Amount, setAmount] = useState('');
@@ -51,10 +50,6 @@ export default function VendorDetails({ onClose, order }) {
   }, []);
 
   const taskOptions = [...new Set(tasks.map((t) => t.Task_group.trim()))];
-
-  const handleTaskGroupChange = (taskGroup) => {
-    setSelectedTaskGroup((prev) => (prev === taskGroup ? null : taskGroup));
-  };
 
   const closeModal = () => (onClose ? onClose() : navigate(ROUTES.REPORTS_ORDERS));
 

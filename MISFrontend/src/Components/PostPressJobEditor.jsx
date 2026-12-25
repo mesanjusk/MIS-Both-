@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Autocomplete,
-  Box,
   Button,
   CircularProgress,
   Dialog,

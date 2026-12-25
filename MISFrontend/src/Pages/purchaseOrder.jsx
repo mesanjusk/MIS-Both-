@@ -28,6 +28,7 @@ export default function PurchaseOrder() {
     setOrders(Array.isArray(orderRes?.data?.result) ? orderRes.data.result : []);
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only; filters are applied by button
   useEffect(() => { load().catch((e) => console.error(e)); }, []);
   const total = useMemo(() => form.Items.reduce((s, item) => s + Number(item.amount || Number(item.qty || 0) * Number(item.rate || 0)), 0), [form.Items]);
 

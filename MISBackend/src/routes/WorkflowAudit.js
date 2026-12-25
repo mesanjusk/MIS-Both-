@@ -4,7 +4,7 @@ const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/requirePermission');
 const { getAuthorizedDriveClient } = require('../services/googleDriveOAuthService');
-const { listSubfolders, parseFolderDate } = require('../services/driveArchiveFolderService');
+const { isWaitingPrintFolder, listSubfolders, parseFolderDate } = require('../services/driveArchiveFolderService');
 const { normalizeName, parsePrintingFolderName, namesMatch } = require('../services/workflowReconciliationService');
 const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
@@ -51,7 +51,7 @@ async function listChildren(drive, folderId, mimeType = null) {
 
     const res = await drive.files.list({
       q,
-      fields: 'nextPageToken, files(id,name,mimeType,createdTime,modifiedTime)',
+      fields: 'nextPageToken, files(id,name,mimeType,createdTime,modifiedTime,appProperties)',
       pageSize: 1000,
       pageToken,
       supportsAllDrives: true,
@@ -79,7 +79,7 @@ async function scanArchiveStructure(drive, archiveFolderId) {
 
       const [finalFiles, printingFolders] = await Promise.all([
         finalFolder ? listChildren(drive, finalFolder.id).then((items) => items.filter((item) => item.mimeType !== FOLDER_MIME)) : [],
-        printingFolder ? listChildren(drive, printingFolder.id, FOLDER_MIME) : [],
+        printingFolder ? listChildren(drive, printingFolder.id, FOLDER_MIME).then((items) => items.filter((item) => !isWaitingPrintFolder(item))) : [],
       ]);
 
       const finalByOrder = new Map();

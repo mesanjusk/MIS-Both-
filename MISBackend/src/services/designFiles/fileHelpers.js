@@ -77,7 +77,7 @@ async function listChildren(drive, folderId, mimeTypeFilter = null) {
   do {
     const res = await drive.files.list({
       q: q.join(' and '),
-      fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,createdTime,size,shortcutDetails(targetId,targetMimeType))',
+      fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,createdTime,size,appProperties,shortcutDetails(targetId,targetMimeType))',
       pageSize: 1000,
       pageToken,
       supportsAllDrives: true,

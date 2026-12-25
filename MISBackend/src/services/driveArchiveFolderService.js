@@ -63,7 +63,7 @@ async function listSubfolders(drive, parentId) {
   do {
     const res = await drive.files.list({
       q: `'${parentId}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`,
-      fields: 'nextPageToken, files(id,name,createdTime)',
+      fields: 'nextPageToken, files(id,name,createdTime,appProperties)',
       pageSize: 1000,
       pageToken,
       supportsAllDrives: true,
@@ -75,9 +75,9 @@ async function listSubfolders(drive, parentId) {
   return folders;
 }
 
-async function createFolder(drive, parentId, name) {
+async function createFolder(drive, parentId, name, appProperties = null) {
   const res = await drive.files.create({
-    requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId] },
+    requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId], ...(appProperties ? { appProperties } : {}) },
     fields: 'id,name',
     supportsAllDrives: true,
   });
@@ -184,7 +184,7 @@ async function ensurePrintingFolder(drive, dateFolderId, { create = true } = {})
 
 /** Drive-safe version of a name fragment used in a folder name. */
 function sanitizeLabel(value = '') {
-  return String(value).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+  return String(value ?? '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -198,13 +198,71 @@ function buildOrderFolderName(orderNumber, label) {
   return parts.length ? `${orderNumber} ${parts.join(' - ')}` : String(orderNumber);
 }
 
+// ─── Early Printing folders ──────────────────────────────────────────────────
+// Made as soon as a numbered design reaches "5.Final", before its order is
+// confirmed (see earlyPrintFolderService). Marked with Drive appProperties:
+//   misPrintFolder  "1" — MIS made this folder; stays for good
+//   misWaitingName  the name MIS gave it — removed once the order is confirmed
+// A folder a person has renamed no longer matches misWaitingName, so MIS
+// leaves its name alone.
+
+/** True while the folder still waits for its order to be confirmed. */
+function isWaitingPrintFolder(folder) {
+  const given = folder?.appProperties?.misWaitingName;
+  return Boolean(given) && given === String(folder.name);
+}
+
+/** "Printing" / "6.Printing" — but not "4.Ready2Print". */
+const isPrintingName = (name) => /^\s*(?:\d+\s*[.\-_ ]\s*)?printing\b/i.test(String(name || ''));
+
+/** The "6.Printing" folder inside "0 Today", or null. Never created here. */
+async function findDailyPrintingFolder(drive) {
+  const dailyId = process.env.DRIVE_DAILY_FOLDER_ID;
+  if (!dailyId) return null;
+  return (await listSubfolders(drive, dailyId)).find((f) => isPrintingName(f.name)) || null;
+}
+
+// Finding and creating are two Drive calls, so two callers working on the same
+// order (the early-folder timer and a confirm) must take turns.
+const folderQueue = new Map();
+async function inTurn(key, work) {
+  const previous = folderQueue.get(key) || Promise.resolve();
+  const current = previous.catch(() => {}).then(work);
+  folderQueue.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (folderQueue.get(key) === current) folderQueue.delete(key);
+  }
+}
+
+/** Creates the waiting folder unless this order already has one there. */
+function ensureEarlyOrderFolder(drive, printingFolderId, orderNumber, hint) {
+  return inTurn(`${printingFolderId}:${orderNumber}`, async () => {
+    const existing = (await listSubfolders(drive, printingFolderId))
+      .find((f) => isOrderFolderName(f.name, orderNumber));
+    if (existing) return { id: existing.id, name: existing.name, created: false };
+    // Drive allows 124 bytes for a property's key and value together.
+    let name = buildOrderFolderName(orderNumber, hint);
+    while (Buffer.byteLength(name) > 100) name = name.slice(0, -1);
+    name = name.replace(/[\s.]+$/, '');
+    const made = await createFolder(drive, printingFolderId, name, { misPrintFolder: '1', misWaitingName: name });
+    return { id: made.id, name: made.name || name, created: true };
+  });
+}
+
 /**
  * Order-number folder inside a known Printing folder. `label` (the assignee
  * picked when the order was confirmed) is appended, so the folder reads
  * "793 Anand" rather than a bare number. A folder already named after this
  * order number is reused as-is, whatever suffix it carries.
  */
-async function ensureOrderFolderInPrinting(drive, printingFolderId, orderNumber, label = null) {
+function ensureOrderFolderInPrinting(drive, printingFolderId, orderNumber, label = null) {
+  return inTurn(`${printingFolderId}:${orderNumber}`,
+    () => findOrCreateOrderFolder(drive, printingFolderId, orderNumber, label));
+}
+
+async function findOrCreateOrderFolder(drive, printingFolderId, orderNumber, label) {
   const desired = buildOrderFolderName(orderNumber, label);
   const existing = await listSubfolders(drive, printingFolderId);
   const matches = existing.filter((f) => isOrderFolderName(f.name, orderNumber));
@@ -232,14 +290,16 @@ async function ensureOrderFolderInPrinting(drive, printingFolderId, orderNumber,
 
   // Fill in a name that is still missing pieces — "793" or "793 Anand"
   // becomes "793 Anand - Ramesh Traders". A name that is anything else was
-  // typed by a person and is left exactly as it is.
+  // typed by a person and is left exactly as it is. An early folder still
+  // carrying the name MIS gave it gets its final name now.
   const current = String(hit.name).trim();
-  if (current !== desired && desired.startsWith(current)) {
+  const waiting = isWaitingPrintFolder(hit) && desired !== String(orderNumber);
+  if (waiting || (current !== desired && desired.startsWith(current))) {
     try {
       await drive.files.update({
         fileId: hit.id,
         supportsAllDrives: true,
-        requestBody: { name: desired },
+        requestBody: { name: desired, ...(waiting ? { appProperties: { misWaitingName: null } } : {}) },
         fields: 'id,name',
       });
       return { id: hit.id, name: desired, created: false, renamed: true };
@@ -271,6 +331,7 @@ async function ensureOrderFolderBesideFile({ fileId, orderNumber, drive = null, 
   // Final instead of beside it.
   let dateFolderId = null;
   let parentId = null;
+  let inDaily = false;
   if (fileId) {
     try {
       const file = await client.files.get({ fileId, fields: 'id,parents', supportsAllDrives: true });
@@ -280,12 +341,32 @@ async function ensureOrderFolderBesideFile({ fileId, orderNumber, drive = null, 
     }
   }
   for (let depth = 0; parentId && depth < 6; depth += 1) {
+    if (parentId === process.env.DRIVE_DAILY_FOLDER_ID) {
+      inDaily = true;
+      break;
+    }
     const folder = await client.files.get({ fileId: parentId, fields: 'id,name,parents', supportsAllDrives: true });
     if (parseFolderDate(folder.data.name)) {
       dateFolderId = folder.data.id;
       break;
     }
     parentId = folder.data.parents?.[0] || null;
+  }
+
+  // Confirmed while still in "0 Today": use the folder already waiting in
+  // "6.Printing" (it moves to the date folder with the file) instead of
+  // making a second one in the archive.
+  if (inDaily) {
+    const today = await findDailyPrintingFolder(client);
+    if (today && (await listSubfolders(client, today.id)).some((f) => isOrderFolderName(f.name, orderNumber))) {
+      const waiting = await ensureOrderFolderInPrinting(client, today.id, orderNumber, label);
+      return {
+        orderFolderId: waiting.id,
+        orderFolderName: waiting.name,
+        printingFolderId: today.id,
+        created: waiting.created,
+      };
+    }
   }
 
   if (!dateFolderId) return ensureArchiveOrderFolder({ orderNumber, drive: client, label });
@@ -336,4 +417,7 @@ module.exports = {
   ensureOrderFolderBesideFile,
   ensureArchiveOrderFolder,
   ensureArchiveOrderFolderSafe,
+  ensureEarlyOrderFolder,
+  findDailyPrintingFolder,
+  isWaitingPrintFolder,
 };

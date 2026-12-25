@@ -14,6 +14,13 @@ vi.mock('../Components/dashboard/DesignFilesWidget', () => ({
     })}>Finish archive confirmation</button>
   ),
 }));
+vi.mock('../Components/dashboard/designFiles/BulkConfirmDialog', () => ({
+  default: ({ files, onConfirmed }) => (
+    <button type="button" onClick={() => files.forEach((f, i) => onConfirmed({ fileId: f.fileId, orderNumber: i + 1, orderUuid: `o${i}` }))}>
+      Bulk confirm {files.map((f) => f.fileId).join(',')}
+    </button>
+  ),
+}));
 vi.mock('../services/orderService', () => ({
   fetchPendingBills: vi.fn(),
 }));
@@ -109,6 +116,30 @@ describe('Pending Bills', () => {
     expect(screen.getByText(/All archived files are confirmed/)).toBeInTheDocument();
     expect(screen.queryByText('Needs confirmation.cdr')).toBeNull();
     expect(fetchPendingBills).toHaveBeenCalledTimes(1);
+  });
+
+  test('ticked files open together and leave the queue once confirmed', async () => {
+    writeArchiveCache('billing-tester', {
+      success: true, dates: [{
+        monthName: 'December 2026', dateName: '24.12.2026',
+        sections: [{ sectionName: 'Final', stageNumber: 5, files: [
+          { fileId: 'a', fileName: 'One.cdr', matched: false },
+          { fileId: 'b', fileName: 'Two.cdr', matched: false },
+          { fileId: 'c', fileName: 'Job folder', matched: false, isFolder: true },
+        ] }],
+      }],
+    });
+    render(<PendingBills />);
+    fireEvent.click(screen.getByRole('button', { name: /Archive Pending Confirmation/ }));
+    expect(await screen.findByRole('button', { name: 'Confirm selected together (0)' })).toBeDisabled();
+    expect(screen.queryByLabelText('Select Job folder')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Select One.cdr'));
+    fireEvent.click(screen.getByLabelText('Select Two.cdr'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected together (2)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bulk confirm a,b' }));
+    await waitFor(() => expect(screen.queryByText('One.cdr')).toBeNull());
+    expect(screen.queryByText('Two.cdr')).toBeNull();
+    expect(screen.getByText('Job folder')).toBeInTheDocument();
   });
 
   test('shows non-Final archive files without an incorrect confirmation action', async () => {

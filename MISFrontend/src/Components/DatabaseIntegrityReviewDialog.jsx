@@ -367,7 +367,7 @@ export default function DatabaseIntegrityReviewDialog({ open, issue, onClose, on
 
                 {category === 'transaction_integrity' && (
                   <>
-                    <Alert severity="warning">Only the selected journal line's ledger identity can be repaired here. Amount, debit/credit type and transaction totals are not editable.</Alert>
+                    <Alert severity="warning">Only the selected journal line&apos;s ledger identity can be repaired here. Amount, debit/credit type and transaction totals are not editable.</Alert>
                     <Typography variant="body2">{selected.description || 'No description'} · {prettyDate(selected.date)}</Typography>
                     <FormControl size="small" fullWidth>
                       <InputLabel>Journal line to repair</InputLabel>

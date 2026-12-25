@@ -146,7 +146,7 @@ export default function NetworkFileSettings() {
       link.remove();
       URL.revokeObjectURL(objectUrl);
       toast.success('Windows opener downloaded to your browser downloads.');
-    } catch (err) {
+    } catch {
       toast.error('Automatic download failed. Use the PowerShell download command shown below.');
     }
   };

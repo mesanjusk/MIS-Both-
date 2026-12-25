@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Avatar, Box, Button, Card, CardContent, Chip, Divider,
+  Avatar, Box, Button, Card, CardContent, Chip, 
   Paper, Stack, Tooltip, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -273,7 +273,7 @@ function KanbanColumn({ group, orders, dragHandlers, onView, onMove, touchSelect
   );
 }
 
-function OrderBoard({ columnOrder, groupedOrders, onView, onMove, dragHandlers, statusMessage }) {
+function OrderBoard({ groupedOrders, onView, onMove, dragHandlers, statusMessage }) {
   const [myOnly, setMyOnly]           = useState(false);
   const [overdueFirst, setOverdueFirst] = useState(true);
   const [touchSelected, setTouchSelected] = useState(null);

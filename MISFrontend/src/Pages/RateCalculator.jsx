@@ -83,6 +83,7 @@ export default function RateCalculator() {
     }
     setLoading(false);
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load reads only isSuperAdmin
   useEffect(() => { load(); }, [isSuperAdmin]);
 
   const availableCategories = useMemo(() =>
@@ -148,6 +149,7 @@ export default function RateCalculator() {
       }).finally(() => { if (!cancelled) setQuoteBusy(false); });
     }, 200);
     return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the design fields used, so a new row object does not re-quote
   }, [
     active?.brand, active?.code, active?.type, count, quantityValid, quoteRevision,
     selectedServices, prefs.nameLabelQty, prefs.otherQty, prefs.deliveryDays

@@ -116,11 +116,6 @@ export default function VendorPage() {
   const [message, setMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const selectedVendor = useMemo(
-    () => vendors.find((vendor) => vendor.Vendor_uuid === selectedVendorUuid) || null,
-    [selectedVendorUuid, vendors]
-  );
-
   const loadAll = async () => {
     setError('');
     try {
@@ -149,6 +144,7 @@ export default function VendorPage() {
 
   useEffect(() => {
     loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only
   }, []);
 
   useEffect(() => {

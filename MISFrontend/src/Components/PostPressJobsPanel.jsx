@@ -40,7 +40,10 @@ export default function PostPressJobsPanel({
   onRefresh,
   onOpenFolder,
 }) {
-  const jobs = Array.isArray(row?.postPressJobs) ? row.postPressJobs : [];
+  const jobs = useMemo(
+    () => (Array.isArray(row?.postPressJobs) ? row.postPressJobs : []),
+    [row?.postPressJobs]
+  );
   const [editorJob, setEditorJob] = useState(undefined);
   const [savingStatus, setSavingStatus] = useState('');
 

@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
     fetchCustomerGroups,
     fetchCustomerById,
     updateCustomer,
 } from '../services/customerService.js';
-import { useParams } from "react-router-dom";
 import { CAPABILITY_LABELS, isAccountPayableGroup } from '../constants/orderStages';
 
 const CAPABILITY_OPTIONS = Object.keys(CAPABILITY_LABELS);
@@ -17,7 +16,6 @@ const getFyStartDate = () => {
 };
 
 export default function EditCustomer({ customerId, closeModal }) {
-    const { id } = useParams();
     const [groupOptions, setGroupOptions] = useState([]);
     const [values, setValues] = useState({
         Customer_name: '',

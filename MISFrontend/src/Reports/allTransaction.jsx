@@ -85,14 +85,16 @@ export default function AllTransaction() {
     return true;
   }), [normalized, filters]);
 
-  const isCashMode = (t) => /cash/i.test(customerMap[t.Payment_mode] || t.Payment_mode || '');
-  const summary = useMemo(() => ({
-    cashIn: filtered.filter(isCashMode).reduce((s, t) => s + Number(t.inAmount || 0), 0),
-    cashOut: filtered.filter(isCashMode).reduce((s, t) => s + Number(t.outAmount || 0), 0),
-    totalIn: filtered.reduce((s, t) => s + Number(t.inAmount || 0), 0),
-    totalOut: filtered.reduce((s, t) => s + Number(t.outAmount || 0), 0),
-    count: filtered.length,
-  }), [filtered, customerMap]);
+  const summary = useMemo(() => {
+    const isCashMode = (t) => /cash/i.test(customerMap[t.Payment_mode] || t.Payment_mode || '');
+    return {
+      cashIn: filtered.filter(isCashMode).reduce((s, t) => s + Number(t.inAmount || 0), 0),
+      cashOut: filtered.filter(isCashMode).reduce((s, t) => s + Number(t.outAmount || 0), 0),
+      totalIn: filtered.reduce((s, t) => s + Number(t.inAmount || 0), 0),
+      totalOut: filtered.reduce((s, t) => s + Number(t.outAmount || 0), 0),
+      count: filtered.length,
+    };
+  }, [filtered, customerMap]);
 
   const ledgerRows = useMemo(() => {
     if (!filters.account) return [];

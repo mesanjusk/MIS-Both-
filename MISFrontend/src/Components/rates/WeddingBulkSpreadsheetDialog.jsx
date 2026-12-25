@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
+  Alert, Button, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, Paper, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Typography
 } from '@mui/material';
@@ -19,7 +19,6 @@ export const SPREADSHEET_COLUMNS = [
   { field: 'otherCharge', label: 'Other / unit', width: 112, limit: 10000000 },
   { field: 'otherServiceName', label: 'Other service name', width: 172 },
 ];
-const NUMERIC_FIELDS = SPREADSHEET_COLUMNS.filter(c => c.limit != null).map(c => c.field);
 const DEFAULTS = {
   originalPrice: 0, markupPercent: 10, discountPercent: 0,
   printingCharge: 0, packingCharge: 0, designCharge: 0,

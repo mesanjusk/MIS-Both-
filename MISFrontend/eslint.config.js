@@ -35,10 +35,18 @@ export default [
       ...react.configs['jsx-runtime'].rules,
       ...reactHooks.configs.recommended.rules,
       'react/jsx-no-target-blank': 'off',
+      // Off by decision: the project declares no propTypes, does not depend on
+      // the prop-types package, and React 19 ignores propTypes altogether. The
+      // rule's ~1250 findings only hid the ones worth reading.
+      'react/prop-types': 'off',
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    files: ['*.config.js'],
+    languageOptions: { globals: globals.node },
   },
 ]

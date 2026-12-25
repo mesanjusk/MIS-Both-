@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Autocomplete,
@@ -107,16 +107,16 @@ export default function RateCardMaster() {
 
   useEffect(() => { load(); }, []);
 
-  const groupLabel = (groupName) => {
+  const groupLabel = useCallback((groupName) => {
     const group = itemGroups.find((g) => g.Item_group === groupName);
     return group?.parentGroup ? `${group.parentGroup} / ${group.Item_group}` : groupName;
-  };
+  }, [itemGroups]);
 
   const categories = useMemo(
     () =>
       [...new Set([...itemGroups.map((g) => g.Item_group), ...rateCards.map((r) => r.category)].filter(Boolean))]
         .sort((a, b) => groupLabel(a).localeCompare(groupLabel(b))),
-    [rateCards, itemGroups]
+    [rateCards, itemGroups, groupLabel]
   );
 
   const selectedItem = useMemo(

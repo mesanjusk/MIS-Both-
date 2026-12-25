@@ -1,4 +1,3 @@
-import React from "react";
 
 export default function StatusTable({ status }) {
   if (!status || status.length === 0) {

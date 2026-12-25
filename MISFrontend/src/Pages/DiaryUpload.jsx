@@ -203,7 +203,7 @@ export default function DiaryUpload() {
         <Box>
           <Typography variant="h5" fontWeight={900}>Diary Upload</Typography>
           <Typography variant="body2" color="text.secondary">
-            Upload today's diary — CSV, image, or PDF — to create draft entries
+            Upload today&apos;s diary — CSV, image, or PDF — to create draft entries
           </Typography>
         </Box>
         <Button variant="outlined" onClick={() => navigate(ROUTES.DAY_BOOK)}>

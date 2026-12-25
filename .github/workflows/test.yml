@@ -43,11 +43,12 @@ jobs:
           cache-dependency-path: MISFrontend/package-lock.json
       - run: npm ci
 
-      # Blocking. Only the rules that catch code which cannot work — undefined
-      # references, conditional hooks, redeclarations, unsafe finally. The
-      # project's remaining ~1400 legacy findings (mostly react/prop-types) are
-      # inventoried in docs/LINT_TECHNICAL_DEBT.md and are NOT gated here: a
-      # permanently red build is one nobody reads.
+      # Blocking. The full rule set has no errors, so any new one is from the
+      # change being tested. Warnings are reported but do not fail the build.
+      - name: Lint
+        run: npm run lint
+
+      # A floor that stays blocking even if the full rule set is ever relaxed.
       - name: Critical lint
         run: npm run lint:critical
 

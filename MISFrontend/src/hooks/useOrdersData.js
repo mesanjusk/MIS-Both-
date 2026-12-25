@@ -137,7 +137,7 @@ export function useOrdersData() {
         const customerLookup = toCustomerMap(customers);
         setCustomerMap(customerLookup);
         applyNormalizedData(orders, customerLookup);
-      } catch (err) {
+      } catch {
         if (signal.aborted) return;
         setLoadError("Failed to fetch orders or customers.");
         toast.error("Failed to fetch orders or customers.");
@@ -183,7 +183,7 @@ export function useOrdersData() {
         } else {
           setTasksMeta([]);
         }
-      } catch (err) {
+      } catch {
         if (!signal.aborted) setTasksMeta([]);
       } finally {
         setIsTasksLoading(false);

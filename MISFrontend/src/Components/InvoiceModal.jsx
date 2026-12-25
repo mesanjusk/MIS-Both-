@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "../apiClient.js";
 import { toast } from "./Toast";
 import InvoicePreview from "./InvoicePreview";
@@ -29,7 +29,6 @@ const DEFAULT_PROFILE = {
 
 function buildWhatsAppText({ store, addressLines, phone, orderNumber, dateStr, partyName, items, extraCharges, grandTotal, shareUrl, upiId, documentTitle = "INVOICE", partyLabel = "Bill To" }) {
   const itemsTotal = items.reduce((s, i) => s + (Number(i.Amount) || 0), 0);
-  const extrasTotal = extraCharges.reduce((s, c) => s + (Number(c.amount) || 0), 0);
   const fmt = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 
   const lines = [
@@ -78,13 +77,13 @@ export default function InvoiceModal({
   const previewRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [pdfUrl, setPdfUrl] = useState("");
-  const [shareToken, setShareToken] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [profile, setProfile] = useState(DEFAULT_PROFILE);
   const [copied, setCopied] = useState(false);
 
   const dateStr = useMemo(
     () => dateStrProp || new Date().toLocaleDateString("en-GB"),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopening, or switching order, re-reads today's date
     [open, orderNumber, dateStrProp]
   );
 
@@ -133,7 +132,7 @@ export default function InvoiceModal({
   // Save to public-invoices + upload PDF
   useEffect(() => {
     let cancelled = false;
-    if (!open) { setPdfUrl(""); setShareToken(""); setShareUrl(""); return; }
+    if (!open) { setPdfUrl(""); setShareUrl(""); return; }
 
     async function run() {
       await new Promise((r) => setTimeout(r, 220));
@@ -168,7 +167,7 @@ export default function InvoiceModal({
           if (saveRes.data?.success) {
             token = saveRes.data.result.shareToken;
             const url = `${window.location.origin}/invoice/${token}`;
-            if (!cancelled) { setShareToken(token); setShareUrl(url); }
+            if (!cancelled) { setShareUrl(url); }
           }
         } catch (e) {
           console.warn("Public invoice save failed:", e);

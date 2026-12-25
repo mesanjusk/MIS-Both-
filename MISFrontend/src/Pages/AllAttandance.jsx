@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Autocomplete,
@@ -343,14 +343,6 @@ export default function AllAttandance() {
     });
     return map;
   }, [accounts]);
-
-  const userByAccountId = useMemo(() => {
-    const map = {};
-    memberOptions.forEach((member) => {
-      if (member.accountId) map[member.accountId] = member;
-    });
-    return map;
-  }, [memberOptions]);
 
   const ledgerRows = useMemo(() => {
     const rows = [];

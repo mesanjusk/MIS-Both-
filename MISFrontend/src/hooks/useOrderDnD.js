@@ -31,7 +31,7 @@ export function useOrderDnD({ onMove }) {
       let payload;
       try {
         payload = JSON.parse(event.dataTransfer.getData(DRAG_DATA_TYPE));
-      } catch (err) {
+      } catch {
         return;
       }
       const droppedId = payload?.id;

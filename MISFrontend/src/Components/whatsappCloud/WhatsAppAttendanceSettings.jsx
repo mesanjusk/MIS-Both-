@@ -158,7 +158,7 @@ export default function WhatsAppAttendanceSettings() {
             Weekly off day(s)
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-            On Day End, if tomorrow falls on one of these days, the "coming tomorrow?" prompt is skipped and the
+            On Day End, if tomorrow falls on one of these days, the &quot;coming tomorrow?&quot; prompt is skipped and the
             next check-in reminder targets the next working day instead.
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

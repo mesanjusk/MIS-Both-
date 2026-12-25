@@ -54,7 +54,7 @@ export default function PendingByAssignedWidget({ initialOwner = '', compact = f
 
   useEffect(() => { load(); }, [load]);
 
-  const byUser = overview?.byUser || [];
+  const byUser = useMemo(() => overview?.byUser || [], [overview]);
   const selectedGroup = useMemo(
     () => byUser.find((g) => g.userName === selected) || null,
     [byUser, selected]

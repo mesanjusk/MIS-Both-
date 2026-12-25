@@ -283,7 +283,7 @@ export default function AllOrder() {
         } else {
           throw new Error("No response body");
         }
-      } catch (err) {
+      } catch {
         patchOrder(id, {
           highestStatusTask: order.highestStatusTask,
           Status: order.Status,
@@ -641,7 +641,6 @@ export default function AllOrder() {
               </Typography>
             ) : (
               <OrderBoard
-                columnOrder={columnOrder}
                 groupedOrders={groupedOrders}
                 isAdmin={isAdmin}
                 isTouchDevice={isTouchDevice}

@@ -50,7 +50,9 @@ export default function UserTask() {
         setSopCanEndDay(res.data.canEndDay !== false);
         setSopBlockingTasks(res.data.blockingTasks || []);
       }
-    } catch {}
+    } catch {
+      // The checklist is optional here; the tasks still load.
+    }
   }, [group]);
 
   useEffect(() => {

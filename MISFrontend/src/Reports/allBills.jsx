@@ -20,14 +20,11 @@ import {
 /* ✅ MUI (UI only) */
 import {
   Alert,
-  AppBar,
   ButtonBase,
   DialogActions,
   Snackbar,
-  Toolbar,
   Typography,
   Box,
-  Container,
   Paper,
   Stack,
   TextField,
@@ -48,7 +45,6 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Skeleton,
   Tooltip,
 } from "@mui/material";
 
@@ -60,7 +56,6 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ShareIcon from "@mui/icons-material/Share";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
-import TodayIcon from "@mui/icons-material/Today";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import PendingActionsIcon from "@mui/icons-material/PendingActions";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
@@ -77,6 +72,49 @@ import ExportGuard from "../Components/ExportGuard";
 const manualStatusOf = (order) => order?.manualBillStatus || (order?.manualBillPaid === true ? "paid" : "balance");
 const manualLabels = { balance: "Balance", paid: "Paid", account: "Account" };
 const manualColors = { balance: "error", paid: "success", account: "warning" };
+
+/* ----------------------- item amounts ----------------------- */
+const toNumber = (v) => {
+  if (v === null || v === undefined) return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  const s = String(v).replace(/[₹,\s]/g, "").trim();
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const resolveQty = (it) =>
+  toNumber(it?.Qty ?? it?.Quantity ?? it?.qty ?? it?.quantity ?? it?.QTY ?? 0);
+
+const resolveRate = (it) =>
+  toNumber(it?.Rate ?? it?.Price ?? it?.rate ?? it?.price ?? it?.RATE ?? 0);
+
+const resolveAmount = (it) => {
+  const direct =
+    it?.Amount ??
+    it?.amount ??
+    it?.Amt ??
+    it?.amt ??
+    it?.BillAmount ??
+    it?.billAmount ??
+    it?.Bill_Amount ??
+    it?.FinalAmount ??
+    it?.finalAmount ??
+    it?.Final_Amount ??
+    it?.TotalAmount ??
+    it?.totalAmount ??
+    it?.Total_Amount ??
+    it?.NetAmount ??
+    it?.netAmount ??
+    it?.Net_Amount;
+
+  const n = toNumber(direct);
+  if (n > 0) return n;
+
+  const q = resolveQty(it);
+  const r = resolveRate(it);
+  const calc = q * r;
+  return Number.isFinite(calc) ? calc : 0;
+};
 
 /* ----------------------- small hooks ----------------------- */
 function useDebouncedValue(value, delay = 200) {
@@ -323,7 +361,9 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
   useEffect(() => {
     try {
       localStorage.setItem("bills_paid_map", JSON.stringify(paidMap || {}));
-    } catch {}
+    } catch {
+      // Storage full or blocked: the map is still held in memory.
+    }
   }, [paidMap]);
 
   const formatDateDDMMYYYY = (dateString) => {
@@ -359,48 +399,6 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
     } catch {
       return String(num);
     }
-  };
-
-  const toNumber = (v) => {
-    if (v === null || v === undefined) return 0;
-    if (typeof v === "number") return Number.isFinite(v) ? v : 0;
-    const s = String(v).replace(/[₹,\s]/g, "").trim();
-    const n = Number(s);
-    return Number.isFinite(n) ? n : 0;
-  };
-
-  const resolveQty = (it) =>
-    toNumber(it?.Qty ?? it?.Quantity ?? it?.qty ?? it?.quantity ?? it?.QTY ?? 0);
-
-  const resolveRate = (it) =>
-    toNumber(it?.Rate ?? it?.Price ?? it?.rate ?? it?.price ?? it?.RATE ?? 0);
-
-  const resolveAmount = (it) => {
-    const direct =
-      it?.Amount ??
-      it?.amount ??
-      it?.Amt ??
-      it?.amt ??
-      it?.BillAmount ??
-      it?.billAmount ??
-      it?.Bill_Amount ??
-      it?.FinalAmount ??
-      it?.finalAmount ??
-      it?.Final_Amount ??
-      it?.TotalAmount ??
-      it?.totalAmount ??
-      it?.Total_Amount ??
-      it?.NetAmount ??
-      it?.netAmount ??
-      it?.Net_Amount;
-
-    const n = toNumber(direct);
-    if (n > 0) return n;
-
-    const q = resolveQty(it);
-    const r = resolveRate(it);
-    const calc = q * r;
-    return Number.isFinite(calc) ? calc : 0;
   };
 
   const hasBillableAmount = useCallback(

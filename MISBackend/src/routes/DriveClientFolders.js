@@ -24,7 +24,8 @@ router.use(requireAuth, requireAdmin);
 
 router.get('/status', async (_req, res) => {
   try {
-    res.json({ success: true, result: await ClientFolders.status() });
+    const [result, driveAccount] = await Promise.all([ClientFolders.status(), ClientFolders.connectedAccountEmail()]);
+    res.json({ success: true, result: { ...result, driveAccount } });
   } catch (err) {
     logger.error({ err: err?.message }, 'client-folders status failed');
     res.status(500).json({ success: false, message: 'Could not load client folder status' });

@@ -5,9 +5,10 @@ import { launchMisFileUrl } from '../../utils/localFileLauncher';
 import { getWorkflowLocalFilePath } from './workflowLocalFolder';
 import { clearArchiveCache } from './archiveBrowserCache';
 
+const auth = vi.hoisted(() => ({ userName: '', isAdmin: false }));
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock('../../apiClient', () => ({ default: api }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ userName: '', isAdmin: false }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../hooks/usePageToggles', () => ({ usePageToggles: () => ({ isApiDisabled: () => false, togglesLoaded: true }) }));
 vi.mock('../../utils/localFileLauncher', async (importOriginal) => ({
   ...await importOriginal(),
@@ -20,6 +21,7 @@ const share = '\\\\OFFICE-PC\\GoogleDrive';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.isAdmin = false;
   clearArchiveCache('');
   window.sessionStorage.clear();
   api.get.mockImplementation((url, config = {}) => {
@@ -57,6 +59,38 @@ describe('Workflow home → My Computer', () => {
     ));
     fireEvent.click(screen.getByRole('button', { name: 'My Computer' }));
     expect(await screen.findByText('1 Month')).toBeInTheDocument();
+  });
+});
+
+describe('Design Files → 3 Clients tab', () => {
+  it('lists customer folders and opens a file on this PC', async () => {
+    render(<DesignFilesWidget />);
+    fireEvent.click(await screen.findByText('3 Clients'));
+    fireEvent.click(await screen.findByText('Acme Cards'));
+    fireEvent.click(await screen.findByRole('link', { name: 'Open 2810 Acme Cards.cdr on this PC' }));
+    await waitFor(() => expect(launchMisFileUrl).toHaveBeenCalledWith(
+      `${share}\\1 Month\\Dec 2026\\17\\Final\\2810 Acme Cards.cdr`, { select: false },
+    ));
+    expect(screen.queryByRole('button', { name: 'My Computer' })).not.toBeInTheDocument();
+  });
+
+  it.each([[true, 'Set up'], [false, 'Ask an admin']])('when not set up, admin=%s sees "%s"', async (isAdmin, text) => {
+    auth.isAdmin = isAdmin;
+    const get = api.get.getMockImplementation();
+    api.get.mockImplementation((url, config) => {
+      if (url === '/api/design-files/client-folders') return Promise.resolve({ data: { success: true, configured: false, folders: [], files: [] } });
+      if (url === '/api/drive-client-folders/status') {
+        return Promise.resolve({ data: { result: { configured: true, clientsFolderId: null, driveAccount: 'drive@example.com' } } });
+      }
+      return get(url, config);
+    });
+    render(<DesignFilesWidget />);
+    fireEvent.click(await screen.findByText('3 Clients'));
+    expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+    if (isAdmin) {
+      fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
+      expect(await screen.findByText('drive@example.com')).toBeInTheDocument();
+    }
   });
 });
 

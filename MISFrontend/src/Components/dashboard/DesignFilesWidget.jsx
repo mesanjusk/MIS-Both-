@@ -53,7 +53,7 @@ import { DriveAccountChip } from './designFiles/DriveAccountChip';
 import { ConfirmFinalDialog } from './designFiles/ConfirmFinalDialog';
 import { EditPrintJobDialog, PrintJobDialog, DeliverDialog } from './designFiles/PrintJobDialogs';
 import { LinkOrderDialog, AutoTempDialog } from './designFiles/LinkOrderDialogs';
-import { MyComputerPanel, ArchivePanel } from './designFiles/ArchivePanel';
+import { MyComputerPanel, ArchivePanel, ClientFoldersPanel } from './designFiles/ArchivePanel';
 import { CreateFileDialog, CleanupFoldersDialog, TempOrdersDialog, RenumberDialog } from './designFiles/FileMaintenanceDialogs';
 export { FileLocalFolderButton } from './designFiles/DesignFileItems';
 export { openLocalFile } from './designFiles/localFile';
@@ -106,6 +106,10 @@ const TABS = [
     stageFilter: null, viewOnly: true, color: 'default',
   },
   {
+    key: 'clients', label: '3 Clients', icon: FolderSharedRoundedIcon,
+    stageFilter: null, viewOnly: true, color: 'default',
+  },
+  {
     key: 'webOrders', label: 'Website Orders', icon: StorefrontRoundedIcon,
     stageFilter: null, viewOnly: true, color: 'default', adminOnly: true,
   },
@@ -145,6 +149,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [createFileOpen, setCreateFileOpen] = useState(false);
   const [renumberOpen, setRenumberOpen] = useState(false);
   const [clientFoldersOpen, setClientFoldersOpen] = useState(false);
+  const [clientsRefreshKey, setClientsRefreshKey] = useState(0); // re-list 3 Clients after its setup dialog
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [tempOrdersOpen, setTempOrdersOpen] = useState(false);
   const [maintenanceAnchor, setMaintenanceAnchor] = useState(null);
@@ -310,7 +315,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const files = data?.files || [];
   const staleLinks = data?.staleLinks || [];
 
-  const visibleTabs = TABS.filter((t) => (t.key !== 'archive' || archiveConfigured) && (!t.adminOnly || isAdmin));
+  const visibleTabs = TABS.filter((t) => (!['archive', 'clients'].includes(t.key) || archiveConfigured) && (!t.adminOnly || isAdmin));
   const activeTabDef = TABS.find((t) => t.key === activeTab) || TABS[0];
   const filteredFiles = activeTabDef.stageFilter ? files.filter((f) => activeTabDef.stageFilter(f)) : [];
   const selectedFiles = filteredFiles.filter((f) => selectedIds.has(f.fileId));
@@ -529,6 +534,8 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
             {archiveOnly ? (
               <MyComputerPanel
                 monthConfigured={archiveConfigured}
+                onSetupClients={isAdmin ? () => setClientFoldersOpen(true) : null}
+                clientsRefreshKey={clientsRefreshKey}
                 onConfirm={setConfirmFile}
                 confirmation={archiveConfirmation}
                 onEditPrintJob={setEditPrintJobFile}
@@ -542,6 +549,13 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
                 viewMode={viewMode}
               />
             )}
+          </Box>
+        ) : activeTab === 'clients' ? (
+          <Box sx={{ flex: 1, overflowY: 'auto', py: 1 }}>
+            <ClientFoldersPanel
+              onSetup={isAdmin ? () => setClientFoldersOpen(true) : null}
+              refreshKey={clientsRefreshKey}
+            />
           </Box>
         ) : (
           /* File list / grid */
@@ -710,7 +724,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
       {isAdmin && (
         <ClientFoldersDialog
           open={clientFoldersOpen}
-          onClose={() => setClientFoldersOpen(false)}
+          onClose={() => { setClientFoldersOpen(false); setClientsRefreshKey((key) => key + 1); }}
           onSuccess={onClientFoldersMessage}
         />
       )}

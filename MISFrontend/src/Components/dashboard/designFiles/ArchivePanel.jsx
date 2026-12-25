@@ -189,7 +189,7 @@ function MyComputerCrumbs({ trail }) {
           {idx > 0 && <NavigateNextRoundedIcon sx={{ fontSize: 14, color: 'text.disabled' }} />}
           <Button
             size="small" onClick={crumb.onClick}
-            startIcon={idx === 0 ? <ComputerRoundedIcon sx={{ fontSize: '14px !important' }} /> : null}
+            startIcon={crumb.label === 'My Computer' ? <ComputerRoundedIcon sx={{ fontSize: '14px !important' }} /> : null}
             sx={{ textTransform: 'none', fontWeight: idx === trail.length - 1 ? 700 : 500, minWidth: 0, px: 0.75, fontSize: 12 }}
           >
             {crumb.label}
@@ -200,8 +200,11 @@ function MyComputerCrumbs({ trail }) {
   );
 }
 
-/** The "3 Clients" Drive folder: customer folders, then their files. */
-function ClientFoldersBrowser({ onExit }) {
+/**
+ * The "3 Clients" Drive folder: customer folders, then their files.
+ * onExit goes back to My Computer; onSetup (admins) opens the folder setup.
+ */
+function ClientFoldersBrowser({ onExit = null, onSetup = null, refreshKey = 0 }) {
   const [stack, setStack] = useState([]); // [{ id, name }] below 3 Clients
   const [state, setState] = useState({ loading: true, error: '', data: null });
   const current = stack[stack.length - 1] || null;
@@ -213,10 +216,10 @@ function ClientFoldersBrowser({ onExit }) {
       .then((res) => { if (alive) setState({ loading: false, error: '', data: res.data }); })
       .catch((err) => { if (alive) setState({ loading: false, error: err?.response?.data?.message || err.message || 'Could not open 3 Clients.', data: null }); });
     return () => { alive = false; };
-  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current?.id, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trail = [
-    { label: 'My Computer', onClick: onExit },
+    ...(onExit ? [{ label: 'My Computer', onClick: onExit }] : []),
     { label: '3 Clients', onClick: () => setStack([]) },
     ...stack.map((f, i) => ({ label: f.name, onClick: () => setStack(stack.slice(0, i + 1)) })),
   ];
@@ -228,7 +231,9 @@ function ClientFoldersBrowser({ onExit }) {
       {state.loading && <LinearProgress sx={{ height: 2, mb: 1 }} aria-label="Loading 3 Clients" />}
       {state.error && <Alert severity="error" sx={{ mb: 1 }}>{state.error}</Alert>}
       {!state.loading && data && data.configured === false && (
-        <Alert severity="info">The 3 Clients folder has not been set up yet (Design Files → Customer folders).</Alert>
+        <Alert severity="info" action={onSetup && <Button size="small" onClick={onSetup}>Set up</Button>}>
+          The 3 Clients folder has not been set up yet.{onSetup ? '' : ' Ask an admin to set it up.'}
+        </Alert>
       )}
       {data?.folders?.length > 0 && (
         <Grid container spacing={0.75} sx={{ mb: 1 }}>
@@ -260,11 +265,20 @@ function ClientFoldersBrowser({ onExit }) {
   );
 }
 
+/** Design Files → 3 Clients tab. A file name opens the file on this PC. */
+export function ClientFoldersPanel({ onSetup, refreshKey }) {
+  return (
+    <LocalOpenContext.Provider value>
+      <ClientFoldersBrowser onSetup={onSetup} refreshKey={refreshKey} />
+    </LocalOpenContext.Provider>
+  );
+}
+
 /**
  * Workflow home → My Computer: the Drive folders as they are on this PC,
  * 1 Month (the month archive) and 3 Clients. A file name opens the file.
  */
-export function MyComputerPanel({ monthConfigured, ...archiveProps }) {
+export function MyComputerPanel({ monthConfigured, onSetupClients, clientsRefreshKey, ...archiveProps }) {
   const [place, setPlace] = useState(''); // '' | 'month' | 'clients'
   const exit = () => setPlace('');
   return (
@@ -290,7 +304,7 @@ export function MyComputerPanel({ monthConfigured, ...archiveProps }) {
           <ArchivePanel {...archiveProps} autoLoad onExit={exit} />
         </Box>
       )}
-      {place === 'clients' && <ClientFoldersBrowser onExit={exit} />}
+      {place === 'clients' && <ClientFoldersBrowser onExit={exit} onSetup={onSetupClients} refreshKey={clientsRefreshKey} />}
     </LocalOpenContext.Provider>
   );
 }

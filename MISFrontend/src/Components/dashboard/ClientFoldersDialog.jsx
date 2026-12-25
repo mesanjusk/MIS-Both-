@@ -149,8 +149,15 @@ export default function ClientFoldersDialog({ open, onClose, onSuccess }) {
                   {status.clientsFolderName || 'open in Drive'}
                 </a>
               )
-              : 'not chosen yet — it is created next to 1 Month on the first run, or paste a folder link below'}
+              : 'not set up yet'}
           </Typography>
+          {status && !status.clientsFolderId && (
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.75 }}>
+              1. In Google Drive, create a folder named <strong>3 Clients</strong> next to 1 Month.<br />
+              2. Share it as Editor with {status.driveAccount ? <strong>{status.driveAccount}</strong> : 'the Google account connected to MIS'} (skip this if that account owns it).<br />
+              3. Paste its link here and press Use folder, then press Create shortcuts now.
+            </Typography>
+          )}
           {!status?.clientsFolderFixed && (
             <Stack direction="row" spacing={1}>
               <TextField

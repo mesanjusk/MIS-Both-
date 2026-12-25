@@ -12,7 +12,7 @@ These three cannot be fixed by changing code.
 
 ### 1. Rotate the exposed MongoDB credential — do this first
 
-`AUDIT_REPORT_2026-07-21.md:18` contains a full connection string with a real
+`docs/archive/AUDIT_REPORT_2026-07-21.md:18` contained a full connection string with a real
 username and password. The application code was cleaned earlier, but this copy
 remained, and the credential has been in git history since `65f7ba7`.
 
@@ -23,8 +23,10 @@ still has the credential. Rotation at the provider is the only fix.
 2. Update `MONGO_URI` in the Render environment.
 3. Redeploy so the new secret is picked up.
 4. Review Atlas access logs for connections you do not recognise.
-5. Then remove the literal from the document, and turn on secret scanning so
-   the next one is caught at push time.
+5. Turn on secret scanning so the next one is caught at push time.
+
+The literal was removed from the document on 25 December 2026. It is still in git
+history, so steps 1–4 remain necessary.
 
 Do not paste the old credential into an issue, a commit message, or a new
 report while doing this.
@@ -40,10 +42,9 @@ never been verified. An unverified backup is not a backup.
 - Production runs with `autoIndex` disabled and does not call `syncIndexes`,
   so an index declared in a schema does **not** exist on the server. Run the
   index script below.
-- The server begins listening outside the awaited database connection, and the
-  health endpoint does not report database readiness — so a green health check
-  does not mean the application can serve traffic. Splitting liveness from
-  readiness is worth doing and is not included here.
+- The server begins listening outside the awaited database connection. Since
+  25 December 2026 `GET /ready` reports whether the database answers (200 or
+  503); `GET /` still only says the process is up.
 - A hardcoded accounting data migration still runs at startup, outside any
   feature toggle. It belongs in a versioned migration, not in the boot path.
 

@@ -248,3 +248,37 @@ test('two shared "3 Clients" folders are never guessed between', async () => {
   await expect(Service.runSweep({ dryRun: false })).rejects.toThrow(/paste its link/);
   expect((await Service.status()).clientsFolderId).toBeNull();
 });
+
+test('after 3 Clients changes to another folder, everything moves there and the old one is not used', async () => {
+  const tree = buildTree();
+  await customer('c-1', 'Ramesh');
+  await order(153, 'c-1');
+  const card = mockFake.add({ name: '153 - Ramesh - Card.cdr', parents: [tree.final] });
+  const oldRoot = mockFake.add({ id: 'oldClients000', name: '3 Clients', mimeType: FOLDER });
+  const newRoot = mockFake.add({ id: 'newClients000', name: '3 Clients', mimeType: FOLDER });
+  await Service.setClientsFolder(oldRoot);
+  await Service.runSweep({ dryRun: false });
+  const oldFolder = folderNamed(oldRoot, 'Ramesh');
+
+  mockFake.items.delete(oldRoot); // no longer shared with MIS
+  oldFolder.parents = []; // so Drive hides the parent of its customer folders
+  await Service.setClientsFolder(newRoot);
+  const report = await Service.runSweep({ dryRun: false });
+
+  expect(report).toMatchObject({ foldersCreated: 1, shortcutsMoved: 1, failed: 0 });
+  expect(shortcutsIn(folderNamed(newRoot, 'Ramesh').id).map((s) => s.shortcutDetails.targetId)).toEqual([card]);
+  expect(shortcutsIn(oldFolder.id)).toHaveLength(0);
+  expect(await Service.runSweep({ dryRun: false })).toMatchObject({ foldersCreated: 0, shortcutsMoved: 0, alreadyThere: 1 });
+});
+
+test('a customer folder kept in a sub-folder of 3 Clients is still reused', async () => {
+  const tree = buildTree();
+  await customer('c-1', 'Ramesh');
+  await order(153, 'c-1');
+  mockFake.add({ name: '153 - Ramesh - Card.cdr', parents: [tree.final] });
+  await Service.runSweep({ dryRun: false });
+  const clients = folderNamed(tree.work, '3 Clients');
+  const group = mockFake.add({ name: 'Regular', mimeType: FOLDER, parents: [clients.id] });
+  folderNamed(clients.id, 'Ramesh').parents = [group];
+  expect(await Service.runSweep({ dryRun: false })).toMatchObject({ foldersCreated: 0, alreadyThere: 1 });
+});

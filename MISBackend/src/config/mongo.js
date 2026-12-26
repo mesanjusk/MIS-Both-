@@ -2,7 +2,6 @@ const mongoose = require("mongoose");
 const logger = require("../utils/logger");
 const { ensureSchemaIntegrityIndexes } = require('../services/schemaIntegrityIndexService');
 const { reportDatabaseRoom } = require('../services/databaseRoomService');
-const { removeOldDatabases } = require('../services/removeOldDatabasesService');
 
 const connectDB = async () => {
   const mongoURI = process.env.MONGO_URI;
@@ -29,9 +28,8 @@ const connectDB = async () => {
       // data is protected immediately without migrating historical records.
       await ensureSchemaIntegrityIndexes();
       logger.info("MongoDB connected");
-      // In the background, so it never holds up the server. The removal is a
-      // one-time clean-up; the report after it only reads.
-      void removeOldDatabases(mongoose.connection).then(() => reportDatabaseRoom(mongoose.connection));
+      // In the background: reads only, and never holds up the server.
+      void reportDatabaseRoom(mongoose.connection);
     }
   } catch (error) {
     logger.fatal({ err: error }, "MongoDB connection failed");

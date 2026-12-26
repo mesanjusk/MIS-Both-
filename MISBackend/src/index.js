@@ -495,5 +495,7 @@ app.use(errorHandler);
 
 const PORT = Number(process.env.PORT) || 5000;
 server.listen(PORT, () => {
-  logger.info({ port: PORT }, "Server started");
+  // Design photos need their own Cloudinary keys; without them uploads are refused.
+  const designUploads = require("./utils/designCloudinary").isConfigured() ? "ready" : "keys missing";
+  logger.info({ port: PORT, designUploads }, "Server started");
 });

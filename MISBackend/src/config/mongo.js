@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const logger = require("../utils/logger");
 const { ensureSchemaIntegrityIndexes } = require('../services/schemaIntegrityIndexService');
+const { reportDatabaseRoom } = require('../services/databaseRoomService');
 
 const connectDB = async () => {
   const mongoURI = process.env.MONGO_URI;
@@ -27,6 +28,8 @@ const connectDB = async () => {
       // data is protected immediately without migrating historical records.
       await ensureSchemaIntegrityIndexes();
       logger.info("MongoDB connected");
+      // In the background: reads only, and never holds up the server.
+      void reportDatabaseRoom(mongoose.connection);
     }
   } catch (error) {
     logger.fatal({ err: error }, "MongoDB connection failed");

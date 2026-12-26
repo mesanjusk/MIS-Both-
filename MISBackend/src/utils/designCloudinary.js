@@ -40,4 +40,4 @@ function signedUrl(publicId, format, { minutes = 10 } = {}) {
   });
 }
 
-module.exports = { designAccount, uploadBuffer, signedUrl };
+module.exports = { isConfigured: () => Boolean(designAccount()), designAccount, uploadBuffer, signedUrl };

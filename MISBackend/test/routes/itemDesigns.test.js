@@ -106,11 +106,29 @@ describe('design files use the sanjusk.in Cloudinary account', () => {
   const env = { ...process.env };
   afterEach(() => { process.env = { ...env }; });
 
-  test('uploads are refused clearly when its keys are not set', async () => {
+  const upload = (purpose) => request(app).post('/uploads?purpose=' + purpose).attach('file', Buffer.from('x'), { filename: 'a.jpg', contentType: 'image/jpeg' });
+
+  test('uploads are refused clearly when no account is set up', async () => {
     delete process.env.DESIGN_CLOUDINARY_CLOUD_NAME;
-    const res = await request(app).post('/uploads?purpose=photo').attach('file', Buffer.from('x'), { filename: 'a.jpg', contentType: 'image/jpeg' });
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    const res = await upload('photo');
     expect(res.status).toBe(503);
     expect(res.body.message).toMatch(/sanjusk\.in Cloudinary/);
+  });
+
+  test('without the sanjusk.in keys, photos use the MIS account and private print files wait', async () => {
+    delete process.env.DESIGN_CLOUDINARY_CLOUD_NAME;
+    Object.assign(process.env, { CLOUDINARY_CLOUD_NAME: 'miscloud', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's' });
+    const { uploader } = require('cloudinary').v2;
+    const stream = jest.spyOn(uploader, 'upload_stream').mockImplementation((options, done) => ({
+      end: () => done(null, { secure_url: `https://res.cloudinary.com/${options.cloud_name}/image/upload/a.jpg`, public_id: 'a', format: 'jpg' }),
+    }));
+    const res = await upload('photo');
+    expect(res.status).toBe(201);
+    expect(res.body.result.url).toContain('/miscloud/');
+    expect((await upload('original')).status).toBe(503);
+    expect(stream).toHaveBeenCalledTimes(1);
+    stream.mockRestore();
   });
 
   test('print file links are signed for that account and expire', async () => {
@@ -124,4 +142,17 @@ describe('design files use the sanjusk.in Cloudinary account', () => {
     expect(Number(url.searchParams.get('expires_at'))).toBeGreaterThan(Date.now() / 1000);
     expect(url.searchParams.get('signature')).toBeTruthy();
   });
+});
+
+test('designs can be put in order, but only when the list is complete and current', async () => {
+  mockDesigns.countDocuments = jest.fn().mockResolvedValue(2);
+  mockDesigns.bulkWrite = jest.fn().mockResolvedValue({});
+  let res = await request(app).put('/order').send({ itemUuid: 'vc1', order: ['d2', 'd1', 'd2'] });
+  expect(res.status).toBe(200);
+  expect(mockDesigns.countDocuments).toHaveBeenCalledWith({ itemUuid: 'vc1', designUuid: { $in: ['d2', 'd1'] } });
+  expect(mockDesigns.bulkWrite.mock.calls[0][0].map((o) => [o.updateOne.filter.designUuid, o.updateOne.update])).toEqual([['d2', { $set: { sortOrder: 0 } }], ['d1', { $set: { sortOrder: 1 } }]]);
+  res = await request(app).put('/order').send({ itemUuid: 'vc1', order: ['d1'] });
+  expect(res.status).toBe(409);
+  expect((await request(app).put('/order').send({ itemUuid: 'vc1' })).status).toBe(400);
+  expect(mockDesigns.bulkWrite).toHaveBeenCalledTimes(1);
 });

@@ -8,12 +8,14 @@
 //   GET  /api/item-designs/:designUuid         one design
 //   POST /api/item-designs                     add a design to a product
 //   PUT  /api/item-designs/:designUuid         save a design
+//   PUT  /api/item-designs/order               { itemUuid, order: [designUuid] }
 //   POST /api/item-designs/uploads?purpose=    upload a photo, template file or
 //                                              private print original
 //   GET  /api/item-designs/:designUuid/originals/:index/link
 //                                              10-minute link to a print original
 //
-// Files go to the sanjusk.in Cloudinary account (utils/designCloudinary.js).
+// Files go to the sanjusk.in Cloudinary account, or to MIS's own account while
+// the sanjusk.in keys are not set (utils/designCloudinary.js).
 //
 // Safety:
 // - Designs live in the new item_designs collection. Items, RateCard,
@@ -164,6 +166,25 @@ router.get("/", async (req, res) => {
   }
 });
 
+// ---- order on the website ---------------------------------------------------------
+// The whole list in the order staff want it. Only the position is changed.
+router.put("/order", async (req, res) => {
+  const itemUuid = String(req.body?.itemUuid || "").trim();
+  const order = Array.isArray(req.body?.order) ? [...new Set(req.body.order.map(String))].slice(0, 2000) : [];
+  if (!itemUuid || !order.length) return fail(res, 400, "Choose a product and the order of its designs.");
+  try {
+    const known = await ItemDesign.countDocuments({ itemUuid, designUuid: { $in: order } });
+    if (known !== order.length) return fail(res, 409, "The list of designs has changed. Reload it and try again.");
+    await ItemDesign.bulkWrite(order.map((designUuid, i) => ({
+      updateOne: { filter: { designUuid, itemUuid }, update: { $set: { sortOrder: i } } },
+    })), { ordered: false });
+    return res.json({ success: true, result: { ordered: order.length } });
+  } catch (err) {
+    logger.error({ err }, "Item designs: ordering failed");
+    return fail(res, 500, "The order could not be saved.");
+  }
+});
+
 // ---- one design -----------------------------------------------------------------
 router.get("/:designUuid", async (req, res, next) => {
   if (req.params.designUuid === "products") return next();
@@ -293,6 +314,10 @@ router.post("/uploads", limitRequestSize(26 * MB), uploadFile.single("file"), as
   } catch (err) {
     if (err?.notConfigured) return fail(res, 503, "Design uploads are not set up yet: the sanjusk.in Cloudinary keys still need to be added to the MIS server.");
     logger.error({ err: err?.message }, "Item designs: upload failed");
+    // The account itself is the problem, so trying again will not help.
+    if (/disabled|invalid api_key|api_secret|cloud_name|must supply/i.test(String(err?.message || ""))) {
+      return fail(res, 503, "Photo storage (Cloudinary) is not available: the account is disabled or its keys are wrong. Ask an admin to update the Cloudinary settings on the MIS server.");
+    }
     return fail(res, 502, "The file could not be uploaded. Please try again.");
   }
 });

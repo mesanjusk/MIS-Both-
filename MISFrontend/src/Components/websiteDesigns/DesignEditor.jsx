@@ -106,7 +106,7 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
       setD(next);
       setSaved(JSON.stringify(toPayload(next)));
       setShowProblems(false);
-      setNotice({ tone: 'ok', text: next.status === 'published' ? 'Saved. This design shows on sanjusk.in.' : 'Saved.' });
+      setNotice({ tone: 'ok', text: next.status === 'published' ? 'Saved. This design shows on sanjusk.in.' : 'Saved, but customers cannot see it yet. Choose Published to show it on sanjusk.in.' });
       if (!d.designUuid) onSaved?.(next);
     } catch (e) {
       setNotice({ tone: 'error', text: message(e, 'The design could not be saved.') });

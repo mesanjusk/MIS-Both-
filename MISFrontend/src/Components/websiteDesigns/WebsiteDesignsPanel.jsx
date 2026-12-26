@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import useInfiniteScroll from '../../hooks/useInfiniteScroll';
+import { move } from './designModel';
 
 // "Website Designs" tab of the Workflow Design area: many designs under one
 // MIS product. A design is not a new item: it keeps its own photos, editable
@@ -10,6 +11,7 @@ import useInfiniteScroll from '../../hooks/useInfiniteScroll';
 
 const DesignEditor = lazy(() => import('./DesignEditor'));
 const OptionsPanel = lazy(() => import('./OptionsPanel'));
+const ManyDesigns = lazy(() => import('./ManyDesigns'));
 
 const btn = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40';
 const field = 'rounded-xl border border-gray-300 px-3 py-2 text-sm';
@@ -27,7 +29,7 @@ Badge.propTypes = { status: PropTypes.string };
 export default function WebsiteDesignsPanel({ initialItem = '' }) {
   const [nav, setNav] = useState({ item: initialItem, design: '', tab: 'designs' });
   const itemUuid = nav.item;
-  const open = nav.design; // designUuid, 'new', or 'card:BRAND:CODE'
+  const open = nav.design; // designUuid, 'new', 'many', or 'card:BRAND:CODE'
   const tab = nav.tab;
   const [products, setProducts] = useState([]);
   const [data, setData] = useState(null);
@@ -80,6 +82,24 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
   const sentinelRef = useInfiniteScroll({ hasMore: limit < total, loading: state === 'loading', onLoadMore: () => setLimit(l => l + PAGE) });
   const moreRow = limit < total && <p ref={sentinelRef} role="status" className="p-4 text-center text-sm text-gray-500">Loading more…</p>;
 
+  // Position on the website: the first design is the one customers see first.
+  async function moveDesign(row, by) {
+    const next = move(rows, rows.indexOf(row), by);
+    if (next === rows) return;
+    setData((d) => ({ ...d, designs: next }));
+    setNotice('');
+    try { await api.put('/api/item-designs/order', { itemUuid, order: next.map(r => r.designUuid) }); }
+    catch (e) { await loadDesigns(); setNotice(message(e, 'The order could not be saved.')); }
+  }
+
+  if (open === 'many' && itemUuid && data) {
+    return (
+      <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening…</p>}>
+        <ManyDesigns itemUuid={itemUuid} itemTitle={data.item?.title || 'this product'} existing={rows} onDone={() => go({ item: itemUuid })} />
+      </Suspense>
+    );
+  }
+
   if (open && itemUuid) {
     const card = open.startsWith('card:') ? open.split(':') : null;
     return (
@@ -118,7 +138,7 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
       <div className="p-3">
         <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
         {tabs}
-        <p className="mb-4 text-sm text-gray-500">Pick a product, then add its designs. A new design does not create a new item: orders still use the product, and the design is written on the order line.</p>
+        <p className="mb-4 text-sm text-gray-500">Pick a product, then add its designs. One product can have many designs, and each design up to 20 photos. A new design does not create a new item: the price stays on the product, and the design is written on the order.</p>
         <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} className={field + ' mb-3 w-full'} />
         {notice && <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{notice}</div>}
         <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -157,7 +177,10 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
             {wedding && ' · Card codes and prices are managed in the Wedding Card catalogue.'}
           </p>
         </div>
-        {!wedding && <button type="button" onClick={() => go({ item: itemUuid, design: 'new' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add design</button>}
+        {!wedding && data && <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => go({ item: itemUuid, design: 'new' })} className={btn}>+ Add one design</button>
+          <button type="button" onClick={() => go({ item: itemUuid, design: 'many' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add many designs</button>
+        </div>}
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
         <input type="search" aria-label="Search designs" placeholder="Search by name or code" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} className={field + ' min-w-[200px] flex-1'} />
@@ -173,8 +196,9 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
         {shown.slice(0, limit).map(r => {
           const id = r.designUuid || `card:${r.weddingBrand}:${r.weddingCode}`;
           return (
-            <button key={id} type="button" onClick={() => go({ item: itemUuid, design: id })}
-              className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-sm hover:border-violet-300">
+            <div key={id} className="rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-violet-300">
+            <button type="button" onClick={() => go({ item: itemUuid, design: id })}
+              className="flex w-full items-center gap-3 p-3 text-left">
               {r.thumbnail ? <img src={thumb(r.thumbnail)} alt="" loading="lazy" className="h-16 w-16 flex-none rounded-lg object-cover" />
                 : <span className="flex h-16 w-16 flex-none items-center justify-center rounded-lg bg-amber-50 text-center text-[10px] font-semibold text-amber-800">Needs photos</span>}
               <span className="min-w-0">
@@ -185,6 +209,13 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
                 <span className="mt-1 inline-block">{r.designUuid ? <Badge status={r.status} /> : <span className="text-xs text-gray-500">Not set up yet</span>}</span>
               </span>
             </button>
+            {!wedding && shown.length === rows.length && rows.length > 1 && (
+              <div className="flex justify-end gap-1 px-3 pb-2">
+                <button type="button" className="rounded px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-30" disabled={r === rows[0]} onClick={() => moveDesign(r, -1)} aria-label={`Show ${r.name} earlier`}>← Earlier</button>
+                <button type="button" className="rounded px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-30" disabled={r === rows[rows.length - 1]} onClick={() => moveDesign(r, 1)} aria-label={`Show ${r.name} later`}>Later →</button>
+              </div>
+            )}
+            </div>
           );
         })}
       </div>

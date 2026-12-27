@@ -31,7 +31,7 @@ function Section({ title, hint, children }) {
 }
 Section.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.string, children: PropTypes.node };
 
-export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, onDone }) {
+export default function DesignEditor({ itemUuid, designUuid, cardRef = '', wedding, onSaved, onDone }) {
   const [d, setD] = useState(() => emptyDesign({ itemUuid }));
   const [saved, setSaved] = useState(null);
   const [cardInfo, setCardInfo] = useState(null); // { title, cardPhotos } for Wedding Cards
@@ -39,11 +39,12 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
+  const [addons, setAddons] = useState([]); // add-on options of this item or card
 
   const load = useCallback(async () => {
     setState('loading');
     try {
-      let next = emptyDesign({ itemUuid, ...(wedding ? { weddingBrand: wedding.brand, weddingCode: wedding.code } : {}) });
+      let next = emptyDesign({ itemUuid, cardRef, ...(wedding ? { weddingBrand: wedding.brand, weddingCode: wedding.code } : {}) });
       if (designUuid) next = fromView((await api.get('/api/item-designs/' + encodeURIComponent(designUuid))).data.result);
       if (next.weddingCode) {
         const { data } = await api.get('/api/item-designs', { params: { itemUuid } });
@@ -63,8 +64,15 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
       setNotice({ tone: 'error', text: message(e, e?.message || 'This design could not be loaded.') });
       setState('error');
     }
-  }, [itemUuid, designUuid, wedding]);
+  }, [itemUuid, designUuid, cardRef, wedding?.brand, wedding?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (wedding) return undefined;
+    let live = true;
+    api.post('/api/item-prices/setup', { itemUuid, ...(cardRef ? { card: cardRef } : {}) }, { cache: false })
+      .then(({ data }) => live && setAddons(data?.result?.options || [])).catch(() => {});
+    return () => { live = false; };
+  }, [itemUuid, cardRef, wedding]);
 
   const dirty = saved !== null && JSON.stringify(toPayload(d)) !== saved;
   useEffect(() => {
@@ -101,12 +109,12 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
       const payload = toPayload(d);
       const { data } = d.designUuid
         ? await api.put('/api/item-designs/' + encodeURIComponent(d.designUuid), { ...payload, expectedRevision: d.revision })
-        : await api.post('/api/item-designs', { ...payload, itemUuid, weddingBrand: d.weddingBrand, weddingCode: d.weddingCode });
+        : await api.post('/api/item-designs', { ...payload, itemUuid, ...(cardRef ? { cardRef } : { weddingBrand: d.weddingBrand, weddingCode: d.weddingCode }) });
       const next = fromView(data.result);
       setD(next);
       setSaved(JSON.stringify(toPayload(next)));
       setShowProblems(false);
-      setNotice({ tone: 'ok', text: next.status === 'published' ? 'Saved. This design shows on sanjusk.in.' : 'Saved, but customers cannot see it yet. Choose Published to show it on sanjusk.in.' });
+      setNotice({ tone: 'ok', text: next.status === 'published' ? isWedding ? 'Saved.' : 'Saved. This design shows on sanjusk.in as its own product.' : 'Saved, but customers cannot see it yet. Choose Published to show it on sanjusk.in.' });
       if (!d.designUuid) onSaved?.(next);
     } catch (e) {
       setNotice({ tone: 'error', text: message(e, 'The design could not be saved.') });
@@ -172,6 +180,17 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
           </label>
         </div>
       </Section>
+
+      {addons.length > 0 && <Section title="Add-ons for this design" hint="Untick an add-on this design cannot have. Prices are set once, in Add-on options.">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-800">
+          {addons.map(o => (
+            <label key={o.optionUuid} className="flex items-center gap-2">
+              <input type="checkbox" checked={!d.optionsOff.includes(o.optionUuid)}
+                onChange={e => set({ optionsOff: e.target.checked ? d.optionsOff.filter(x => x !== o.optionUuid) : [...d.optionsOff, o.optionUuid] })} />{o.name}
+            </label>
+          ))}
+        </div>
+      </Section>}
 
       <Section title={`Display photos (${d.photos.length})`} hint="Original artwork, mock-ups and close-ups. The first photo is the cover on the website.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -306,6 +325,7 @@ export default function DesignEditor({ itemUuid, designUuid, wedding, onSaved, o
 
 DesignEditor.propTypes = {
   itemUuid: PropTypes.string.isRequired, designUuid: PropTypes.string,
+  cardRef: PropTypes.string,
   wedding: PropTypes.shape({ brand: PropTypes.string, code: PropTypes.string }),
   onSaved: PropTypes.func, onDone: PropTypes.func.isRequired,
 };

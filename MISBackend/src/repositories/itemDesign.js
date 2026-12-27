@@ -4,9 +4,11 @@ const mongoose = require("mongoose");
 // existing Item (by Item_uuid) and carries its own display photos, editable
 // templates for the design studio, and private print originals.
 //
-// For Wedding Cards the design attaches to an existing card in the Wedding
-// Card item's weddingCardVariants by brand + code. The card's price stays
-// where it is; nothing here prices anything.
+// A Wedding Card number lives in the Wedding Card item's weddingCardVariants
+// (brand + code). It can have many designs: each names its card in cardRef
+// ("M:501"). Apart from those, a card may have one record of its own
+// (weddingBrand + weddingCode) with extra photos and its show/hide status. The
+// price stays with the card; nothing here prices anything.
 //
 // This is a NEW, additive collection (item_designs). It never changes the
 // Items, RateCard, Itemgroup or Orders masters. The website reads it
@@ -69,7 +71,9 @@ const ItemDesignSchema = new mongoose.Schema(
   {
     designUuid: { type: String, required: true, trim: true },
     itemUuid: { type: String, required: true, trim: true },
-    // Set only for Wedding Card designs: the existing card's brand and code.
+    // A design of one Wedding Card number: "M:501". Empty for every other item.
+    cardRef: { type: String, default: "", trim: true, maxlength: 20 },
+    // The card's own record, not one of its designs.
     weddingBrand: { type: String, default: "", trim: true },
     weddingCode: { type: String, default: "", trim: true },
 
@@ -80,6 +84,8 @@ const ItemDesignSchema = new mongoose.Schema(
     // draft and hidden designs are not shown on sanjusk.in.
     status: { type: String, enum: ["draft", "published", "hidden"], default: "draft" },
     sortOrder: { type: Number, default: 0 },
+    // Add-on options (item_options) this design is without.
+    optionsOff: { type: [String], default: [] },
 
     photos: { type: [photoSchema], default: [] },
     templates: { type: [templateSchema], default: [] },
@@ -96,7 +102,8 @@ const ItemDesignSchema = new mongoose.Schema(
 ItemDesignSchema.index({ designUuid: 1 }, { unique: true });
 ItemDesignSchema.index({ itemUuid: 1, sortOrder: 1 });
 ItemDesignSchema.index({ status: 1 });
-// One design record per Wedding Card (brand + code) at most.
+ItemDesignSchema.index({ itemUuid: 1, cardRef: 1, sortOrder: 1 });
+// One record of its own per Wedding Card (brand + code) at most.
 ItemDesignSchema.index(
   { itemUuid: 1, weddingBrand: 1, weddingCode: 1 },
   { unique: true, partialFilterExpression: { weddingCode: { $gt: "" } } }

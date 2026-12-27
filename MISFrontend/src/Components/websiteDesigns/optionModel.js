@@ -13,8 +13,13 @@ export const SCOPES = [['all', 'Every product'], ['group', 'Products in chosen i
 
 // Ready-made starting points staff can pick from.
 export const PRESETS = [
-  { name: 'Printing sides', selection: 'one', required: true, choices: [['Single side', 'none', '', true], ['Both sides', 'per_piece', '']] },
-  { name: 'Lamination', selection: 'one', choices: [['No lamination', 'none', '', true], ['Matte', 'per_piece', ''], ['Gloss', 'per_piece', '']] },
+  { name: 'Printing sides', selection: 'one', required: true, choices: [['Single side', 'none', '', true], ['Front and back', 'per_piece', '']] },
+  { name: 'Lamination', selection: 'one', choices: [['Without', 'none', '', true], ['Matte', 'per_piece', ''], ['Gloss', 'per_piece', '']] },
+  { name: 'Print', selection: 'one', choices: [['Without print', 'none', '', true], ['With print', 'per_piece', '']] },
+  { name: 'Packing', selection: 'one', choices: [['Without', 'none', '', true], ['With', 'per_piece', '']] },
+  { name: 'Acrylic', selection: 'one', choices: [['Without', 'none', '', true], ['With', 'per_piece', '']] },
+  { name: 'Doori', selection: 'one', choices: [['Without', 'none', '', true], ['With', 'per_piece', '']] },
+  { name: 'Name label', selection: 'one', choices: [['Without', 'none', '', true], ['With', 'per_piece', '']] },
   { name: 'Finishing', selection: 'many', choices: [['Die cut', 'flat', ''], ['Rounded corners', 'per_piece', ''], ['Spot UV', 'per_piece', '']] },
   { name: 'Frame', selection: 'one', choices: [['No frame', 'none', '', true], ['With frame', 'per_running_ft', '']] },
   { name: 'Installation', selection: 'one', choices: [['Pick up from shop', 'none', '', true], ['With installation', 'flat', '']] },
@@ -77,8 +82,12 @@ export function optionProblems(o) {
   return out;
 }
 
+/** A choice in use whose price was never entered: customers do not see it. */
+export const priceMissing = (o) => (o.choices || []).some((c) => c.active !== false && c.priceType !== 'none' && !(Number(c.amount) > 0));
+
 export function priceText(c) {
   const a = Number(c.amount) || 0;
+  if (c.priceType !== 'none' && !a) return 'price missing';
   switch (c.priceType) {
     case 'per_piece': return `+₹${a} per piece`;
     case 'per_sqft': return `+₹${a} per sq ft`;

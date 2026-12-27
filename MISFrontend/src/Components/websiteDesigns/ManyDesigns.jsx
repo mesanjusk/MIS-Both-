@@ -13,7 +13,7 @@ const small = (url) => (url.includes('/image/upload/') ? url.replace('/image/upl
 const message = (e, fallback) => e?.response?.data?.message || fallback;
 let counter = 0;
 
-export default function ManyDesigns({ itemUuid, itemTitle, existing, onDone }) {
+export default function ManyDesigns({ itemUuid, cardRef = '', cardPhotos, itemTitle, existing, onDone }) {
   const [photos, setPhotos] = useState([]);
   const [mode, setMode] = useState('each');
   const [groups, setGroups] = useState([]);
@@ -29,11 +29,12 @@ export default function ManyDesigns({ itemUuid, itemTitle, existing, onDone }) {
   useEffect(() => {
     let live = true;
     const made = previews.current;
-    api.get('/api/website-items/' + encodeURIComponent(itemUuid))
+    if (cardRef) setItemPhotos(cardPhotos || []);
+    else api.get('/api/website-items/' + encodeURIComponent(itemUuid))
       .then(({ data }) => live && setItemPhotos(data.result?.displayMedia?.items || []))
       .catch(() => {});
     return () => { live = false; made.forEach((url) => URL.revokeObjectURL(url)); };
-  }, [itemUuid]);
+  }, [itemUuid, cardRef, cardPhotos]);
 
   useEffect(() => {
     if (!groups.length || progress) return undefined;
@@ -83,7 +84,7 @@ export default function ManyDesigns({ itemUuid, itemTitle, existing, onDone }) {
           }
           files.push({ ...p.saved, kind: files.length ? 'mockup' : 'original' });
         }
-        await api.post('/api/item-designs', { itemUuid, name: group.name, status: publish ? 'published' : 'draft', sortOrder: start + saved.current, photos: files });
+        await api.post('/api/item-designs', { itemUuid, ...(cardRef ? { cardRef } : {}), name: group.name, status: publish ? 'published' : 'draft', sortOrder: start + saved.current, photos: files });
         saved.current += 1;
         left = left.filter((g) => g !== group);
         setGroups(left);
@@ -102,7 +103,7 @@ export default function ManyDesigns({ itemUuid, itemTitle, existing, onDone }) {
       <div>
         <button type="button" className={link} onClick={leave} disabled={Boolean(progress)}>← Back to designs</button>
         <h2 className="text-lg font-bold text-gray-900">Add many designs to {itemTitle}</h2>
-        <p className="text-sm text-gray-500">Choose all the photos together. Each photo becomes its own design, or put several photos into one design.</p>
+        <p className="text-sm text-gray-500">Choose all the photos together. Each photo becomes its own design, or put several photos into one design. Every design is a separate product on sanjusk.in.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -149,6 +150,6 @@ export default function ManyDesigns({ itemUuid, itemTitle, existing, onDone }) {
 }
 
 ManyDesigns.propTypes = {
-  itemUuid: PropTypes.string.isRequired, itemTitle: PropTypes.string.isRequired,
+  itemUuid: PropTypes.string.isRequired, cardRef: PropTypes.string, cardPhotos: PropTypes.arrayOf(PropTypes.shape({ url: PropTypes.string })), itemTitle: PropTypes.string.isRequired,
   existing: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string, sortOrder: PropTypes.number })).isRequired, onDone: PropTypes.func.isRequired,
 };

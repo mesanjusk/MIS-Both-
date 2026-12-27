@@ -10,31 +10,47 @@ const SIZE_PRICE_TYPES = new Set(["per_sqft", "per_running_ft"]);
 const round = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const key = (v) => String(v ?? "").trim().toLowerCase();
 
+// A card number inside the one Wedding Card item is named "wedding:M:501", and
+// its whole series "wedding:M". Options are aimed at them in itemUuids and
+// excludeItemUuids, next to ordinary item ids.
+const cardRefs = (brand, code) => (brand && code ? [`wedding:${brand}`, `wedding:${brand}:${code}`] : []);
+
 /**
  * Does this option apply to this item?
- * item: { Item_uuid, Item_group }
+ * item: { Item_uuid, Item_group, refs? }  (refs: cardRefs() for a wedding card)
  */
 function optionApplies(option, item) {
   if (!option || option.status === "hidden" || !item) return false;
-  const uuid = String(item.Item_uuid || "");
-  if ((option.excludeItemUuids || []).includes(uuid)) return false;
+  const ids = [String(item.Item_uuid || ""), ...(item.refs || [])];
+  const named = (list) => (list || []).some((id) => ids.includes(id));
+  if (named(option.excludeItemUuids)) return false;
   if (option.scope === "all") return true;
   if (option.scope === "group") return (option.groupNames || []).some((g) => key(g) === key(item.Item_group));
-  if (option.scope === "item") return (option.itemUuids || []).includes(uuid);
+  if (option.scope === "item") return named(option.itemUuids);
   return false;
 }
 
+// "Included" costs nothing on purpose. Any other price type needs an amount.
+const isPriced = (c) => !c.priceType || c.priceType === "none" || Number(c.amount) > 0;
+
+/** Add-ons in use whose price still has to be entered; customers do not see them. */
+const needsPrice = (option) => (option.choices || []).some((c) => c && c.active !== false && !isPriced(c));
+
 /**
  * Options for one item, in display order, with only the choices that can be
- * priced for it (size-priced choices only where the item is sold by size).
+ * priced for it: size-priced choices only where the item is sold by size, and
+ * never a choice whose price has not been entered. A "pick one" option left
+ * with nothing to choose between is dropped. off: options this design is
+ * without.
  */
-function optionsForItem(options, item, { sizePriced = false } = {}) {
+function optionsForItem(options, item, { sizePriced = false, off = [] } = {}) {
   return (options || [])
-    .filter((o) => optionApplies(o, item))
-    .map((o) => ({
-      ...o,
-      choices: (o.choices || []).filter((c) => c && c.active !== false && (sizePriced || !SIZE_PRICE_TYPES.has(c.priceType))),
-    }))
+    .filter((o) => optionApplies(o, item) && !off.includes(o.optionUuid))
+    .map((o) => {
+      const active = (o.choices || []).filter((c) => c && c.active !== false);
+      const choices = active.filter((c) => isPriced(c) && (sizePriced || !SIZE_PRICE_TYPES.has(c.priceType)));
+      return { ...o, choices: o.selection !== "many" && active.length > 1 && choices.length < 2 ? [] : choices };
+    })
     .filter((o) => o.choices.length)
     .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.name).localeCompare(String(b.name)));
 }
@@ -105,4 +121,4 @@ function priceOptions(options, selection, ctx = {}) {
   return { lines, total: round(lines.reduce((s, l) => s + l.total, 0)), chosen: resolved.picks };
 }
 
-module.exports = { PRICE_TYPES, SIZE_PRICE_TYPES, optionApplies, optionsForItem, resolveSelection, priceOptions };
+module.exports = { PRICE_TYPES, SIZE_PRICE_TYPES, cardRefs, needsPrice, optionApplies, optionsForItem, resolveSelection, priceOptions };

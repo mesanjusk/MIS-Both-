@@ -8,11 +8,15 @@
 //   POST /api/item-prices/parse               read rows pasted from Excel (admins)
 //   POST /api/item-prices/choices             options still possible after earlier answers
 //   POST /api/item-prices/quote               price one pick for billing / orders
+//   GET  /api/item-prices/billing             items and Wedding Card numbers with
+//                                             something to choose on a bill line
+//   POST /api/item-prices/setup               { itemUuid, card? }: its designs, add-ons
+//                                             and card services
 //
 // Safety:
 // - Tables live in the new item_price_tables collection. Items, RateCard,
 //   Itemgroup and Orders are only read, never written.
-// - Wedding Cards keep their own pricing and cannot get a table here.
+// - The Wedding Card item keeps its own pricing and cannot get a table here.
 // - Row cost is internal: only admins receive it.
 
 const express = require("express");
@@ -22,12 +26,15 @@ const { requireAdmin } = require("../middleware/authorize");
 const Items = require("../repositories/items");
 const ItemPriceTable = require("../repositories/itemPriceTable");
 const { normalizeTable, parsePastedTable, choicesFor, quote, publicTable } = require("../utils/itemPriceTable");
+const { quoteLine } = require("../utils/lineQuote");
+const { normalizePriceChoice } = require("../utils/orderHelpers");
+const { lineSetup, listBillingItems, loadLine } = require("../services/lineData");
+const { WEDDING_CARD_NAME } = require("../utils/weddingCardItems");
 const logger = require("../utils/logger");
 
 const router = express.Router();
 router.use(requireAuth);
 
-const WEDDING_CARD_NAME = /wedding\s*cards?/i;
 const SELLABLE_TYPES = new Set(["finished_item", "service"]);
 const userName = (req) => String(req.user?.userName || req.user?.User_name || "").slice(0, 80);
 const fail = (res, status, message, extra = {}) => res.status(status).json({ success: false, message, ...extra });
@@ -65,6 +72,27 @@ router.get("/", async (_req, res) => {
   } catch (err) {
     logger.error({ err }, "Item prices: list failed");
     return fail(res, 500, "Options and prices could not be loaded.");
+  }
+});
+
+// ---- bill and order lines: what can be chosen ---------------------------------------
+router.get("/billing", async (_req, res) => {
+  try {
+    return res.json({ success: true, result: await listBillingItems() });
+  } catch (err) {
+    logger.error({ err }, "Item prices: billing list failed");
+    return fail(res, 500, "Designs and add-ons could not be loaded.");
+  }
+});
+
+router.post("/setup", async (req, res) => {
+  try {
+    const result = await lineSetup({ itemUuid: req.body?.itemUuid, card: req.body?.card });
+    if (!result) return fail(res, 404, "This item was not found.");
+    return res.json({ success: true, result });
+  } catch (err) {
+    logger.error({ err }, "Item prices: line setup failed");
+    return fail(res, 500, "Designs and add-ons could not be loaded.");
   }
 });
 
@@ -158,6 +186,16 @@ router.post("/choices", async (req, res) => {
 
 router.post("/quote", async (req, res) => {
   try {
+    const picks = normalizePriceChoice(req.body) || {};
+    if (req.body?.full || picks.card || picks.designUuid || picks.addons || picks.baseRate) {
+      const line = await loadLine({ itemUuid: req.body.itemUuid, card: picks.card, designUuid: picks.designUuid });
+      if (!line) return fail(res, 404, "This item was not found.");
+      const q = quoteLine({ ...line, qty: req.body.qty, choice: picks });
+      // Only a price list is fixed for staff; see services/linePriceCheck.js.
+      const canChangeRate = isAdmin(req), free = q.base !== "table";
+      if (q.error) return fail(res, 400, q.error, { noRow: Boolean(q.noRow), summary: q.summary || "", canChangeRate });
+      return res.json({ success: true, result: { ...q, canChangeRate, free } });
+    }
     const { table } = await tableFor(req);
     if (!table) return fail(res, 404, "This item has no options and prices.");
     const result = quote(table, req.body || {});

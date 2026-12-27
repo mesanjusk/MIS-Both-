@@ -1,6 +1,7 @@
 // Add-on options screen: printing sides, lamination, die cut… priced on top
 // of a product's rate card, for every product, whole item groups or chosen
-// items. A finishing change is no longer a new item.
+// items: visiting cards, ID cards, sign boards, wedding cards… A finishing
+// change is no longer a new item.
 //
 //   GET  /api/item-options                  all options
 //   GET  /api/item-options/scopes           item groups and products to choose from
@@ -13,7 +14,9 @@
 // - Options live in the new item_options collection. Items, RateCard and
 //   Itemgroup are only read, never written.
 // - Nothing is deleted: an option or a choice is switched off instead.
-// - Wedding Cards keep their own services and are never given options here.
+// - A Wedding Card number is aimed at as "wedding:M:501" and its whole series as
+//   "wedding:M" (utils/optionPricing.js cardRefs). The card's own services
+//   (printing, packing, name label) keep their price in the card list.
 // - Each choice may carry INTERNAL production details (in-house or vendor,
 //   linked MIS service item, preferred vendor, our cost). They are staff-only:
 //   the website reads only the selling fields.
@@ -28,13 +31,13 @@ const RateCard = require("../repositories/rateCard");
 const VendorMaster = require("../repositories/vendorMaster");
 const ItemOption = require("../repositories/itemOption");
 const { normalizeOptionForm } = require("../utils/itemOptionForm");
-const { optionsForItem } = require("../utils/optionPricing");
+const { cardRefs, optionsForItem } = require("../utils/optionPricing");
+const { isWeddingParent, listCards, listSeries, parseCardRef } = require("../utils/weddingCardItems");
 const logger = require("../utils/logger");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
 
-const WEDDING_CARD_NAME = /wedding\s*cards?/i;
 const HIDDEN_GROUP_TYPES = new Set(["raw_materials", "consumables", "outsourced_work"]);
 const userName = (req) => String(req.user?.userName || req.user?.User_name || "").slice(0, 80);
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
@@ -61,16 +64,22 @@ const view = (o) => ({
 
 async function sellableProducts() {
   const [items, groups] = await Promise.all([
-    Items.find({ isActive: { $ne: false } }, "Item_uuid Item_name Item_group itemType executionMode").sort({ Item_name: 1 }).lean(),
+    Items.find({ isActive: { $ne: false } }, "Item_uuid Item_name Item_group itemType executionMode weddingCardVariants.brand weddingCardVariants.code weddingCardVariants.isDeleted weddingCardSubcategories").sort({ Item_name: 1 }).lean(),
     Itemgroup.find({}, "Item_group groupType").lean(),
   ]);
   const hiddenGroups = new Set(groups.filter((g) => HIDDEN_GROUP_TYPES.has(g.groupType)).map((g) => String(g.Item_group).trim().toLowerCase()));
+  const parent = items.find(isWeddingParent);
   const products = items.filter((i) => i.Item_uuid && (i.itemType || "finished_item") === "finished_item"
-    && !WEDDING_CARD_NAME.test(i.Item_name || "") && !hiddenGroups.has(String(i.Item_group || "").trim().toLowerCase()));
-  const groupNames = [...new Set(products.map((p) => String(p.Item_group || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    && i !== parent && !hiddenGroups.has(String(i.Item_group || "").trim().toLowerCase()));
+  // Wedding cards: whole series first, then each card number.
+  const cards = parent ? [
+    ...listSeries(parent).map((s) => ({ Item_uuid: `wedding:${s.brand}`, Item_name: /cards?$/i.test(s.label) ? `All ${s.label.replace(/s$/i, "")}s` : `All ${s.label} cards`, Item_group: `${s.cards} wedding cards` })),
+    ...listCards(parent).map((c) => ({ Item_uuid: `wedding:${c.ref}`, Item_name: c.itemName, Item_group: "Wedding card" })),
+  ] : [];
+  const groupNames = [...new Set([...products, ...(parent ? [parent] : [])].map((p) => String(p.Item_group || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   // Existing MIS service items (lamination, die cutting…) that a choice can be linked to.
   const services = items.filter((i) => i.Item_uuid && i.itemType === "service");
-  return { products, groupNames, services };
+  return { products: [...cards, ...products], groupNames, services };
 }
 
 // ---- list -----------------------------------------------------------------------
@@ -107,7 +116,8 @@ router.get("/for-item/:itemUuid", async (req, res) => {
   try {
     const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select("Item_uuid Item_name Item_group").lean();
     if (!item) return fail(res, 404, "Product not found.");
-    if (WEDDING_CARD_NAME.test(item.Item_name || "")) return res.json({ success: true, result: { sizePriced: false, options: [] } });
+    const wedding = parseCardRef(req.query.card);
+    if (wedding) item.refs = cardRefs(wedding.brand, wedding.code);
     const [all, card] = await Promise.all([
       ItemOption.find({ status: "active" }).lean(),
       RateCard.findOne({ itemUuid: item.Item_uuid, isActive: { $ne: false } }).select("pricingType").lean(),

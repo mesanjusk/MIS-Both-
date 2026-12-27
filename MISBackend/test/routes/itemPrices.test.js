@@ -11,6 +11,10 @@ const lean = (v) => ({ lean: async () => v, select() { return this; }, sort() { 
 const mockItems = { find: jest.fn(), findOne: jest.fn(), updateOne: jest.fn(), updateMany: jest.fn() };
 const mockTables = { find: jest.fn(), findOne: jest.fn(), create: jest.fn(), findOneAndUpdate: jest.fn(), createIndexes: jest.fn(async () => {}) };
 jest.mock('../../src/repositories/items', () => mockItems);
+const mockOptions = { find: jest.fn() };
+const mockDesigns = { find: jest.fn(), findOne: jest.fn(), aggregate: jest.fn(async () => []) };
+jest.mock('../../src/repositories/itemOption', () => mockOptions);
+jest.mock('../../src/repositories/itemDesign', () => mockDesigns);
 jest.mock('../../src/repositories/itemPriceTable', () => mockTables);
 
 const router = require('../../src/routes/ItemPrices');
@@ -124,4 +128,47 @@ test('check reports problems without saving, admins only', async () => {
   mockRole = 'office user';
   res = await request(app).post('/check').send(body);
   expect(res.status).toBe(403);
+});
+
+describe('what a bill line can choose', () => {
+  const cards = { ...wedding, weddingCardSubcategories: [{ code: 'BOX', label: 'Box Wedding Card' }], weddingCardVariants: [
+    { brand: 'BOX', code: '001', originalPrice: 20, printingCharge: 150, packingCharge: 50, nameLabelCharge: 2 }, { brand: 'BOX', code: '002', originalPrice: 25, isDeleted: true }] };
+  const lamination = { optionUuid: 'lam', name: 'Lamination', scope: 'all', selection: 'one', status: 'active',
+    choices: [{ choiceUuid: 'l0', label: 'Without', isDefault: true }, { choiceUuid: 'l1', label: 'With', priceType: 'per_piece', amount: 2, production: { vendorUuid: 'v-secret', costAmount: 1 } }] };
+  const noPrice = { ...lamination, optionUuid: 'acr', name: 'Acrylic', choices: [lamination.choices[0], { choiceUuid: 'a1', label: 'With', priceType: 'per_piece', amount: 0 }] };
+  const theme = { designUuid: 'g', itemUuid: 'wed', cardRef: 'BOX:001', name: 'Ganesh', status: 'published', photos: [{ url: 'https://x/g.jpg' }], optionsOff: [] };
+  beforeEach(() => {
+    mockRole = 'office user';
+    mockItems.find.mockReturnValue(lean([card, cards, ink]));
+    mockItems.findOne.mockImplementation((q) => lean([card, ink].find((i) => i.Item_uuid === q.Item_uuid) || (q.Item_name ? cards : null)));
+    mockTables.find.mockReturnValue(lean([saved]));
+    mockTables.findOne.mockReturnValue(lean(saved));
+    mockOptions.find.mockReturnValue(lean([lamination, noPrice]));
+    mockDesigns.find.mockReturnValue(lean([theme, { ...theme, designUuid: 'other', cardRef: 'BOX:009' }]));
+    mockDesigns.findOne.mockReturnValue(lean(theme));
+    mockDesigns.aggregate.mockResolvedValue([{ _id: { item: 'wed', card: 'BOX:001' }, n: 1 }]);
+  });
+
+  test('the list offers items with something to choose and every card number by its bill name', async () => {
+    const { result } = (await request(app).get('/billing')).body;
+    expect(result.items).toEqual([{ itemUuid: 'art', name: 'Art Card', group: 'Printing', mode: 'pack', sizeUnit: 'in', designs: 0, addons: 1 }]);
+    expect(result.cards).toEqual([{ itemUuid: 'wed', name: 'Box Wedding Card 001', group: 'Wedding Card', card: 'BOX:001', unit: 'Nos', designs: 1, addons: 1 }]);
+  });
+
+  test('one card: its designs, add-ons and services, never cost or vendor, and which add-ons still need a price', async () => {
+    const res = await request(app).post('/setup').send({ card: 'BOX:001' });
+    expect(res.body.result).toMatchObject({ designs: [{ designUuid: 'g', name: 'Ganesh', thumbnail: 'https://x/g.jpg' }], options: [{ optionUuid: 'lam' }], unpriced: ['Acrylic'], asksSize: false });
+    expect(res.body.result.services.map((s) => [s.key, s.rate, s.isDefault])).toEqual([['design', 0, true], ['printing', 150, true], ['packing', 50, true], ['nameLabel', 2, false]]);
+    expect(JSON.stringify(res.body)).not.toMatch(/v-secret|cost|originalPrice/i);
+    expect((await request(app).post('/setup').send({ card: 'BOX:002' })).status).toBe(404);
+  });
+
+  test('a card with its design and add-on is priced; a price list with an add-on stays fixed for staff', async () => {
+    let res = await request(app).post('/quote').send({ card: 'BOX:001', designUuid: 'g', services: ['printing'], addons: { lam: ['l1'] }, qty: 100 });
+    // 22 x 100 + 150 + 2 x 100
+    expect(res.body.result).toMatchObject({ amount: 2550, rate: 25.5, summary: 'Ganesh · Printing · Lamination: With', free: true, canChangeRate: false });
+    res = await request(app).post('/quote').send({ itemUuid: 'art', values: { size: '8 X 10', gsm: '250' }, addons: { lam: ['l1'] }, qty: 1000 });
+    expect(res.body.result).toMatchObject({ amount: 5300, free: false, canChangeRate: false });
+    expect(JSON.stringify(res.body)).not.toContain('2100');
+  });
 });

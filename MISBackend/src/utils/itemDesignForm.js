@@ -60,6 +60,7 @@ function normalizeDesignForm(body = {}) {
     sortOrder: Number.isSafeInteger(Number(b.sortOrder)) ? Math.max(-100000, Math.min(100000, Number(b.sortOrder))) : 0,
     tags: [...new Set((Array.isArray(b.tags) ? b.tags : String(b.tags || "").split(","))
       .map((t) => text(t, 30)).filter(Boolean))].slice(0, LIMITS.tags),
+    optionsOff: [...new Set((Array.isArray(b.optionsOff) ? b.optionsOff : []).map(String).filter((id) => UUID.test(id)))].slice(0, 200),
   };
 
   const photos = Array.isArray(b.photos) ? b.photos : [];

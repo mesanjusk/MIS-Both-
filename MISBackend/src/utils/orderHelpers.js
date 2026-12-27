@@ -1,5 +1,6 @@
 "use strict";
 const mongoose = require("mongoose");
+const { cardRef, parseCardRef } = require("./weddingCardItems");
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -51,9 +52,12 @@ function parseStatusPayload(req) {
   };
 }
 
-// The options picked from an item's "Options & prices" table (size, GSM…).
-// Only what the browser chose is kept here; the server fills in the quoted
-// rate (services/linePriceCheck.js).
+// What was picked on a line: options from the item's price list (size, GSM…),
+// the design, a Wedding Card number and its services, and add-ons. Only what the
+// browser chose is kept here; the server fills in the quoted rate
+// (services/linePriceCheck.js).
+const PICK_ID = /^[0-9a-zA-Z][0-9a-zA-Z_-]{0,39}$/;
+const CARD_SERVICES = ["design", "printing", "packing", "nameLabel", "other"];
 function normalizePriceChoice(choice) {
   if (!choice || typeof choice !== "object" || Array.isArray(choice)) return null;
   const raw = choice.values && typeof choice.values === "object" && !Array.isArray(choice.values) ? choice.values : {};
@@ -67,6 +71,19 @@ function normalizePriceChoice(choice) {
   const w = Number(choice.width), h = Number(choice.height);
   if (w > 0 && w < 100000) out.width = w;
   if (h > 0 && h < 100000) out.height = h;
+  if (PICK_ID.test(String(choice.designUuid ?? ""))) out.designUuid = String(choice.designUuid);
+  const card = parseCardRef(choice.card);
+  if (card) out.card = cardRef(card.brand, card.code);
+  if (card && Array.isArray(choice.services)) out.services = CARD_SERVICES.filter((s) => choice.services.includes(s));
+  const addons = {};
+  const picked = choice.addons && typeof choice.addons === "object" && !Array.isArray(choice.addons) ? choice.addons : {};
+  for (const [id, list] of Object.entries(picked).slice(0, 40)) {
+    const ids = [...new Set((Array.isArray(list) ? list : [list]).map(String))].filter((x) => PICK_ID.test(x)).slice(0, 20);
+    if (PICK_ID.test(id) && ids.length) addons[id] = ids;
+  }
+  if (Object.keys(addons).length) out.addons = addons;
+  const baseRate = Number(choice.baseRate);
+  if (baseRate > 0 && baseRate < 10000000) out.baseRate = baseRate;
   return out;
 }
 

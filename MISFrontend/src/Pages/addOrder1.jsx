@@ -38,10 +38,9 @@ import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import { fetchVendorMasters } from '../services/vendorService.js';
 import LinePriceChoices from '../Components/itemPrices/LinePriceChoices';
-import usePricedItems from '../Components/itemPrices/usePricedItems';
+import useBillingItems from '../Components/itemPrices/useBillingItems';
 import {
-  applyChoice, applyQuote, applyRateEdit, choicePayload, clearPricing, rateLocked,
-  releaseRate, restorePriceListRate, seedPricing,
+  applyChoice, applyQuote, applyRateEdit, billingInfo, cardItems, choicePayload, clearPricing, mayChangeRate, rateLocked, releaseRate, restorePriceListRate, searchItems, seedPricing,
 } from '../Components/itemPrices/linePricing';
 
 let itemRowSeq = 0;
@@ -234,8 +233,8 @@ export default function AddOrder1({ closeModal }) {
   const [saveDate, setSaveDate] = useState(new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [items, setItems] = useState([createEmptyItem()]);
-  // Items priced from "Options & prices", by Item_uuid.
-  const pricedItems = usePricedItems();
+  // Items with options & prices, designs or add-ons, and the wedding card numbers.
+  const billing = useBillingItems();
   // Sent back with every price; true only for admins (the server checks again).
   const [canChangeRate, setCanChangeRate] = useState(false);
   const [vendorAssignments, setVendorAssignments] = useState([createEmptyVendorAssignment()]);
@@ -419,18 +418,21 @@ export default function AddOrder1({ closeModal }) {
     [customerOptions]
   );
 
+  // Each wedding card number can be picked like an item.
+  const allItems = useMemo(() => [...(itemOptions || []), ...cardItems(billing)], [itemOptions, billing]);
+
   const selectedItemCatalogMap = useMemo(() => {
     const map = new Map();
-    (itemOptions || []).forEach((option) => {
-      map.set(String(option?.Item_name || ''), option);
+    allItems.forEach((option) => {
+      if (!map.has(String(option?.Item_name || ''))) map.set(String(option?.Item_name || ''), option);
     });
     return map;
-  }, [itemOptions]);
+  }, [allItems]);
 
-  // The price list for a line comes from its item name (as the server works it out).
+  // What a line can choose comes from its item name (as the server works it out).
   const pricedFor = (row) => {
-    const uuid = selectedItemCatalogMap.get(String(row?.Item || '').trim())?.Item_uuid;
-    return uuid ? pricedItems.get(uuid) || null : null;
+    const option = selectedItemCatalogMap.get(String(row?.Item || '').trim());
+    return billingInfo(billing, { name: row?.Item, itemUuid: option?.card ? '' : option?.Item_uuid, choice: row?.priceChoice });
   };
 
   const selectedCustomer = useMemo(
@@ -498,8 +500,8 @@ export default function AddOrder1({ closeModal }) {
   );
 
   const itemNameOptions = useMemo(
-    () => sortByName(itemOptions, 'Item_name'),
-    [itemOptions]
+    () => sortByName(allItems, 'Item_name'),
+    [allItems]
   );
 
   const selectMenuProps = useMemo(
@@ -542,7 +544,7 @@ export default function AddOrder1({ closeModal }) {
         })
         .filter((item) => item.Item),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, pricedItems, selectedItemCatalogMap]
+    [items, billing, selectedItemCatalogMap]
   );
 
   const normalizedVendorAssignments = useMemo(
@@ -601,9 +603,7 @@ export default function AddOrder1({ closeModal }) {
         const next = { ...base, [field]: value };
 
         if (field === 'Item') {
-          const selectedItem = itemOptions.find(
-            (option) => String(option?.Item_name || '') === String(value || '')
-          );
+          const selectedItem = selectedItemCatalogMap.get(String(value || ''));
           if (selectedItem?.Item_group) next.Item_group = selectedItem.Item_group;
           if (selectedItem?.Item_uuid) next.Item_uuid = selectedItem.Item_uuid;
           if (selectedItem?.itemType) next.itemType = selectedItem.itemType;
@@ -1214,6 +1214,7 @@ export default function AddOrder1({ closeModal }) {
                             typeof value === 'string' ? value : value?.Item_name || ''
                           )
                         }
+                        filterOptions={(options) => searchItems(options, item.Item)}
                         inputValue={item.Item || ''}
                         onInputChange={(_, value) => updateItemRow(index, 'Item', value || '')}
                         renderInput={(params) => (
@@ -1305,6 +1306,7 @@ export default function AddOrder1({ closeModal }) {
                             itemUuid={priced.itemUuid}
                             info={priced}
                             qty={Number(item.Quantity || 0)}
+                            rate={Number(item.Rate || 0)}
                             choice={item.priceChoice}
                             onChoice={(choice) => patchItemRow(item._key, (row) => applyChoice(row, choice))}
                             onQuote={(q, extra) => {
@@ -1317,7 +1319,7 @@ export default function AddOrder1({ closeModal }) {
                               <Typography variant="caption" color="warning.main">
                                 {`Rate changed by hand · price list gives ₹${Number(item.quoted.amount).toLocaleString('en-IN')}`}
                               </Typography>
-                              {canChangeRate ? (
+                              {mayChangeRate(item, canChangeRate) ? (
                                 <Button size="small" onClick={() => patchItemRow(item._key, restorePriceListRate)}>
                                   Use price list
                                 </Button>

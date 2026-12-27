@@ -28,7 +28,8 @@ app.use(router);
 const items = [
   { Item_uuid: 'vc', Item_name: 'Visiting Card', Item_group: 'Visiting Cards', itemType: 'finished_item' },
   { Item_uuid: 'flex', Item_name: 'Flex Banner', Item_group: 'Flex', itemType: 'finished_item' },
-  { Item_uuid: 'wed', Item_name: 'Wedding Card', Item_group: 'Wedding Card', itemType: 'finished_item' },
+  { Item_uuid: 'wed', Item_name: 'Wedding Card', Item_group: 'Wedding Card', itemType: 'finished_item',
+    weddingCardVariants: [{ brand: 'M', code: '501' }, { brand: 'M', code: '502', isDeleted: true }] },
   { Item_uuid: 'ink', Item_name: 'Ink', Item_group: 'Raw', itemType: 'finished_item' },
 ];
 const sides = { optionUuid: 'o-sides', name: 'Printing sides', scope: 'group', groupNames: ['visiting cards'], selection: 'one', required: true, status: 'active',
@@ -77,10 +78,11 @@ describe('pricing', () => {
 });
 
 describe('routes', () => {
-  test('scopes list sellable products and groups only, never wedding cards or raw groups', async () => {
+  test('scopes list sellable products and groups, wedding card series and numbers, never raw groups', async () => {
     const res = await request(app).get('/scopes');
-    expect(res.body.result.products.map((p) => p.itemUuid)).toEqual(['vc', 'flex']);
-    expect(res.body.result.groups).toEqual(['Flex', 'Visiting Cards']);
+    expect(res.body.result.products.map((p) => p.itemUuid)).toEqual(['wedding:M', 'wedding:M:501', 'vc', 'flex']);
+    expect(res.body.result.products.slice(0, 2).map((p) => p.title)).toEqual(['All SK (M) cards', 'Wedding Card SK (M) 501']);
+    expect(res.body.result.groups).toEqual(['Flex', 'Visiting Cards', 'Wedding Card']);
   });
 
   test('create checks the form and drops unknown products', async () => {
@@ -109,9 +111,13 @@ describe('routes', () => {
     expect(set.choices.find((c) => c.choiceUuid === 'c-2')).toMatchObject({ active: false });
   });
 
-  test('wedding cards get no options', async () => {
+  test('a wedding card number gets its own options and those of its series; a missing price is never offered', async () => {
+    const at = (id, itemUuids, amount = 1) => ({ optionUuid: id, name: id, scope: 'item', itemUuids, selection: 'one', status: 'active',
+      choices: [{ choiceUuid: id + '0', label: 'Without', isDefault: true }, { choiceUuid: id + '1', label: 'With', priceType: 'per_piece', amount }] });
     mockItems.findOne.mockReturnValue(lean(items[2]));
-    const res = await request(app).get('/for-item/wed');
-    expect(res.body.result.options).toEqual([]);
+    mockCards.findOne.mockReturnValue(lean(null));
+    mockOptions.find.mockReturnValue(lean([at('series', ['wedding:M']), at('card', ['wedding:M:501']), at('other', ['wedding:K']), at('no-price', ['wedding:M'], 0), install]));
+    const res = await request(app).get('/for-item/wed?card=M:501');
+    expect(res.body.result.options.map((o) => o.optionUuid)).toEqual(['card', 'o-inst', 'series']);
   });
 });

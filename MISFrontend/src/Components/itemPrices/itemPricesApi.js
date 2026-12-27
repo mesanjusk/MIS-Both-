@@ -33,6 +33,12 @@ export async function tryChoices(body) {
   return data.result;
 }
 
+/** Designs, add-ons and card services of one item or wedding card number. */
+export async function loadLineSetup(body) {
+  const { data } = await api.post('/api/item-prices/setup', body, { cache: false });
+  return data.result;
+}
+
 export async function tryQuote(body) {
   const { data } = await api.post('/api/item-prices/quote', body, { cache: false });
   return data.result;

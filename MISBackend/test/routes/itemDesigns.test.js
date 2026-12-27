@@ -98,7 +98,7 @@ test('products list puts the Wedding Card first with its card count', async () =
   const res = await request(app).get('/products');
   expect(res.status).toBe(200);
   expect(res.body.result.map((r) => r.itemUuid)).toEqual(['w1', 'vc1']);
-  expect(res.body.result[0]).toMatchObject({ wedding: true, designs: 2, needPhotos: 1 });
+  expect(res.body.result[0]).toMatchObject({ wedding: true, cards: 2, designs: 0, needPhotos: 1 });
   expect(res.body.result[1]).toMatchObject({ designs: 2 });
 });
 
@@ -149,10 +149,42 @@ test('designs can be put in order, but only when the list is complete and curren
   mockDesigns.bulkWrite = jest.fn().mockResolvedValue({});
   let res = await request(app).put('/order').send({ itemUuid: 'vc1', order: ['d2', 'd1', 'd2'] });
   expect(res.status).toBe(200);
-  expect(mockDesigns.countDocuments).toHaveBeenCalledWith({ itemUuid: 'vc1', designUuid: { $in: ['d2', 'd1'] } });
+  expect(mockDesigns.countDocuments).toHaveBeenCalledWith({ itemUuid: 'vc1', cardRef: { $in: ['', null] }, designUuid: { $in: ['d2', 'd1'] } });
   expect(mockDesigns.bulkWrite.mock.calls[0][0].map((o) => [o.updateOne.filter.designUuid, o.updateOne.update])).toEqual([['d2', { $set: { sortOrder: 0 } }], ['d1', { $set: { sortOrder: 1 } }]]);
   res = await request(app).put('/order').send({ itemUuid: 'vc1', order: ['d1'] });
   expect(res.status).toBe(409);
   expect((await request(app).put('/order').send({ itemUuid: 'vc1' })).status).toBe(400);
   expect(mockDesigns.bulkWrite).toHaveBeenCalledTimes(1);
+  await request(app).put('/order').send({ itemUuid: 'w1', card: 'M:1235', order: ['d2', 'd1'] });
+  expect(mockDesigns.countDocuments).toHaveBeenLastCalledWith({ itemUuid: 'w1', cardRef: 'M:1235', designUuid: { $in: ['d2', 'd1'] } });
+});
+
+describe('many designs for one wedding card number', () => {
+  const theme = (id, name, more = {}) => ({ designUuid: id, itemUuid: 'w1', cardRef: 'M:1235', weddingBrand: '', weddingCode: '', name, photos: [photo], templates: [], status: 'published', ...more });
+
+  test('the card opens like a product: its designs, and the photos it already has', async () => {
+    const own = { designUuid: 'own', itemUuid: 'w1', weddingBrand: 'M', weddingCode: '1235', photos: [photo], templates: [], status: 'published' };
+    mockDesigns.find.mockReturnValue(lean([own, theme('t1', 'Ganesh'), theme('t2', 'Peacock', { status: 'draft' }), theme('t3', 'Other card', { cardRef: 'M:1234' })]));
+    let res = await request(app).get('/?itemUuid=w1&card=M:1235');
+    expect(res.body.result.item).toEqual({ itemUuid: 'w1', title: 'Wedding Card SK (M) 1235', wedding: false, cardRef: 'M:1235', cardStatus: 'published' });
+    expect(res.body.result.designs.map((d) => d.name)).toEqual(['Ganesh', 'Peacock']);
+    expect(res.body.result.photos.map((p) => p.url)).toEqual(['https://res.cloudinary.com/x/a.jpg', photo.url]);
+    res = await request(app).get('/?itemUuid=w1');
+    expect(res.body.result.designs.map((r) => [r.cardRef, r.designs, r.liveDesigns])).toEqual([['M:1234', 1, 1], ['M:1235', 2, 1]]);
+    expect((await request(app).get('/?itemUuid=w1&card=M:9999')).status).toBe(404);
+  });
+
+  test('a design keeps its own name and never takes the place of the card\'s own record', async () => {
+    let res = await request(app).post('/').send({ itemUuid: 'w1', cardRef: 'm:1235', name: 'Ganesh Red', photos: [photo], status: 'published', optionsOff: ['3f0c9f0e-2f7a-4b57-9d0a-0b7d3f7f0a11', 'x'] });
+    expect(res.status).toBe(201);
+    const saved = mockDesigns.create.mock.calls[0][0];
+    expect(saved).toMatchObject({ cardRef: 'M:1235', name: 'Ganesh Red', optionsOff: ['3f0c9f0e-2f7a-4b57-9d0a-0b7d3f7f0a11'] });
+    expect(saved.weddingCode).toBeUndefined();
+    expect(mockDesigns.exists).toHaveBeenCalledWith(expect.objectContaining({ itemUuid: 'w1', cardRef: 'M:1235' }));
+    mockDesigns.exists.mockResolvedValue({ _id: 'x' });
+    res = await request(app).post('/').send({ itemUuid: 'w1', cardRef: 'M:1235', name: 'Ganesh Red', photos: [photo] });
+    expect([res.status, res.body.message]).toEqual([409, 'Wedding Card SK (M) 1235 already has a design named "Ganesh Red".']);
+    res = await request(app).post('/').send({ itemUuid: 'w1', cardRef: 'M:9999', name: 'x', photos: [photo] });
+    expect(res.status).toBe(404);
+  });
 });

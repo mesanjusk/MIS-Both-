@@ -32,9 +32,9 @@ beforeEach(() => {
       { Item_uuid: 'art-1', Item_name: 'Art Card' },
       { Item_uuid: 'pen-1', Item_name: 'Pen' },
     ] } });
-    if (url === '/api/item-prices') return Promise.resolve({ data: { result: [
+    if (url === '/api/item-prices/billing') return Promise.resolve({ data: { result: { cards: [], items: [
       { itemUuid: 'art-1', mode: 'pack', sizeUnit: 'in' },
-    ] } });
+    ] } } });
     return Promise.resolve({ data: { result: [] } });
   });
   api.post.mockImplementation((url, body) => {
@@ -83,7 +83,7 @@ describe('Confirm Final File → Create Order with an item that has options & pr
 
   it('leaves an item without a price list as a typed rate', async () => {
     render(<ConfirmFinalDialog open file={finalFile} onClose={() => {}} onSuccess={() => {}} />);
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/item-prices', expect.anything()));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/item-prices/billing', expect.anything()));
     fireEvent.click(screen.getByRole('button', { name: 'Detailed Items' }));
     fireEvent.change(screen.getByPlaceholderText('Select item'), { target: { value: 'Pen' } });
     fireEvent.change(screen.getByPlaceholderText('Qty'), { target: { value: '10' } });

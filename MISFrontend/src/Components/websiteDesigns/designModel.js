@@ -27,7 +27,7 @@ export function emptyTemplate(n = 1) {
 
 export function emptyDesign(extra = {}) {
   return {
-    designUuid: '', itemUuid: '', weddingBrand: '', weddingCode: '', name: '', code: '', description: '', tags: [],
+    designUuid: '', itemUuid: '', weddingBrand: '', weddingCode: '', cardRef: '', name: '', code: '', description: '', tags: [], optionsOff: [],
     status: 'draft', sortOrder: 0, revision: 0, photos: [], templates: [], originals: [], ...extra,
   };
 }
@@ -46,6 +46,7 @@ export function toPayload(d) {
   return {
     name: d.name.trim(), code: d.code.trim(), description: d.description, status: d.status, sortOrder: Number(d.sortOrder) || 0,
     tags: (Array.isArray(d.tags) ? d.tags : String(d.tags || '').split(',')).map((t) => t.trim()).filter(Boolean),
+    optionsOff: d.optionsOff || [],
     photos: d.photos.map(({ url, publicId, kind, alt }) => ({ url, publicId, kind, alt })),
     templates: d.templates.map((t) => ({
       templateUuid: t.templateUuid, name: t.name.trim(), side: t.side,

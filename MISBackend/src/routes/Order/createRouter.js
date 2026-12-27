@@ -166,7 +166,8 @@ router.post("/addOrder", requirePermission("canCreateOrders"), validate({ body: 
       await autoCreateDesignerTask(newOrder);
     }
 
-    const itemNamesForTemplate = (enrichedItems || []).map((i) => i.Item).filter(Boolean);
+    // A Wedding Card number follows the workflow of the Wedding Card item.
+    const itemNamesForTemplate = (enrichedItems || []).map((i) => i.priceChoice?.baseItem || i.Item).filter(Boolean);
     if (itemNamesForTemplate.length) {
       try {
         await applyWorkflowToOrder(newOrder.Order_uuid, itemNamesForTemplate);

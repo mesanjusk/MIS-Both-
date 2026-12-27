@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
-import { COST_TYPES, PRESETS, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
+import { COST_TYPES, PRESETS, priceMissing, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
 
 // Add-on options: printing sides, lamination, frame, installation… priced on
 // top of the product's rate card. One option can serve every product, whole
@@ -162,7 +162,7 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
         {o.scope === 'group' && <div className="mt-3"><span className={label}>Item groups</span><Picker items={groups} value={o.groupNames} onChange={(v) => set({ groupNames: v })} placeholder="Type a group name, e.g. Flex" /></div>}
         {o.scope === 'item' && <div className="mt-3"><span className={label}>Products</span><Picker items={products} value={o.itemUuids} onChange={(v) => set({ itemUuids: v })} placeholder="Type a product name" /></div>}
         {o.scope !== 'item' && <div className="mt-3"><span className={label}>Except these products (optional)</span><Picker items={products} value={o.excludeItemUuids} onChange={(v) => set({ excludeItemUuids: v })} placeholder="Type a product name" /></div>}
-        <p className="mt-3 text-xs text-gray-500">Wedding Cards keep their own services (printing, packing, name labels) and never get these options.</p>
+        <p className="mt-3 text-xs text-gray-500">Wedding cards: choose a whole series (All SK (M) cards) or one card number. A card&apos;s own printing, packing and name label prices stay in Rate Calculator; add only what is not there, like lamination, acrylic or doori.</p>
       </div>
 
       <div className="flex justify-end gap-2">
@@ -213,6 +213,7 @@ export default function OptionsPanel() {
           <button key={r.optionUuid} type="button" onClick={() => setEditing(fromView(r))} className={'rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-violet-300 ' + (r.status === 'hidden' ? 'border-dashed opacity-60' : 'border-gray-200')}>
             <span className="flex items-center justify-between gap-2">
               <span className="font-semibold text-gray-900">{r.name}</span>
+              {r.status !== 'hidden' && priceMissing(r) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Price missing: not on the website</span>}
               {r.status === 'hidden' && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Switched off</span>}
             </span>
             <span className="mt-1 block text-xs text-gray-500">{scopeText(r, productName)} · {r.selection === 'many' ? 'tick any' : 'pick one'}</span>

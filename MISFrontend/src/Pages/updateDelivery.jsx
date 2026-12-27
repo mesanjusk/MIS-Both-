@@ -12,10 +12,9 @@ import normalizeWhatsAppNumber from "../utils/normalizeNumber";
 import { isSalesInvoiceTransaction } from "../utils/voucher";
 import { LoadingSpinner } from "../Components";
 import LinePriceChoices from "../Components/itemPrices/LinePriceChoices";
-import usePricedItems from "../Components/itemPrices/usePricedItems";
+import useBillingItems from "../Components/itemPrices/useBillingItems";
 import {
-  applyChoice, applyQuote, applyRateEdit, choicePayload, clearPricing, rateLocked,
-  releaseRate, restorePriceListRate, seedPricing,
+  applyChoice, applyQuote, applyRateEdit, billingInfo, choicePayload, clearPricing, mayChangeRate, rateLocked, releaseRate, restorePriceListRate, seedPricing,
 } from "../Components/itemPrices/linePricing";
 
 const InvoiceModal = lazy(() => import("../Components/InvoiceModal"));
@@ -105,9 +104,9 @@ export default function UpdateDelivery({
   const [Customer_name, setCustomer_name] = useState("");
   const [customers, setCustomers] = useState([]);
   const [itemOptions, setItemOptions] = useState([]);
-  // Item name → Item_uuid, for items priced from "Options & prices".
+  // Item name → Item_uuid, for items with options & prices, designs or add-ons.
   const [itemUuidByName, setItemUuidByName] = useState({});
-  const pricedItems = usePricedItems();
+  const billing = useBillingItems();
   // Sent back with every price; true only for admins (the server checks again).
   const [canChangeRate, setCanChangeRate] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState("");
@@ -245,10 +244,7 @@ export default function UpdateDelivery({
   const patchLine = useCallback((lineKey, fn) => {
     setItems((prev) => prev.map((l) => (l._key === lineKey ? fn(l) : l)));
   }, []);
-  const pricedInfo = (name) => {
-    const uuid = itemUuidByName[name];
-    return uuid && pricedItems.get(uuid) ? { uuid, info: pricedItems.get(uuid) } : null;
-  };
+  const pricedInfo = (line) => billingInfo(billing, { name: line.Item, itemUuid: itemUuidByName[line.Item], choice: line.priceChoice });
 
   const addNewItem = () => {
     if (items.some((i) => !i.Item || !i.Quantity || !i.Rate)) {
@@ -303,7 +299,7 @@ export default function UpdateDelivery({
         }
 
         const itemLines = items.map((i) => {
-          const priceChoice = choicePayload(i, pricedInfo(i.Item));
+          const priceChoice = choicePayload(i, pricedInfo(i));
           return {
             Item: i.Item,
             Quantity: n2(i.Quantity),
@@ -463,8 +459,9 @@ export default function UpdateDelivery({
   };
 
   const selectOptions = useMemo(
-    () => itemOptions.map((i) => ({ label: i, value: i })),
-    [itemOptions]
+    // Each wedding card number can be picked like an item.
+    () => [...new Set([...itemOptions, ...billing.cards.map((c) => c.name)])].sort(ciCompare).map((i) => ({ label: i, value: i })),
+    [itemOptions, billing]
   );
 
   return (
@@ -529,7 +526,7 @@ export default function UpdateDelivery({
             </div>
 
             {items.map((item, index) => {
-              const priced = pricedInfo(item.Item);
+              const priced = pricedInfo(item);
               const locked = rateLocked(item, canChangeRate);
               return (
               <div key={item._key || index} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
@@ -578,9 +575,10 @@ export default function UpdateDelivery({
                 {priced && (
                   <div className="md:col-span-6">
                     <LinePriceChoices
-                      itemUuid={priced.uuid}
-                      info={priced.info}
+                      itemUuid={priced.itemUuid}
+                      info={priced}
                       qty={item.Quantity}
+                      rate={n2(item.Rate)}
                       choice={item.priceChoice}
                       onChoice={(choice) => patchLine(item._key, (l) => applyChoice(l, choice))}
                       onQuote={(q, extra) => {
@@ -591,7 +589,7 @@ export default function UpdateDelivery({
                     {item.rateEdited && item.quoted && (
                       <div className="mt-1 flex items-center gap-2 text-xs text-amber-700" role="note">
                         <span>{`Rate changed by hand · price list gives ₹${Number(item.quoted.amount).toLocaleString("en-IN")}`}</span>
-                        {canChangeRate && (
+                        {mayChangeRate(item, canChangeRate) && (
                           <button type="button" className="underline" onClick={() => patchLine(item._key, restorePriceListRate)}>
                             Use price list
                           </button>

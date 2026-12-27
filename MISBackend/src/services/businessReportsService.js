@@ -91,7 +91,8 @@ function collectEmployees(order) {
  */
 function toOrderFact(order, poIndex, offsetMinutes) {
   const items = (order?.Items || []).map((item) => ({
-    key: clean(item?.Item_uuid) || clean(item?.Item) || 'item',
+    // Wedding Card numbers share one item, but each is reported on its own.
+    key: [clean(item?.Item_uuid) || clean(item?.Item) || 'item', clean(item?.priceChoice?.card)].filter(Boolean).join(':'),
     name: clean(item?.Item) || 'Unnamed item',
     group: clean(item?.Item_group),
     itemType: clean(item?.itemType) || 'finished_item',

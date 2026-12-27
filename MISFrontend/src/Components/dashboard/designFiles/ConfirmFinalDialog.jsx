@@ -1,15 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import LinePriceChoices from '../../itemPrices/LinePriceChoices';
-import usePricedItems from '../../itemPrices/usePricedItems';
+import useBillingItems from '../../itemPrices/useBillingItems';
 import {
-  applyChoice,
-  applyQuote,
-  applyRateEdit,
-  choicePayload,
-  clearPricing,
-  rateLocked,
-  releaseRate,
-  restorePriceListRate,
+  applyChoice, applyQuote, applyRateEdit, billingInfo, cardItems, choicePayload, clearPricing, mayChangeRate, rateLocked, releaseRate, restorePriceListRate, searchItems,
 } from '../../itemPrices/linePricing';
 import {
   Alert,
@@ -81,7 +74,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
   const [orderMode, setOrderMode] = useState('note');
   const [noteText, setNoteText] = useState('');
   const [items, setItems] = useState(() => [newConfirmRow()]);
-  const pricedItems = usePricedItems();
+  const billing = useBillingItems();
   const [canChangeRate, setCanChangeRate] = useState(false);
   const [extraCharges, setExtraCharges] = useState([]);
   const [itemOptions, setItemOptions] = useState([]);
@@ -191,17 +184,19 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
     }])
   )).values()];
 
+  // Each wedding card number can be picked like an item.
+  const allItems = useMemo(() => [...itemOptions, ...cardItems(billing)], [itemOptions, billing]);
   const addItemRow = () => setItems((prev) => [...prev, newConfirmRow()]);
   const removeItemRow = (i) => setItems((prev) => prev.filter((_, idx) => idx !== i));
   const sortItemsAZ = () => setItems((prev) => [...prev].sort((a, b) =>
     String(a.itemName || '').localeCompare(String(b.itemName || ''), undefined, { sensitivity: 'base' })
   ));
-  // The price list for a row comes from its item name, as the server works it out.
+  // What a row can choose comes from its item name, as the server works it out.
   const pricedFor = (row) => {
     const name = String(row?.itemName || '').trim().toLowerCase();
     if (!name) return null;
-    const uuid = itemOptions.find((o) => String(o?.Item_name || '').trim().toLowerCase() === name)?.Item_uuid;
-    return uuid ? pricedItems.get(uuid) || null : null;
+    const itemUuid = itemOptions.find((o) => String(o?.Item_name || '').trim().toLowerCase() === name)?.Item_uuid;
+    return billingInfo(billing, { name, itemUuid, choice: row.priceChoice });
   };
   const patchRow = (rowKey, fn) =>
     setItems((prev) => prev.map((row) => (row._key === rowKey ? viaLine(row, fn) : row)));
@@ -450,7 +445,8 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                     <Autocomplete
                       sx={{ flex: 1, minWidth: 0 }}
                       freeSolo
-                      options={itemOptions}
+                      options={allItems}
+                      filterOptions={(options) => searchItems(options, row.itemName)}
                       value={row.itemName}
                       onChange={(_, v) => updateItem(i, 'itemName', typeof v === 'string' ? v : v?.Item_name || '')}
                       onInputChange={(_, v) => updateItem(i, 'itemName', v)}
@@ -504,6 +500,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                         itemUuid={priced.itemUuid}
                         info={priced}
                         qty={parseFloat(row.qty) || 0}
+                        rate={parseFloat(row.rate) || 0}
                         choice={row.priceChoice}
                         onChoice={(choice) => patchRow(row._key, (line) => applyChoice(line, choice))}
                         onQuote={(q, extra) => {
@@ -516,7 +513,7 @@ export function ConfirmFinalDialog({ open, file, onClose, onSuccess, fromArchive
                           <Typography variant="caption" color="warning.main">
                             {`Rate changed by hand · price list gives ₹${Number(row.quoted.amount).toLocaleString('en-IN')}`}
                           </Typography>
-                          {canChangeRate ? (
+                          {mayChangeRate(row, canChangeRate) ? (
                             <Button size="small" onClick={() => patchRow(row._key, restorePriceListRate)}>
                               Use price list
                             </Button>

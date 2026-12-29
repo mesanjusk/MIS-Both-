@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
   Link, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
@@ -75,7 +74,7 @@ Thumb.propTypes = { url: PropTypes.string.isRequired, children: PropTypes.node }
  * The "Website details" window. Simple on purpose: photos, design templates,
  * description, a few labels and whether the item shows on sanjusk.in.
  */
-export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid, initial, loading, loadError, onSave, saveLabel, note }) {
+export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid, initial, loading, loadError, onSave, saveLabel }) {
   const [d, setD] = useState(initial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -100,7 +99,7 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="md" scroll="paper">
       <DialogTitle sx={{ pr: 6 }}>
-        Website details{itemName ? ` · ${itemName}` : ''}
+        Item photos and details{itemName ? ` · ${itemName}` : ''}
         <Typography variant="body2" color="text.secondary">What customers see for this item on sanjusk.in. It is the same MIS item, not a copy.</Typography>
         <IconButton aria-label="Close" onClick={onClose} disabled={saving} sx={{ position: 'absolute', right: 8, top: 8 }}><CloseRoundedIcon /></IconButton>
       </DialogTitle>
@@ -109,7 +108,6 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
         {loadError && <Alert severity="error">{loadError}</Alert>}
         {!loading && !loadError && d && (
           <Stack spacing={2.5}>
-            {note && <Alert severity="info" sx={{ borderRadius: 2 }}>{note}</Alert>}
             {error && <Alert severity="error" sx={{ borderRadius: 2 }}>{error}</Alert>}
 
             <Box>
@@ -189,10 +187,10 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
             </Box>
 
             <Typography variant="caption" color="text.secondary">
-              The price on the website comes from Rate Card Master.
+              The price on the website comes from Options &amp; prices, or from Rate Card Master.
               {itemUuid ? (
                 <> More options (SEO, print size, delivery): <Link component="button" type="button" sx={{ verticalAlign: 'baseline' }} onClick={() => setFullForm(true)}>all website fields</Link>
-                  {' · '}<Link component={RouterLink} to={`/home?designTab=webDesigns&item=${encodeURIComponent(itemUuid)}`}>customer designs for this item</Link> (Workflow › Design › Website Designs).</>
+                </>
               ) : null}
             </Typography>
           </Stack>
@@ -221,5 +219,5 @@ export default function WebsiteDetailsPanel({ open, onClose, itemName, itemUuid,
 WebsiteDetailsPanel.propTypes = {
   open: PropTypes.bool.isRequired, onClose: PropTypes.func.isRequired, itemName: PropTypes.string, itemUuid: PropTypes.string,
   initial: PropTypes.object, loading: PropTypes.bool, loadError: PropTypes.string, onSave: PropTypes.func.isRequired,
-  saveLabel: PropTypes.string.isRequired, note: PropTypes.string,
+  saveLabel: PropTypes.string.isRequired,
 };

@@ -104,7 +104,7 @@ export const SIDEBAR_GROUPS = [
       { label: 'Items Report', path: ROUTES.REPORTS_ITEMS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Add Item', path: ROUTES.ADD_ITEM, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Item Group / Sub-group', path: ROUTES.ADD_ITEM_GROUP, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      // Hidden: website details are now added from Add Item / Edit Item. Page still works at /website-items.
+      // Photos, designs, add-ons and website details are part of the item (Add Item, Items Report).
       { label: 'Rate Calculator', path: ROUTES.RATE_CALCULATOR, icon: <CalculateRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Tasks Report', path: ROUTES.REPORTS_TASKS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },

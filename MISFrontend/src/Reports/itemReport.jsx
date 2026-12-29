@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -25,10 +26,13 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import axios from '../apiClient.js';
 import EditItem from './editItem';
+import EditCard from './editCard';
 import AddItem from '../Pages/addItem';
 import { ReportCardGrid, ReportFilterBar, ReportPageShell, ReportTableCard } from '../Components/reports/ReportShell';
 import { EmptyState, LoadingState } from '../Components/ui';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
+import useBillingItems from '../Components/itemPrices/useBillingItems';
+import { searchItems } from '../Components/itemPrices/linePricing';
 
 const PAGE_SIZE = 40;
 
@@ -51,6 +55,17 @@ export default function ItemReport() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [query, setQuery] = useState(() => searchTerm.trim());
   const request = useRef(0);
+
+  // Wedding card numbers are items here too: all of them under their own filter,
+  // and the matching ones on top of a search.
+  const billing = useBillingItems();
+  const [cardsOnly, setCardsOnly] = useState(false);
+  const [editCard, setEditCard] = useState(null);
+  const cards = useMemo(() => {
+    if (!cardsOnly && !query) return [];
+    const all = billing.cards.map((c) => ({ ...c, Item_name: c.name }));
+    return query ? searchItems(all, query, 60) : all;
+  }, [billing, cardsOnly, query]);
 
   useEffect(() => { setUserGroup(localStorage.getItem('User_group') || ''); }, []);
 
@@ -90,7 +105,9 @@ export default function ItemReport() {
   useEffect(() => { loadItems(); }, [loadItems]);
 
   const sentinelRef = useInfiniteScroll({ hasMore, loading: loading || loadingMore, onLoadMore: () => loadPage(page + 1) });
-  const filtered = items;
+  const filtered = cardsOnly ? [] : items;
+  const detail = (n, word) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
+  const extras = (row) => [detail(row?.designs, 'design'), detail(row?.addons, 'add-on')].filter(Boolean).join(', ');
 
   const handleDeleteConfirm = async () => {
     if (!selectedItem?._id) return;
@@ -111,27 +128,32 @@ export default function ItemReport() {
     <ReportPageShell
       title="Items Report"
       subtitle="Track item masters in a clean table or card layout."
-      count={total}
+      count={cardsOnly ? cards.length : total + cards.length}
       viewMode={viewMode}
       onViewModeChange={setViewMode}
       actions={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon />} onClick={() => window.print()}>Print</Button><Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => setShowAddModal(true)}>Add Item</Button></Stack>}
     >
       <ReportFilterBar>
-        <Grid item xs={12}><TextField fullWidth size="small" label="Search item or group" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></Grid>
+        <Grid item xs={12}><TextField fullWidth size="small" label="Search item, group or wedding card number" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></Grid>
+        {billing.cards.length > 0 && <Grid item xs={12}><Stack direction="row" spacing={1}>
+          <Chip label="All items" color={cardsOnly ? 'default' : 'primary'} onClick={() => setCardsOnly(false)} />
+          <Chip label={`Wedding cards (${billing.cards.length})`} color={cardsOnly ? 'primary' : 'default'} onClick={() => setCardsOnly(true)} />
+        </Stack></Grid>}
       </ReportFilterBar>
       {loading ? <LoadingState label="Loading items" /> : null}
-      {!loading && filtered.length === 0 ? <EmptyState title="No items found" /> : null}
-      {!loading && filtered.length > 0 && viewMode === 'table' ? (
+      {!loading && filtered.length + cards.length === 0 ? <EmptyState title="No items found" /> : null}
+      {!loading && filtered.length + cards.length > 0 && viewMode === 'table' ? (
         <ReportTableCard>
-          <Table size="small"><TableHead><TableRow><TableCell sx={{ fontWeight: 800 }}>Item Name</TableCell><TableCell sx={{ fontWeight: 800 }}>Group</TableCell>{userGroup === 'Admin User' ? <TableCell sx={{ fontWeight: 800 }}>Actions</TableCell> : null}</TableRow></TableHead><TableBody>{filtered.map((item) => (<TableRow hover key={item._id}><TableCell><Button size="small" onClick={() => { setSelectedItemId(item._id); setShowEditModal(true); }}>{item.Item_name}</Button></TableCell><TableCell>{item.Item_group || '-'}</TableCell>{userGroup === 'Admin User' ? <TableCell><IconButton size="small" color="error" onClick={() => { setSelectedItem(item); setShowDeleteModal(true); }}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></TableCell> : null}</TableRow>))}</TableBody></Table>
+          <Table size="small"><TableHead><TableRow><TableCell sx={{ fontWeight: 800 }}>Item Name</TableCell><TableCell sx={{ fontWeight: 800 }}>Group</TableCell>{userGroup === 'Admin User' ? <TableCell sx={{ fontWeight: 800 }}>Actions</TableCell> : null}</TableRow></TableHead><TableBody>{cards.map((c) => (<TableRow hover key={c.card}><TableCell><Button size="small" onClick={() => setEditCard(c)}>{c.name}</Button>{extras(c) && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 0.6 }}>{extras(c)}</Typography>}</TableCell><TableCell>{c.group || 'Wedding Card'}</TableCell>{userGroup === 'Admin User' ? <TableCell /> : null}</TableRow>))}{filtered.map((item) => (<TableRow hover key={item._id}><TableCell><Button size="small" onClick={() => { setSelectedItemId(item._id); setShowEditModal(true); }}>{item.Item_name}</Button>{extras(billing.items.get(item.Item_uuid)) && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 0.6 }}>{extras(billing.items.get(item.Item_uuid))}</Typography>}</TableCell><TableCell>{item.Item_group || '-'}</TableCell>{userGroup === 'Admin User' ? <TableCell><IconButton size="small" color="error" onClick={() => { setSelectedItem(item); setShowDeleteModal(true); }}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></TableCell> : null}</TableRow>))}</TableBody></Table>
         </ReportTableCard>
       ) : null}
-      {!loading && filtered.length > 0 && viewMode === 'grid' ? (
-        <ReportCardGrid>{filtered.map((item) => (<Grid item xs={12} sm={6} md={4} key={item._id}><Card elevation={0} sx={{ borderRadius: 3, height: '100%' }}><CardContent><Stack spacing={1.2}><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="subtitle1" fontWeight={800}>{item.Item_name}</Typography><IconButton size="small" onClick={() => { setSelectedItemId(item._id); setShowEditModal(true); }}><EditRoundedIcon fontSize="small" /></IconButton></Stack><Typography variant="body2" color="text.secondary">Item Group: {item.Item_group || '-'}</Typography>{userGroup === 'Admin User' ? <Button variant="outlined" color="error" startIcon={<DeleteOutlineRoundedIcon />} onClick={() => { setSelectedItem(item); setShowDeleteModal(true); }}>Delete</Button> : null}</Stack></CardContent></Card></Grid>))}</ReportCardGrid>
+      {!loading && filtered.length + cards.length > 0 && viewMode === 'grid' ? (
+        <ReportCardGrid>{cards.map((c) => (<Grid item xs={12} sm={6} md={4} key={c.card}><Card elevation={0} sx={{ borderRadius: 3, height: '100%' }}><CardContent><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="subtitle1" fontWeight={800}>{c.name}</Typography><IconButton size="small" aria-label={`Edit ${c.name}`} onClick={() => setEditCard(c)}><EditRoundedIcon fontSize="small" /></IconButton></Stack><Typography variant="body2" color="text.secondary">{extras(c) || 'No designs yet'}</Typography></CardContent></Card></Grid>))}{filtered.map((item) => (<Grid item xs={12} sm={6} md={4} key={item._id}><Card elevation={0} sx={{ borderRadius: 3, height: '100%' }}><CardContent><Stack spacing={1.2}><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="subtitle1" fontWeight={800}>{item.Item_name}</Typography><IconButton size="small" onClick={() => { setSelectedItemId(item._id); setShowEditModal(true); }}><EditRoundedIcon fontSize="small" /></IconButton></Stack><Typography variant="body2" color="text.secondary">Item Group: {item.Item_group || '-'}</Typography>{userGroup === 'Admin User' ? <Button variant="outlined" color="error" startIcon={<DeleteOutlineRoundedIcon />} onClick={() => { setSelectedItem(item); setShowDeleteModal(true); }}>Delete</Button> : null}</Stack></CardContent></Card></Grid>))}</ReportCardGrid>
       ) : null}
-      {!loading && hasMore ? <Stack ref={sentinelRef} alignItems="center" sx={{ py: 2 }} aria-label="Loading more items">{loadingMore ? <CircularProgress size={22} /> : null}</Stack> : null}
-      {!loading && !hasMore && items.length > 0 ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', py: 2 }}>All {total} items shown</Typography> : null}
+      {!loading && !cardsOnly && hasMore ? <Stack ref={sentinelRef} alignItems="center" sx={{ py: 2 }} aria-label="Loading more items">{loadingMore ? <CircularProgress size={22} /> : null}</Stack> : null}
+      {!loading && !cardsOnly && !hasMore && items.length > 0 ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', py: 2 }}>All {total} items shown</Typography> : null}
       <Dialog open={showEditModal} onClose={() => setShowEditModal(false)} fullWidth maxWidth="sm"><DialogContent sx={{ p: 1 }}><EditItem itemId={selectedItemId} closeModal={() => { setShowEditModal(false); loadItems(); }} /></DialogContent></Dialog>
+      <Dialog open={Boolean(editCard)} onClose={() => setEditCard(null)} fullWidth maxWidth="sm"><DialogContent sx={{ p: 1 }}>{editCard && <EditCard card={editCard} closeModal={() => setEditCard(null)} />}</DialogContent></Dialog>
       <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} fullWidth maxWidth="sm"><DialogContent sx={{ p: 1 }}><AddItem closeModal={() => { setShowAddModal(false); loadItems(); }} /></DialogContent></Dialog>
       <Dialog open={showDeleteModal} onClose={() => setShowDeleteModal(false)}><DialogTitle>Delete item</DialogTitle><DialogContent><Typography variant="body2">Delete {selectedItem?.Item_name || 'this item'}?</Typography></DialogContent><DialogActions><Button onClick={() => setShowDeleteModal(false)}>Cancel</Button><Button variant="contained" color="error" onClick={handleDeleteConfirm}>Delete</Button></DialogActions></Dialog>
     </ReportPageShell>

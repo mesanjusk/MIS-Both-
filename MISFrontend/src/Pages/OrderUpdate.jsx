@@ -4,6 +4,7 @@ import axios from "../apiClient.js";
 import toast from "react-hot-toast";
 
 import OrderHeader from "../Components/OrderHeader";
+import WebsiteOrderInfo from "../Components/orders/WebsiteOrderInfo";
 import StatusTable from "../Components/StatusTable";
 import InvoiceModal from "../Components/InvoiceModal";
 
@@ -37,6 +38,7 @@ export default function OrderUpdate({
   onClose = () => {},
   onOrderPatched = () => {},
   onOrderReplaced = () => {},
+  startWithInvoice = false,
 }) {
   const { userName: currentUserName } = useAuth();
   const [notes, setNotes] = useState([]);
@@ -50,7 +52,7 @@ export default function OrderUpdate({
   const [saving, setSaving] = useState(false);
 
   // Invoice modal state
-  const [showInvoice, setShowInvoice] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(startWithInvoice);
 
   // ✅ UpdateDelivery modal state
   const [showUpdateDelivery, setShowUpdateDelivery] = useState(false);
@@ -554,6 +556,7 @@ export default function OrderUpdate({
 
         {/* Scrollable Body */}
         <div className="overflow-y-auto px-6 pb-6 pt-4 max-h-[calc(90vh-140px)]">
+          {order?.website && <div className="mb-4"><WebsiteOrderInfo website={order.website} /></div>}
           <StatusTable status={values.Status} />
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">

@@ -3,9 +3,10 @@ import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import { COST_TYPES, PRESETS, priceMissing, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
 
-// Add-on options: printing sides, lamination, frame, installation… priced on
-// top of the product's rate card. One option can serve every product, whole
-// item groups, or chosen products. Saved in item_options; items unchanged.
+// Add-ons of one item or card number: printing sides, lamination, doori, frame…
+// priced on top of the item. One add-on can serve every product, whole item
+// groups, a series of cards or chosen products, so it is entered once.
+// Saved in item_options; items unchanged.
 
 const input = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200';
 const small = 'rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm';
@@ -174,7 +175,26 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
 }
 OptionEditor.propTypes = { start: PropTypes.object.isRequired, scopes: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired };
 
-export default function OptionsPanel() {
+const aimAt = (itemUuid, card) => (card ? `wedding:${card}` : itemUuid);
+
+function AddOnCard({ row, productName, onOpen }) {
+  return (
+    <button type="button" onClick={onOpen} className={'rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-violet-300 ' + (row.status === 'hidden' ? 'border-dashed opacity-60' : 'border-gray-200')}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-gray-900">{row.name}</span>
+        {row.status !== 'hidden' && priceMissing(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Price missing: not on the website</span>}
+        {row.status === 'hidden' && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Switched off</span>}
+      </span>
+      <span className="mt-1 block text-xs text-gray-500">{scopeText(row, productName)} · {row.selection === 'many' ? 'tick any' : 'pick one'}</span>
+      <span className="mt-2 flex flex-wrap gap-1">
+        {row.choices.filter((c) => c.active).map((c) => <span key={c.choiceUuid} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{c.label} · {priceText(c)}</span>)}
+      </span>
+    </button>
+  );
+}
+AddOnCard.propTypes = { row: PropTypes.object.isRequired, productName: PropTypes.func.isRequired, onOpen: PropTypes.func.isRequired };
+
+export default function AddOnsPanel({ itemUuid, card = '', itemName = 'this item' }) {
   const [rows, setRows] = useState([]);
   const [scopes, setScopes] = useState({ groups: [], products: [], services: [], vendors: [] });
   const [state, setState] = useState('loading');
@@ -185,10 +205,10 @@ export default function OptionsPanel() {
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [a, b] = await Promise.all([api.get('/api/item-options'), api.get('/api/item-options/scopes')]);
+      const [a, b] = await Promise.all([api.get('/api/item-options', { params: { itemUuid, ...(card ? { card } : {}) }, cache: false }), api.get('/api/item-options/scopes')]);
       setRows(a.data.result || []); setScopes(b.data.result); setState('ready');
-    } catch (e) { setError(message(e, 'Options could not be loaded.')); setState('error'); }
-  }, []);
+    } catch (e) { setError(message(e, 'Add-ons could not be loaded.')); setState('error'); }
+  }, [itemUuid, card]);
   useEffect(() => { load(); }, [load]);
 
   const productName = useMemo(() => { const m = new Map(scopes.products.map((p) => [p.itemUuid, p.title])); return (id) => m.get(id) || 'Unknown product'; }, [scopes]);
@@ -198,34 +218,26 @@ export default function OptionsPanel() {
       onSaved={(saved) => { setEditing(null); setNotice(`Saved "${saved.name}".`); load(); }} />;
   }
 
+  // A new add-on starts on this item only; "Every product" is one tap away.
+  const start = (preset) => setEditing({ ...emptyOption(preset), itemUuids: [aimAt(itemUuid, card)] });
+  const here = rows.filter((r) => r.applies), others = rows.filter((r) => !r.applies);
+  const list = (some) => <div className="grid gap-3 md:grid-cols-2">{some.map((r) => <AddOnCard key={r.optionUuid} row={r} productName={productName} onOpen={() => setEditing(fromView(r))} />)}</div>;
   return (
     <div>
-      <p className="mb-3 text-sm text-gray-500">Options like printing sides, lamination, frame or installation. They change the price on top of the product, so a finishing change no longer needs a new item. Orders still use the product item, and the choices are written on the order line.</p>
+      <p className="mb-3 text-sm text-gray-500">Extras a customer can add to {itemName}, with their price. They show on sanjusk.in and on the bill. An add-on can also serve every product, a group or a card series: open it and change where it applies.</p>
       {notice && <p role="status" className="mb-3 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       {error && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800" onClick={() => setEditing(emptyOption())}>+ New option</button>
+        <button type="button" className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800" onClick={() => start()}>+ New add-on</button>
         <span className="text-sm text-gray-500">or start from:</span>
-        {PRESETS.map((p) => <button key={p.name} type="button" className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-100" onClick={() => setEditing(emptyOption(p))}>{p.name}</button>)}
+        {PRESETS.map((p) => <button key={p.name} type="button" className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-100" onClick={() => start(p)}>{p.name}</button>)}
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {rows.map((r) => (
-          <button key={r.optionUuid} type="button" onClick={() => setEditing(fromView(r))} className={'rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-violet-300 ' + (r.status === 'hidden' ? 'border-dashed opacity-60' : 'border-gray-200')}>
-            <span className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-gray-900">{r.name}</span>
-              {r.status !== 'hidden' && priceMissing(r) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Price missing: not on the website</span>}
-              {r.status === 'hidden' && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Switched off</span>}
-            </span>
-            <span className="mt-1 block text-xs text-gray-500">{scopeText(r, productName)} · {r.selection === 'many' ? 'tick any' : 'pick one'}</span>
-            <span className="mt-2 flex flex-wrap gap-1">
-              {r.choices.filter((c) => c.active).map((c) => <span key={c.choiceUuid} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{c.label} · {priceText(c)}</span>)}
-            </span>
-          </button>
-        ))}
-      </div>
-      {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading options…</p>}
-      {state === 'ready' && !rows.length && <p className="p-6 text-center text-gray-500">No options yet. Start from one of the examples above.</p>}
+      {list(here)}
+      {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading add-ons…</p>}
+      {state === 'ready' && !here.length && <p className="p-6 text-center text-gray-500">No add-ons here yet. Start from one of the examples above.</p>}
       {state === 'error' && <p className="p-6 text-center"><button type="button" className={btn} onClick={load}>Try again</button></p>}
+      {state === 'ready' && others.length > 0 && <details className="mt-5"><summary className="mb-3 cursor-pointer text-sm font-semibold text-gray-700">Add-ons of other products ({others.length})</summary>{list(others)}</details>}
     </div>
   );
 }
+AddOnsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, itemName: PropTypes.string };

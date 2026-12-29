@@ -4,6 +4,7 @@ import axios from '../apiClient.js';
 import toast from 'react-hot-toast';
 import { ORDER_STAGES } from '../constants/orderStages';
 import OrderFileThumbnail from '../Components/orders/OrderFileThumbnail';
+import { WebsiteOrderChip } from '../Components/orders/WebsiteOrderInfo';
 import { buildPoIndex, collectVendorLinks } from '../utils/vendorMapping';
 import {
   copyPathToClipboard,
@@ -84,6 +85,7 @@ function billSearchValue(order) {
     order?.Invoice_Number,
     order?.invoiceNumber,
     order?.invoiceNo,
+    order?.website?.orderNumber,
   ].filter(Boolean).join(' ');
 }
 
@@ -226,6 +228,7 @@ export default function AllOrdersList() {
     if (view === 'completed' && !r.isComplete) return false;
     if (view === 'missing' && !r.isMissingAmount) return false;
     if (view === 'low' && !r.isLowAmount) return false;
+    if (view === 'website' && !r.order.website) return false;
     return true;
   }), [rows, view]);
 
@@ -265,6 +268,7 @@ export default function AllOrdersList() {
     completed: rows.filter((r) => r.isComplete).length,
     missing: rows.filter((r) => r.isMissingAmount).length,
     low: rows.filter((r) => r.isLowAmount).length,
+    website: rows.filter((r) => r.order.website).length,
     exact99: rows.filter((r) => r.isExactly99).length,
     unmapped: rows.filter((r) => !r.vendorMapped).length,
   }), [rows]);
@@ -279,7 +283,7 @@ export default function AllOrdersList() {
     lowAmount: filtered.filter((r) => r.isLowAmount).length,
   }), [filtered]);
 
-  const quickViews = [['all', 'All'], ['active', 'Active'], ['payment', 'Payment Due'], ['delivery', 'Delivery Pending'], ['completed', 'Completed']];
+  const quickViews = [['all', 'All'], ['active', 'Active'], ['payment', 'Payment Due'], ['delivery', 'Delivery Pending'], ['completed', 'Completed'], ['website', 'From website']];
   const setQuickView = (next) => {
     setView(next);
     setSelectedDate(null);
@@ -299,7 +303,7 @@ export default function AllOrdersList() {
   const hasAdvancedFilters = stageFilter || paymentFilter !== 'all' || deliveryFilter !== 'all' || invoiceFilter !== 'all' || showOnly99 || showUnmappedOnly;
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '80vh', gap: 2, p: { xs: 1, md: 2 } }}>
+    <Box sx={{ display: 'flex', minHeight: '80vh', gap: 2, p: { xs: 1, md: 2 }, pb: { xs: 11, md: 2 } }}>
       <Paper variant="outlined" sx={{ width: 210, flexShrink: 0, borderRadius: 3, display: { xs: 'none', md: 'flex' }, flexDirection: 'column', overflow: 'hidden', height: 'calc(100vh - 80px)', position: 'sticky', top: 16 }}>
         <Box sx={{ p: 1.5, pb: 1 }}>
           <Typography variant="subtitle2" fontWeight={700}>Orders</Typography>
@@ -338,7 +342,7 @@ export default function AllOrdersList() {
           </Stack>
         </Paper>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
           {[
             { label: 'Orders', value: stats.count, color: 'text.primary' },
             { label: 'Order Value', value: fmtAmt(stats.value), color: 'primary.main' },
@@ -363,6 +367,7 @@ export default function AllOrdersList() {
                       <OrderFileThumbnail order={r.order} onOpen={() => openLocalFolder(r.order)} />
                       <Typography variant="caption" fontWeight={800}>#{r.order.Order_Number}</Typography>
                     </Stack>
+                    {r.order.website && <WebsiteOrderChip website={r.order.website} orderNumber={r.order.Order_Number} />}
                   </TableCell>
                   <TableCell sx={{ px: 0.75 }}><Tooltip title={r.customerName}><Button variant="text" size="small" onClick={() => navigate(`/orderUpdate/${id}`)} sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 700, maxWidth: 170, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.customerName}</Button></Tooltip><Typography variant="caption" color="text.secondary">{fmtDate(r.date)}</Typography></TableCell>
                   <TableCell sx={{ px: 0.75 }}><Tooltip title={r.remark}><Typography variant="caption" sx={{ display: 'block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.remark}</Typography></Tooltip></TableCell>

@@ -216,7 +216,7 @@ export default function LinePriceChoices({ itemUuid, info, qty, rate, choice, on
       {table && state.quantities?.length > 0 && (
         <p className="mt-1 text-xs text-gray-500">{`Packs: ${state.quantities.join(', ')}`}</p>
       )}
-      {setup.unpriced.length > 0 && <p className="mt-1 text-xs text-gray-500">{`No price yet: ${setup.unpriced.join(', ')}. Add it in Website Designs, Add-on options.`}</p>}
+      {setup.unpriced.length > 0 && <p className="mt-1 text-xs text-gray-500">{`No price yet: ${setup.unpriced.join(', ')}. Add it in the item, under Add-ons.`}</p>}
       {message && <p className="mt-1 text-sm font-medium text-blue-800" role="status">{message}</p>}
     </div>
   );

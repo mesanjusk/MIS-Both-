@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import axios from '../apiClient.js';
-import WebsiteDetailsButton from '../Components/websiteDetails/WebsiteDetailsButton';
+import { ItemDesignsButton } from '../Components/itemDesigns/ItemDesignsDialog';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
 export default function EditItem({ itemId, closeModal }) {
@@ -10,6 +10,7 @@ export default function EditItem({ itemId, closeModal }) {
        Item_name: '',
        Item_group: '',
     });
+    const [item, setItem] = useState(null);
 
     useEffect(() => {
         axios.get("/api/itemgroup/GetItemgroupList")
@@ -30,6 +31,7 @@ export default function EditItem({ itemId, closeModal }) {
                 .then(res => {
                     if (res.data.success) {
                         const item = res.data.result;
+                        setItem(item);
                         setValues({
                             Item_name: item.Item_name || '',
                             Item_group: item.Item_group || '',
@@ -93,7 +95,7 @@ export default function EditItem({ itemId, closeModal }) {
                     ))}
                 </select>
                 <br></br>
-                <WebsiteDetailsButton itemId={itemId} />
+                {item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item' && <ItemDesignsButton itemUuid={item.Item_uuid} itemName={item.Item_name} />}
                 <ItemPricesButton itemId={itemId} />
                 <button type="submit" className="btn btn-primary">Save Changes</button>
                     <br></br>

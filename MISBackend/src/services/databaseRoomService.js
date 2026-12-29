@@ -44,17 +44,8 @@ async function readDatabaseRoom(connection, expected = []) {
   };
 }
 
-// Orders customers placed on sanjusk.in, which lives in this same database.
-const WEBSITE_ORDERS = ['web_cart_orders', 'web_commerceorders', 'websiteorders'];
-async function websiteOrderCounts(db) {
-  const recent = { createdAt: { $gte: new Date(Date.now() - 45 * 86400000) } };
-  const rows = await Promise.all(WEBSITE_ORDERS.map(async (name) => [name, { all: await db.collection(name).countDocuments({}), last45Days: await db.collection(name).countDocuments(recent) }]));
-  return Object.fromEntries(rows);
-}
-
 async function reportDatabaseRoom(connection) {
   try {
-    logger.info(await websiteOrderCounts(connection.db), '[website-orders] counts');
     const expected = Object.values(connection.models).map((m) => m.collection.name);
     const room = await readDatabaseRoom(connection, expected);
     const full = room.total >= room.limit;

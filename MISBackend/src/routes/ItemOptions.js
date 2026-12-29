@@ -83,11 +83,21 @@ async function sellableProducts() {
 }
 
 // ---- list -----------------------------------------------------------------------
-router.get("/", async (_req, res) => {
+// ?itemUuid=&card= also says which options are aimed at that item or card, with
+// or without a price, switched on or off: `applies`.
+router.get("/", async (req, res) => {
   try {
     await ensureIndexes();
-    const rows = await ItemOption.find({}).sort({ sortOrder: 1, name: 1 }).lean();
-    return res.json({ success: true, result: rows.map(view) });
+    const [rows, item] = await Promise.all([
+      ItemOption.find({}).sort({ sortOrder: 1, name: 1 }).lean(),
+      req.query.itemUuid ? Items.findOne({ Item_uuid: String(req.query.itemUuid) }).select("Item_uuid Item_name Item_group").lean() : null,
+    ]);
+    if (!item) return res.json({ success: true, result: rows.map(view) });
+    const wedding = parseCardRef(req.query.card);
+    const target = { ...item, refs: wedding ? cardRefs(wedding.brand, wedding.code) : [] };
+    const aimed = (o) => optionsForItem([{ ...o, status: "active", choices: o.choices.map((c) => ({ ...c, active: true, priceType: "none", amount: 0 })) }], target, { sizePriced: true }).length > 0
+      || (!wedding && isWeddingParent(item) && (o.itemUuids || []).some((id) => String(id).startsWith("wedding:")));
+    return res.json({ success: true, result: rows.map((o) => ({ ...view(o), applies: aimed(o) })) });
   } catch (err) {
     logger.error({ err }, "Item options: list failed");
     return fail(res, 500, "Options could not be loaded.");

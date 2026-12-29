@@ -1,6 +1,5 @@
-import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
-import PropTypes from 'prop-types';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import './apiClient.js';
 import DashboardPageTracker from './Components/DashboardPageTracker';
@@ -40,8 +39,7 @@ const PostPrintingControl = lazy(() => import('./Pages/PostPrintingControl'));
 const WorkflowTemplates = lazy(() => import('./Pages/WorkflowTemplates'));
 const WorkflowAudit = lazy(() => import('./Pages/WorkflowAudit'));
 const DashboardActivity = lazy(() => import('./Pages/DashboardActivity'));
-const OrderUpdate = lazy(() => import('./Pages/OrderUpdate'));
-const UpdateDelivery = lazy(() => import('./Pages/updateDelivery'));
+const OrderPage = lazy(() => import('./Pages/OrderPage'));
 const AddTransaction = lazy(() => import('./Pages/AddTransaction'));
 const AddTransaction1 = lazy(() => import('./Pages/addTransaction1'));
 const TrialBalance = lazy(() => import('./Pages/TrialBalance'));
@@ -100,17 +98,6 @@ const OperationsSettings = lazy(() => import('./Pages/OperationsSettings'));
 const OperationsDailyReport = lazy(() => import('./Pages/OperationsDailyReport'));
 const UserOperationsProfile = lazy(() => import('./Pages/UserOperationsProfile'));
 const SocialAccounts = lazy(() => import('./Pages/SocialAccounts'));
-
-// Old /website-orders and /website-designs links open the matching tab of
-// the Workflow Design area on the dashboard (keeping ?item=… for designs).
-function WebsiteTabRedirect({ tab }) {
-  const { search } = useLocation();
-  const params = new URLSearchParams(search);
-  const next = new URLSearchParams({ designTab: tab });
-  if (params.get('item')) next.set('item', params.get('item'));
-  return <Navigate to={`${ROUTES.HOME}?${next}`} replace />;
-}
-WebsiteTabRedirect.propTypes = { tab: PropTypes.string.isRequired };
 
 function RouteLoader() {
   return (
@@ -179,10 +166,10 @@ export default function App() {
             <Route path={ROUTES.ADD_USER_GROUP} element={adminOnly(<AddUsergroup />)} />
             <Route path={ROUTES.ADD_ITEM} element={adminOnly(<AddItem />)} />
             <Route path={ROUTES.ADD_ITEM_GROUP} element={adminOnly(<AddItemgroup />)} />
-            {/* Website orders and designs are tabs of the Workflow Design area;
-                product website details are edited from the item screens. */}
-            <Route path="/website-orders" element={<WebsiteTabRedirect tab="webOrders" />} />
-            <Route path="/website-designs" element={<WebsiteTabRedirect tab="webDesigns" />} />
+            {/* Old links: website orders are normal orders, and designs and
+                website details are edited inside the item. */}
+            <Route path="/website-orders" element={<Navigate to={`${ROUTES.REPORTS_ORDERS_LIST}?view=website`} replace />} />
+            <Route path="/website-designs" element={<Navigate to={ROUTES.REPORTS_ITEMS} replace />} />
             <Route path="/website-items" element={<Navigate to={ROUTES.REPORTS_ITEMS} replace />} />
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
@@ -200,8 +187,8 @@ export default function App() {
             <Route path={ROUTES.DASHBOARD_ACTIVITY} element={adminOnly(<DashboardActivity />)} />
             <Route path={ROUTES.PURCHASE_ORDERS} element={adminOnly(<PurchaseOrder />)} />
             <Route path={ROUTES.POST_PRINTING_JOBS} element={adminOnly(<PostPrintingJob />)} />
-            <Route path="/orderUpdate/:id" element={withSuspense(<OrderUpdate />)} />
-            <Route path="/updateDelivery/:id" element={withSuspense(<UpdateDelivery />)} />
+            <Route path="/orderUpdate/:id" element={withSuspense(<OrderPage />)} />
+            <Route path="/updateDelivery/:id" element={withSuspense(<OrderPage billing />)} />
             <Route path="/customers/:id" element={withSuspense(<CustomerDetails />)} />
 
             <Route path={ROUTES.RECEIPT} element={accountsOnly(<AddTransaction />)} />

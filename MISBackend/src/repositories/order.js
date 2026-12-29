@@ -264,6 +264,9 @@ const OrdersSchema = new mongoose.Schema(
     autoDesignPendingCustomer: { type: String, default: null },
     autoDesignRenameLease: { type: Date, default: null },
     autoDesignRenameToken: { type: String, default: null },
+    // Placed on sanjusk.in: what the customer sent (services/websiteOrderService.js).
+    source: { type: String, enum: ["website"], default: undefined },
+    website: { type: mongoose.Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true }
 );
@@ -280,6 +283,8 @@ OrdersSchema.index({ "Steps.posting.isPosted": 1 });
 OrdersSchema.index({ createdAt: -1 });
 OrdersSchema.index({ stage: 1, createdAt: -1 });
 OrdersSchema.index({ stage: 1, priority: 1, dueDate: 1 });
+// One MIS order per website order.
+OrdersSchema.index({ "website.orderUuid": 1 }, { unique: true, partialFilterExpression: { "website.orderUuid": { $type: "string" } } });
 
 function recalcTotals(doc) {
   doc.saleSubtotal = (doc.Items || []).reduce((s, it) => s + (+it.Amount || 0), 0);

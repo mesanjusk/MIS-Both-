@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -14,7 +15,7 @@ import {
 import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
-import WebsiteDetailsButton from '../Components/websiteDetails/WebsiteDetailsButton';
+import ItemDesignsDialog from '../Components/itemDesigns/ItemDesignsDialog';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
 const ITEM_TYPES = [
@@ -32,10 +33,13 @@ const EXECUTION_MODES = [
   { value: 'hybrid', label: 'Hybrid' },
 ];
 
-export default function AddItem() {
+export default function AddItem({ closeModal }) {
   const navigate = useNavigate();
   const [groupOptions, setGroupOptions] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  // The item just saved, while its photos, designs and add-ons are being added.
+  const [saved, setSaved] = useState(null);
+  const done = () => (closeModal ? closeModal() : navigate('/home'));
 
   const [form, setForm] = useState({
     Item_name: '',
@@ -106,7 +110,7 @@ export default function AddItem() {
     }
     setSubmitting(true);
     try {
-      await axios.post('/api/items/addItem', {
+      const { data } = await axios.post('/api/items/addItem', {
         ...form,
         openingStock: Number(form.openingStock || 0),
         reorderLevel: Number(form.reorderLevel || 0),
@@ -114,7 +118,8 @@ export default function AddItem() {
         defaultSaleRate: Number(form.defaultSaleRate || 0),
       });
       toast.success('Item added successfully');
-      navigate('/home');
+      if (form.itemType === 'finished_item' && data?.result?.Item_uuid) setSaved(data.result);
+      else done();
     } catch (err) {
       if (err.response?.status === 409) {
         if (err.response?.data?.item) setDuplicate(err.response.data.item);
@@ -132,7 +137,7 @@ export default function AddItem() {
     <FullscreenAddFormLayout
       title="Add Item"
       subtitle="Create finished items, raw materials and services."
-      onClose={() => navigate('/home')}
+      onClose={done}
       onSubmit={submit}
       submitLabel={submitting ? 'Saving...' : 'Save Item'}
       isSubmitting={submitting}
@@ -171,12 +176,15 @@ export default function AddItem() {
             </TextField>
             <FormControlLabel control={<Checkbox checked={form.stockTracked} onChange={(e) => setField('stockTracked', e.target.checked)} />} label="Track stock / inventory for this item" />
             <TextField label="Description" value={form.description} onChange={(e) => setField('description', e.target.value)} size="small" fullWidth multiline minRows={2} sx={compactFieldSx} />
-            <WebsiteDetailsButton newItem={form} />
             <ItemPricesButton newItem={form} />
+            {form.itemType === 'finished_item' && <Typography variant="caption" color="text.secondary">Photos, designs and add-ons open right after you save the item.</Typography>}
           </Stack>
         </Paper>
 
       </Stack>
+      {saved && <ItemDesignsDialog open onClose={done} itemUuid={saved.Item_uuid} itemName={saved.Item_name} />}
     </FullscreenAddFormLayout>
   );
 }
+
+AddItem.propTypes = { closeModal: PropTypes.func };

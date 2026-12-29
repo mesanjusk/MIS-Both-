@@ -2,16 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import useInfiniteScroll from '../../hooks/useInfiniteScroll';
+import WebsiteDetailsButton from '../websiteDetails/WebsiteDetailsButton';
 import { move } from './designModel';
 
-// "Website Designs" tab of the Workflow Design area: many designs under one
-// MIS product or wedding card number. A design is not a new item: it keeps its
-// own photos, editable templates and print files, and orders and bills still use
-// the item. On sanjusk.in every published design is a product of its own.
-// Navigation (product / card / design / options) is local state, not the URL.
+// Photos, designs and add-ons of one MIS item or wedding card number, opened from
+// the item itself (ItemDesignsDialog.jsx). A design is not a new item: it keeps
+// its own photos, editable templates and print files, and orders and bills still
+// use the item. On sanjusk.in every published design is a product of its own.
 
 const DesignEditor = lazy(() => import('./DesignEditor'));
-const OptionsPanel = lazy(() => import('./OptionsPanel'));
+const AddOnsPanel = lazy(() => import('./AddOnsPanel'));
 const ManyDesigns = lazy(() => import('./ManyDesigns'));
 
 const btn = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40';
@@ -27,13 +27,12 @@ function Badge({ status }) {
 }
 Badge.propTypes = { status: PropTypes.string };
 
-export default function WebsiteDesignsPanel({ initialItem = '' }) {
-  const [nav, setNav] = useState({ item: initialItem, card: '', design: '', tab: 'designs' });
-  const itemUuid = nav.item;
-  const card = nav.card; // a wedding card number, "M:501"
+/** card: a wedding card number ("M:501"). Without it, the Wedding Card item lists its cards. */
+export default function ItemDesignsPanel({ itemUuid, card: startCard = '', onEditing }) {
+  const [nav, setNav] = useState({ card: startCard, design: '', tab: 'designs' });
+  const { card, tab } = nav;
   const open = nav.design; // designUuid, 'new', 'many', or 'own': the card's own photos and status
-  const tab = nav.tab;
-  const [products, setProducts] = useState([]);
+  useEffect(() => { onEditing?.(Boolean(open)); }, [open, onEditing]);
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading');
   const [notice, setNotice] = useState('');
@@ -41,16 +40,7 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
   const [filter, setFilter] = useState('all');
   const [limit, setLimit] = useState(PAGE);
 
-  const go = (next) => setNav({ item: next.item || '', card: next.card || '', design: next.design || '', tab: 'designs' });
-
-  const loadProducts = useCallback(async () => {
-    setState('loading');
-    try {
-      const { data: d } = await api.get('/api/item-designs/products');
-      setProducts(d.result || []);
-      setState('ready');
-    } catch (e) { setNotice(message(e, 'Products could not be loaded.')); setState('error'); }
-  }, []);
+  const go = (next) => setNav({ card: next.card ?? card, design: next.design || '', tab: 'designs' });
 
   const loadDesigns = useCallback(async () => {
     setState('loading');
@@ -63,24 +53,17 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
 
   useEffect(() => {
     setNotice(''); setQ(''); setLimit(PAGE);
-    if (open || tab === 'options') return;
-    if (itemUuid) loadDesigns(); else loadProducts();
-  }, [itemUuid, card, open, tab, loadDesigns, loadProducts]);
-
-  const shownProducts = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return products.filter(p => !term || [p.title, p.group].some(v => String(v || '').toLowerCase().includes(term)));
-  }, [products, q]);
+    if (!open && tab === 'designs') loadDesigns();
+  }, [itemUuid, card, open, tab, loadDesigns]);
 
   const rows = useMemo(() => data?.designs || [], [data]);
-  const listLength = itemUuid ? null : shownProducts.length;
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
     return rows.filter(r => (filter === 'all' || (filter === 'needs' && (r.needsPhotos ?? !r.photos)) || (filter === 'templates' && !r.templates) || (filter === 'none' && !r.designs) || r.status === filter) &&
       (!term || [r.name, r.code, r.weddingCode].some(v => String(v || '').toLowerCase().includes(term))));
   }, [rows, q, filter]);
   const needs = rows.filter(r => r.needsPhotos ?? !r.photos).length;
-  const total = listLength ?? shown.length;
+  const total = shown.length;
   const sentinelRef = useInfiniteScroll({ hasMore: limit < total, loading: state === 'loading', onLoadMore: () => setLimit(l => l + PAGE) });
   const moreRow = limit < total && <p ref={sentinelRef} role="status" className="p-4 text-center text-sm text-gray-500">Loading more…</p>;
 
@@ -94,83 +77,52 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
     catch (e) { await loadDesigns(); setNotice(message(e, 'The order could not be saved.')); }
   }
 
-  if (open === 'many' && itemUuid && data) {
+  if (open === 'many' && data) {
     return (
       <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening…</p>}>
-        <ManyDesigns itemUuid={itemUuid} cardRef={card} cardPhotos={data.photos} itemTitle={data.item?.title || 'this product'} existing={rows} onDone={() => go({ item: itemUuid, card })} />
+        <ManyDesigns itemUuid={itemUuid} cardRef={card} cardPhotos={data.photos} itemTitle={data.item?.title || 'this product'} existing={rows} onDone={() => go({})} />
       </Suspense>
     );
   }
 
-  if (open && itemUuid) {
+  if (open) {
     const [brand, code] = card.split(':');
     return (
       <div className="p-3">
         <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening the design…</p>}>
           <DesignEditor key={open} itemUuid={itemUuid} designUuid={open === 'own' || open === 'new' ? '' : open} cardRef={open === 'own' ? '' : card}
             wedding={open === 'own' ? { brand, code } : null}
-            onSaved={(d) => setNav({ item: itemUuid, card, design: open === 'own' ? 'own' : d.designUuid, tab: 'designs' })}
-            onDone={() => go({ item: itemUuid, card })} />
+            onSaved={(d) => setNav({ card, design: open === 'own' ? 'own' : d.designUuid, tab: 'designs' })}
+            onDone={() => go({})} />
         </Suspense>
       </div>
     );
   }
 
+  const wedding = Boolean(data?.item?.wedding);
+  const title = data?.item?.title || '';
   const tabs = (
-    <div role="tablist" aria-label="Designs or options" className="mb-4 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
-      {[['designs', 'Designs'], ['options', 'Add-on options']].map(([k, t]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setNav({ item: '', card: '', design: '', tab: k })}
+    <div role="tablist" aria-label="Designs or add-ons" className="mb-4 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
+      {[['designs', 'Designs and photos'], ['addons', 'Add-ons']].map(([k, t]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setNav({ card, design: '', tab: k })}
           className={'rounded-lg px-4 py-2 text-sm font-semibold ' + (tab === k ? 'bg-white text-violet-800 shadow-sm' : 'text-gray-600 hover:text-gray-900')}>{t}</button>
       ))}
     </div>
   );
 
-  if (!itemUuid && tab === 'options') {
+  if (tab === 'addons') {
     return (
       <div className="p-3">
-        <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
         {tabs}
-        <Suspense fallback={<p role="status" className="p-4 text-gray-600">Loading options…</p>}><OptionsPanel /></Suspense>
+        <Suspense fallback={<p role="status" className="p-4 text-gray-600">Loading add-ons…</p>}><AddOnsPanel itemUuid={itemUuid} card={card} itemName={title} /></Suspense>
       </div>
     );
   }
 
-  if (!itemUuid) {
-    return (
-      <div className="p-3">
-        <h2 className="text-lg font-bold text-gray-900">Website Designs</h2>
-        {tabs}
-        <p className="mb-4 text-sm text-gray-500">Pick a product or a wedding card, then add its designs. On sanjusk.in every published design is its own product, with its own photos (up to 20). Bills and orders still use the one item, so no new item is needed.</p>
-        <input type="search" aria-label="Search products" placeholder="Search products" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} className={field + ' mb-3 w-full'} />
-        {notice && <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{notice}</div>}
-        <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white shadow-sm">
-          {shownProducts.slice(0, limit).map(p => (
-            <li key={p.itemUuid}>
-              <button type="button" onClick={() => go({ item: p.itemUuid })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
-                <span>
-                  <span className="block font-semibold text-gray-900">{p.title}</span>
-                  <span className="text-xs text-gray-500">{p.group || '—'}</span>
-                </span>
-                <span className="text-right text-sm text-gray-600">
-                  {p.wedding ? `${p.cards} card${p.cards === 1 ? '' : 's'} · ` : ''}{p.designs} design{p.designs === 1 ? '' : 's'}
-                  {p.wedding && p.needPhotos > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{p.needPhotos} need photos</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {moreRow}
-        {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading products…</p>}
-        {state === 'ready' && !shownProducts.length && <p className="p-6 text-center text-gray-500">No products match.</p>}
-        {state === 'error' && <p className="p-6 text-center"><button type="button" className={btn} onClick={loadProducts}>Try again</button></p>}
-      </div>
-    );
-  }
-
-  const wedding = Boolean(data?.item?.wedding);
   return (
     <div className="p-3">
-      <button type="button" className="mb-2 text-sm font-semibold text-violet-700 hover:underline" onClick={() => go(card ? { item: itemUuid } : {})}>{card ? '← All wedding cards' : '← All products'}</button>
+      {tabs}
+      {card && !startCard && <button type="button" className="mb-2 text-sm font-semibold text-violet-700 hover:underline" onClick={() => go({ card: '' })}>← All wedding cards</button>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-gray-900">{data?.item?.title || 'Designs'}</h2>
@@ -180,9 +132,10 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
           </p>
         </div>
         {!wedding && data && <div className="flex flex-wrap gap-2">
-          {card && <button type="button" onClick={() => go({ item: itemUuid, card, design: 'own' })} className={btn}>Card photos and show/hide</button>}
-          <button type="button" onClick={() => go({ item: itemUuid, card, design: 'new' })} className={btn}>+ Add one design</button>
-          <button type="button" onClick={() => go({ item: itemUuid, card, design: 'many' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add many designs</button>
+          {card ? <button type="button" onClick={() => go({ design: 'own' })} className={btn}>Card photos and show/hide</button>
+            : <WebsiteDetailsButton itemUuid={itemUuid} itemName={title} className={btn} />}
+          <button type="button" onClick={() => go({ design: 'new' })} className={btn}>+ Add one design</button>
+          <button type="button" onClick={() => go({ design: 'many' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add many designs</button>
         </div>}
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
@@ -202,7 +155,7 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
           const id = wedding ? r.cardRef : r.designUuid;
           return (
             <div key={id} className="rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-violet-300">
-            <button type="button" onClick={() => go(wedding ? { item: itemUuid, card: r.cardRef } : { item: itemUuid, card, design: id })}
+            <button type="button" onClick={() => go(wedding ? { card: r.cardRef } : { design: id })}
               className="flex w-full items-center gap-3 p-3 text-left">
               {r.thumbnail ? <img src={thumb(r.thumbnail)} alt="" loading="lazy" className="h-16 w-16 flex-none rounded-lg object-cover" />
                 : <span className="flex h-16 w-16 flex-none items-center justify-center rounded-lg bg-amber-50 text-center text-[10px] font-semibold text-amber-800">Needs photos</span>}
@@ -233,4 +186,4 @@ export default function WebsiteDesignsPanel({ initialItem = '' }) {
   );
 }
 
-WebsiteDesignsPanel.propTypes = { initialItem: PropTypes.string };
+ItemDesignsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, onEditing: PropTypes.func };

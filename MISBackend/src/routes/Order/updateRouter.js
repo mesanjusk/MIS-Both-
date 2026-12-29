@@ -106,6 +106,8 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
     delete otherFields.manualBillPaid;
     delete otherFields.manualBillConfirmedAt;
     delete otherFields.manualBillConfirmedBy;
+    delete otherFields.source;
+    delete otherFields.website;
 
 
     if (Items) {

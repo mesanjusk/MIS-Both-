@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions,
   DialogContent, DialogTitle, IconButton, MenuItem, Paper, Stack, Table,
@@ -10,6 +10,8 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
 import ShoppingCartRoundedIcon from '@mui/icons-material/ShoppingCartRounded';
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
+import CollectionsRoundedIcon from '@mui/icons-material/CollectionsRounded';
+import ItemDesignsDialog from '../itemDesigns/ItemDesignsDialog';
 import WeddingBulkSpreadsheetDialog from './WeddingBulkSpreadsheetDialog';
 import WeddingSubcategoryManager from './WeddingSubcategoryManager';
 import { useAuth } from '../../context/AuthContext';
@@ -33,7 +35,8 @@ const limits = { originalPrice: 10000000, markupPercent: 1000, discountPercent: 
   printingCharge: 10000000, packingCharge: 10000000, designCharge: 10000000,
   nameLabelCharge: 10000000, otherCharge: 10000000 };
 
-export default function WeddingCardCatalog({ onAddToQuote }) {
+/** startCard: "M:501" opens on that card, ready to edit. */
+export default function WeddingCardCatalog({ onAddToQuote, startCard = '' }) {
   const { isSuperAdmin } = useAuth();
   const [rows, setRows] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
@@ -57,6 +60,7 @@ export default function WeddingCardCatalog({ onAddToQuote }) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkTargets, setBulkTargets] = useState([]);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [designsOf, setDesignsOf] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -140,6 +144,15 @@ export default function WeddingCardCatalog({ onAddToQuote }) {
     });
     setDialogOpen(true); setError('');
   };
+  // Opened from the Items list for one card.
+  const opened = useRef(false);
+  useEffect(() => {
+    const row = startCard && !opened.current && rows.find(r => r.brand + ':' + r.code === startCard);
+    if (!row) return;
+    opened.current = true;
+    setBrand(row.brand); setSearch(row.code); setActiveCode(row.code);
+    if (isSuperAdmin) openEdit(row);
+  }, [rows, startCard, isSuperAdmin]);
   const updateField = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const save = async () => {
     if (!/^\d{3,5}$/.test(form.code)) return setError('Enter a 3–5 digit card number');
@@ -269,7 +282,7 @@ export default function WeddingCardCatalog({ onAddToQuote }) {
                 {quoteBusy ? 'Calculating…' : quote ? money(quote.amount) : 'Enter quantity'}
               </Typography>
             </Box>
-            <Button variant="contained" size="small" disabled={!quote || quoteBusy} startIcon={<ShoppingCartRoundedIcon />} onClick={addLine}>Add to Quote</Button>
+            {onAddToQuote && <Button variant="contained" size="small" disabled={!quote || quoteBusy} startIcon={<ShoppingCartRoundedIcon />} onClick={addLine}>Add to Quote</Button>}
           </Stack>
         </Paper>
       )}
@@ -298,6 +311,7 @@ export default function WeddingCardCatalog({ onAddToQuote }) {
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       <Button size="small" onClick={() => chooseCard(row)}>Get Price</Button>
                       {isSuperAdmin && <>
+                        <Tooltip title="Photos, designs and add-ons"><IconButton size="small" onClick={() => setDesignsOf(row)}><CollectionsRoundedIcon fontSize="small" /></IconButton></Tooltip>
                         <Tooltip title="Edit price, charges, image"><IconButton size="small" onClick={() => openEdit(row)}><EditRoundedIcon fontSize="small" /></IconButton></Tooltip>
                         <Tooltip title="Delete code"><IconButton size="small" color="error" onClick={() => remove(row)}><DeleteRoundedIcon fontSize="small" /></IconButton></Tooltip>
                       </>}
@@ -314,6 +328,8 @@ export default function WeddingCardCatalog({ onAddToQuote }) {
             rowsPerPageOptions={[10, 25, 50, 100]} />
         </>
       )}
+
+      {designsOf && <ItemDesignsDialog open onClose={() => setDesignsOf(null)} card={designsOf.brand + ':' + designsOf.code} itemName={brandLabel(designsOf.brand) + ' ' + designsOf.code} />}
 
       <Dialog open={dialogOpen} maxWidth="sm" fullWidth onClose={saving ? undefined : () => setDialogOpen(false)}>
         <DialogTitle>{editing ? 'Edit SK (' + editing.brand + ') No. ' + editing.code : 'Add Wedding Card'}</DialogTitle>
